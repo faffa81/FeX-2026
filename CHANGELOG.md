@@ -28,8 +28,8 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 - This release is a beta, the version is `2026.1-beta`.
 - The main menu is a dashboard now: a navigation rail with the player card,
-  quick access and community cards, a news strip and a status line instead of
-  the old stack of large vertical buttons.
+  quick access and server browser cards, a news strip and a status line instead
+  of the old stack of large vertical buttons.
 
 ### Notes
 

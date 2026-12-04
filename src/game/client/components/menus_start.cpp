@@ -47,12 +47,40 @@ namespace
 
 void CMenusStart::DrawCard(const CUIRect &Rect)
 {
-	// 1px light border with a slightly lighter surface, so the cards read as
-	// panels on top of the glass surface of the menu
-	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f), IGraphics::CORNER_ALL, CARD_ROUNDING);
-	CUIRect Inner;
-	Rect.Margin(1.0f, &Inner);
-	Inner.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f), IGraphics::CORNER_ALL, CARD_ROUNDING - 1.0f);
+	// A slightly lighter surface plus a 1 px lit edge on top of it, so the cards
+	// read as panels on the glass surface of the menu.
+	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f), IGraphics::CORNER_ALL, CARD_ROUNDING);
+
+	const float EdgeWidth = std::max(0.0f, Rect.w - 2.0f * CARD_ROUNDING);
+	const float EdgeHeight = std::max(0.0f, Rect.h - 2.0f * CARD_ROUNDING);
+
+	CUIRect Top;
+	Top.x = Rect.x + CARD_ROUNDING;
+	Top.y = Rect.y;
+	Top.w = EdgeWidth;
+	Top.h = 1.0f;
+	Top.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f), IGraphics::CORNER_NONE, 0.0f);
+
+	CUIRect Bottom;
+	Bottom.x = Rect.x + CARD_ROUNDING;
+	Bottom.y = Rect.y + Rect.h - 1.0f;
+	Bottom.w = EdgeWidth;
+	Bottom.h = 1.0f;
+	Bottom.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.04f), IGraphics::CORNER_NONE, 0.0f);
+
+	CUIRect Left;
+	Left.x = Rect.x;
+	Left.y = Rect.y + CARD_ROUNDING;
+	Left.w = 1.0f;
+	Left.h = EdgeHeight;
+	Left.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_NONE, 0.0f);
+
+	CUIRect Right;
+	Right.x = Rect.x + Rect.w - 1.0f;
+	Right.y = Rect.y + CARD_ROUNDING;
+	Right.w = 1.0f;
+	Right.h = EdgeHeight;
+	Right.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_NONE, 0.0f);
 }
 
 void CMenusStart::DrawFontIcon(const CUIRect &Rect, const char *pIcon, float Size, ColorRGBA Color)
@@ -160,11 +188,15 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 	SLabelProperties NameProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
 	NameProps.m_MaxWidth = Name.w;
 	NameProps.m_EllipsisAtEnd = true;
+	// Without this the label shrinks down to the 5 px minimum before it
+	// ellipsizes, which makes long names unreadable instead of truncated.
+	NameProps.m_EnableWidthCheck = false;
 	Ui()->DoLabel(&Name, pName, 11.0f, TEXTALIGN_ML, NameProps);
 
 	SLabelProperties ClanProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f));
 	ClanProps.m_MaxWidth = Subtitle.w;
 	ClanProps.m_EllipsisAtEnd = true;
+	ClanProps.m_EnableWidthCheck = false;
 	Ui()->DoLabel(&Subtitle, pSubtitle, 8.5f, TEXTALIGN_ML, ClanProps);
 
 	return Ui()->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
@@ -214,6 +246,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	bool FavoritesAction = false;
 
 	int NewPage = -1;
+
+	const bool EditorUnsaved = GameClient()->Editor()->HasUnsavedData();
 
 	CUIRect View;
 	MainView.Margin(std::clamp(MainView.w * 0.02f, 10.0f, 22.0f), &View);
@@ -286,7 +320,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		DemosAction = true;
 
 	static CButtonContainer s_EditorNav;
-	if(DoNavItem(&s_EditorNav, &RailMain, FontIcon::PEN_TO_SQUARE, Localize("Editor")))
+	if(DoNavItem(&s_EditorNav, &RailMain, FontIcon::PEN_TO_SQUARE, Localize("Editor"), EditorUnsaved))
 		EditorAction = true;
 
 	const bool LocalServerRunning = GameClient()->m_LocalServer.IsServerRunning();
@@ -420,7 +454,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		DemosAction = true;
 
 	static CButtonContainer s_EditorTile;
-	if(DoDashboardButton(&s_EditorTile, aQuickTiles[1], Icon(FontIcon::PEN_TO_SQUARE), Localize("Editor"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_EditorTile, aQuickTiles[1], Icon(FontIcon::PEN_TO_SQUARE), Localize("Editor"), EditorUnsaved, false, false, 9.5f))
 		EditorAction = true;
 
 	static CButtonContainer s_ServerTile;
@@ -488,7 +522,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	char aNewsTitle[128];
 	str_format(aNewsTitle, sizeof(aNewsTitle), Localize("FeX %s is out"), CLIENT_RELEASE_VERSION);
 	Ui()->DoLabel(&NewsTitle, aNewsTitle, 13.0f, TEXTALIGN_ML, LabelProps(TextPrimary));
-	Ui()->DoLabel(&NewsSubtitle, Localize("Read the release notes and the latest community news."), 9.0f, TEXTALIGN_ML, LabelProps(TextMuted));
+	Ui()->DoLabel(&NewsSubtitle, Localize("Read the latest client and community news."), 9.0f, TEXTALIGN_ML, LabelProps(TextMuted));
 
 	NewsButtonRect.HMargin(std::max(0.0f, (NewsButtonRect.h - 36.0f) * 0.5f), &NewsButtonRect);
 	static CButtonContainer s_ReadNewsButton;
@@ -536,6 +570,10 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		str_copy(aUpdateText, Localize("Update failed, check the log"));
 		UpdateTextColor = ColorRGBA(1.0f, 0.4f, 0.4f, 1.0f);
 		pUpdateButtonLabel = Localize("Retry");
+	}
+	else if(!GameClient()->m_TClient.m_FetchedTClientInfo)
+	{
+		str_copy(aUpdateText, TCLocalize("(Fetching Update Info)"));
 	}
 	else
 	{
