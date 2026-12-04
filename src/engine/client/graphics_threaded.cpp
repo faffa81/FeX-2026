@@ -113,6 +113,8 @@ CGraphics_Threaded::CGraphics_Threaded()
 
 	m_NumVertices = 0;
 
+	m_GlassSupported = false;
+
 	m_ScreenWidth = -1;
 	m_ScreenHeight = -1;
 	m_DrawableWidth = -1;
@@ -745,6 +747,40 @@ void CGraphics_Threaded::Clear(float r, float g, float b, bool ForceClearNow)
 	Cmd.m_Color.a = 0;
 	Cmd.m_ForceClear = ForceClearNow;
 	AddCmd(Cmd);
+}
+
+bool CGraphics_Threaded::IsGlassSupported() const
+{
+	return m_GlassSupported;
+}
+
+void CGraphics_Threaded::DrawGlassPanel(vec2 TopLeft, vec2 Size, float Rounding, int Mode, float Strength, ColorRGBA Tint)
+{
+	if(!m_GlassSupported || Size.x < 1.0f || Size.y < 1.0f)
+		return;
+
+	// the panel uses the framebuffer as backdrop, so everything drawn before it has to be there already
+	FlushVertices();
+
+	// the UI draws in the currently mapped screen space, which is not the framebuffer size
+	const CScreenRect ScreenRect = GetScreen();
+
+	CCommandBuffer::SCommand_Glass Cmd;
+	Cmd.m_TopLeft = TopLeft;
+	Cmd.m_Size = Size;
+	Cmd.m_ScreenPos = ScreenRect.m_TopLeft;
+	Cmd.m_ScreenSize = ScreenRect.Size();
+	Cmd.m_Rounding = Rounding;
+	Cmd.m_Mode = Mode == IGraphics::GLASS_MODE_FROSTED ? 1.0f : 0.0f;
+	Cmd.m_Strength = std::clamp(Strength, 0.0f, 2.0f);
+	Cmd.m_Time = (float)((double)time_get() / (double)time_freq());
+	Cmd.m_Tint.r = Tint.r;
+	Cmd.m_Tint.g = Tint.g;
+	Cmd.m_Tint.b = Tint.b;
+	Cmd.m_Tint.a = Tint.a;
+	AddCmd(Cmd);
+
+	m_pCommandBuffer->AddRenderCalls(1);
 }
 
 void CGraphics_Threaded::QuadsBegin()
@@ -2221,6 +2257,7 @@ int CGraphics_Threaded::IssueInit()
 		m_GLTextBufferingEnabled = (m_GLQuadContainerBufferingEnabled && m_pBackend->HasTextBuffering());
 		m_GLUses2DTextureArrays = m_pBackend->Uses2DTextureArrays();
 		m_GLHasTextureArraysSupport = m_pBackend->HasTextureArraysSupport();
+		m_GlassSupported = m_pBackend->HasGlassSupport();
 		m_ScreenHiDPIScale = m_ScreenWidth / (float)g_Config.m_GfxScreenWidth;
 		m_ScreenRefreshRate = g_Config.m_GfxScreenRefreshRate;
 	}

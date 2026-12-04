@@ -798,4 +798,9 @@ MACRO_CONFIG_INT(GfxRenderThreadCount, gfx_render_thread_count, 3, 0, 0, CFGFLAG
 
 MACRO_CONFIG_INT(GfxDriverIsBlocked, gfx_driver_is_blocked, 0, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "If 1, the current driver is in a blocked error state.")
 
+// FeX glass UI
+MACRO_CONFIG_INT(ClGlassUi, cl_glass_ui, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Draw the FeX glass panels behind the menus (requires OpenGL 3.3)")
+MACRO_CONFIG_INT(ClGlassMode, cl_glass_mode, 0, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "FeX glass style: 0 = liquid glass, 1 = frosted glass")
+MACRO_CONFIG_INT(ClGlassStrength, cl_glass_strength, 80, 0, 200, CFGFLAG_SAVE | CFGFLAG_CLIENT, "FeX glass refraction and blur strength in percent")
+
 MACRO_CONFIG_INT(ClVideoRecorderFPS, cl_video_recorder_fps, 60, 1, 1000, CFGFLAG_SAVE | CFGFLAG_CLIENT, "At which FPS the videorecorder should record demos.")

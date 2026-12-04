@@ -7,6 +7,33 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ## [Unreleased]
 
+## [2026.1-beta] - 2026-12-04
+
+### Added
+
+- Liquid glass and frosted glass in the UI. A new glass render pass copies the
+  framebuffer that was drawn so far into a texture and draws it back through the
+  `glass` shader, so the menu sits on a real glass surface instead of a flat
+  rectangle.
+- `data/shader/glass.vert` and `data/shader/glass.frag`. Liquid glass bends the
+  backdrop towards the panel edges, separates the color channels like thick
+  glass does, slowly flows and adds a caustic highlight on the lit edge. Frosted
+  glass blurs the backdrop with a gaussian weighted disc kernel, desaturates it
+  and adds grain.
+- `cl_glass_ui` to toggle the glass surface, `cl_glass_mode` to pick
+  `0` = liquid or `1` = frosted glass, and `cl_glass_strength` for the amount of
+  refraction and blur.
+
+### Changed
+
+- This release is a beta, the version is `2026.1-beta`.
+
+### Notes
+
+- The glass pass needs the modern OpenGL 3.3 renderer. It is skipped without an
+  error on Vulkan, OpenGL ES, multisampled framebuffers and older OpenGL
+  versions, the menus then look exactly like before.
+
 ## [2026.1] - 2026-12-04
 
 ### Added

@@ -3,7 +3,9 @@
 # The version lives in the VERSION file at the repository root so the build
 # system and release tooling share a single source of truth.
 #
-# Format: YEAR.RELEASE[.PATCH], e.g. 2026.1 (first FeX release of 2026).
+# Format: YEAR.RELEASE[.PATCH][-TAG], e.g. 2026.1 (first FeX release of 2026)
+# or 2026.1-beta (the beta of that release). The numeric part feeds the project
+# and package versions, the tag is only part of the displayed version.
 #
 # Can be checked without configuring the whole project:
 #   cmake -P cmake/FeXVersion.cmake
@@ -17,10 +19,10 @@ endif()
 file(STRINGS "${FEX_VERSION_FILE}" FEX_VERSION LIMIT_COUNT 1)
 string(STRIP "${FEX_VERSION}" FEX_VERSION)
 
-if(NOT FEX_VERSION MATCHES "^([0-9]+)\\.([0-9]+)(\\.([0-9]+))?$")
+if(NOT FEX_VERSION MATCHES "^([0-9]+)\\.([0-9]+)(\\.([0-9]+))?(-[A-Za-z0-9.]+)?$")
   message(FATAL_ERROR
     "Invalid FeX version '${FEX_VERSION}' in ${FEX_VERSION_FILE}. "
-    "Expected YEAR.RELEASE[.PATCH], e.g. 2026.1")
+    "Expected YEAR.RELEASE[.PATCH][-TAG], e.g. 2026.1 or 2026.1-beta")
 endif()
 
 set(FEX_VERSION_MAJOR "${CMAKE_MATCH_1}")

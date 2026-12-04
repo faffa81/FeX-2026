@@ -503,6 +503,16 @@ public:
 	void Init(IKernel *pKernel);
 	IClient *Client() const { return m_pClient; }
 	IGraphics *Graphics() const { return m_pGraphics; }
+
+	/**
+	 * FeX: draws a shader based glass panel that refracts (liquid) or blurs
+	 * (frosted) everything that was drawn before it. The style and strength are
+	 * taken from the `cl_glass_*` config variables.
+	 *
+	 * @param Rect Rectangle of the panel in UI pixels.
+	 * @param Rounding Corner radius of the panel in UI pixels.
+	 */
+	void RenderFeXGlass(const CUIRect &Rect, float Rounding);
 	IInput *Input() const { return m_pInput; }
 	ITextRender *TextRender() const { return m_pTextRender; }
 

@@ -131,6 +131,7 @@ public:
 		CMD_CLEAR,
 		CMD_RENDER,
 		CMD_RENDER_TEX3D,
+		CMD_RENDER_GLASS, // draw a glass panel using the current framebuffer as backdrop
 
 		// opengl 2.0+ commands (some are just emulated and only exist in opengl 3.3+)
 		CMD_CREATE_BUFFER_OBJECT, // create vbo
@@ -237,6 +238,21 @@ public:
 		EPrimitiveType m_PrimType;
 		unsigned m_PrimCount;
 		SVertexTex3DStream *m_pVertices; // you should use the command buffer data to allocate vertices for this command
+	};
+
+	struct SCommand_Glass : public SCommand
+	{
+		SCommand_Glass() :
+			SCommand(CMD_RENDER_GLASS) {}
+		SPoint m_TopLeft;
+		SPoint m_Size;
+		SPoint m_ScreenPos;
+		SPoint m_ScreenSize;
+		float m_Rounding;
+		float m_Mode;
+		float m_Strength;
+		float m_Time;
+		SColorf m_Tint;
 	};
 
 	struct SCommand_CreateBufferObject : public SCommand
@@ -728,6 +744,7 @@ public:
 	virtual bool HasQuadContainerBuffering() { return false; }
 	virtual bool Uses2DTextureArrays() { return false; }
 	virtual bool HasTextureArraysSupport() { return false; }
+	virtual bool HasGlassSupport() { return false; }
 	virtual const char *GetErrorString() { return nullptr; }
 
 	virtual const char *GetVendorString() = 0;
@@ -765,6 +782,7 @@ class CGraphics_Threaded : public IEngineGraphics
 	bool m_GLUses2DTextureArrays;
 	bool m_GLHasTextureArraysSupport;
 	bool m_GLUseTrianglesAsQuad;
+	bool m_GlassSupported;
 
 	CCommandBuffer *m_apCommandBuffers[2];
 	CCommandBuffer *m_pCommandBuffer;
@@ -961,6 +979,10 @@ public:
 	void TextureSet(CTextureHandle TextureId) override;
 
 	void Clear(float r, float g, float b, bool ForceClearNow = false) override;
+
+	// FeX glass panels
+	bool IsGlassSupported() const override;
+	void DrawGlassPanel(vec2 TopLeft, vec2 Size, float Rounding, int Mode, float Strength, ColorRGBA Tint) override;
 
 	void QuadsBegin() override;
 	void QuadsEnd() override;

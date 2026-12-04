@@ -549,6 +549,36 @@ public:
 	virtual void DrawCircle(float CenterX, float CenterY, float Radius, int Segments) = 0;
 
 	/**
+	 * Styles of the shader based FeX glass panels.
+	 */
+	enum
+	{
+		GLASS_MODE_LIQUID = 0,
+		GLASS_MODE_FROSTED = 1,
+	};
+
+	/**
+	 * Whether the current backend can draw shader based glass panels.
+	 *
+	 * @remark Glass panels sample the framebuffer, so the backend has to be able
+	 * to copy the current frame into a texture.
+	 */
+	virtual bool IsGlassSupported() const { return false; }
+
+	/**
+	 * Draws a glass panel that refracts (liquid) or blurs (frosted) everything
+	 * that was drawn before it, like the glass surfaces of modern UIs.
+	 *
+	 * @param TopLeft Position of the panel in UI pixels.
+	 * @param Size Size of the panel in UI pixels.
+	 * @param Rounding Corner radius of the panel in UI pixels.
+	 * @param Mode @link GLASS_MODE_LIQUID @endlink or @link GLASS_MODE_FROSTED @endlink.
+	 * @param Strength Refraction and blur amount, 1.0 is the default.
+	 * @param Tint Color mixed into the panel, its alpha controls how much.
+	 */
+	virtual void DrawGlassPanel(vec2, vec2, float, int, float, ColorRGBA) {}
+
+	/**
 	 * @deprecated Use @link SetColor(ColorRGBA) @endlink instead of this function (avoid primitive obsession code smell).
 	 */
 	virtual void SetColor(float r, float g, float b, float a) = 0;

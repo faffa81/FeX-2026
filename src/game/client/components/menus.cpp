@@ -1038,6 +1038,10 @@ void CMenus::Render()
 		Screen.Margin(10.0f, &Screen);
 	}
 
+	// FeX: liquid/frosted glass surface behind the menu, the menu content is drawn on top of it
+	if(ClientState != IClient::STATE_DEMOPLAYBACK)
+		Ui()->RenderFeXGlass(Screen, 10.0f);
+
 	switch(ClientState)
 	{
 	case IClient::STATE_QUITTING:

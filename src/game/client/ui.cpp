@@ -1831,3 +1831,16 @@ void CUi::RenderBackButton()
 	TextRender()->SetRenderFlags(0);
 	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 }
+
+void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding)
+{
+	if(!g_Config.m_ClGlassUi || m_pGraphics == nullptr || !m_pGraphics->IsGlassSupported())
+		return;
+
+	// the panel samples the framebuffer, so the tint has to stay subtle
+	const ColorRGBA Tint(0.06f, 0.02f, 0.03f, 0.18f);
+	m_pGraphics->DrawGlassPanel(
+		vec2(Rect.x, Rect.y), vec2(Rect.w, Rect.h), Rounding,
+		g_Config.m_ClGlassMode == 1 ? IGraphics::GLASS_MODE_FROSTED : IGraphics::GLASS_MODE_LIQUID,
+		g_Config.m_ClGlassStrength / 100.0f, Tint);
+}

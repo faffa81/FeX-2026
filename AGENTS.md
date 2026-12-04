@@ -59,7 +59,9 @@ editor state, or secrets.
 ### 4. Versioning is calendar based
 
 FeX uses `YEAR.RELEASE[.PATCH]` (calendar year plus a release counter): the current
-version is **2026.1** (first release of 2026), not `1.0.0`.
+version is **2026.1-beta** (the beta of the first 2026 release), not `1.0.0`.
+The numeric part feeds the project and package versions, an optional `-tag`
+suffix such as `-beta` is part of the displayed version.
 The single source of truth is the root [`VERSION`](VERSION) file. CMake reads it
 through `cmake/FeXVersion.cmake` and passes it to C++ as `FEX_VERSION`;
 `src/game/version.h` has no fallback, so the two cannot drift. Bump `VERSION` and

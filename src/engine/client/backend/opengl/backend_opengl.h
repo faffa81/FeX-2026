@@ -71,6 +71,25 @@ protected:
 	bool m_HasNPOTTextures;
 
 	bool m_HasShaders;
+
+	// FeX glass panels: a shader that refracts/blurs the framebuffer drawn so far
+	bool m_GlassSupport;
+	class CGLSLTWProgram *m_pGlassProgram;
+	TWGLuint m_GlassBackdropTexture;
+	int m_GlassBackdropWidth;
+	int m_GlassBackdropHeight;
+	TWGLuint m_GlassVertexArray;
+	int m_GlassLocRect;
+	int m_GlassLocOrigin;
+	int m_GlassLocScreen;
+	int m_GlassLocViewport;
+	int m_GlassLocBackdrop;
+	int m_GlassLocTint;
+	int m_GlassLocMode;
+	int m_GlassLocRadius;
+	int m_GlassLocStrength;
+	int m_GlassLocTime;
+
 	EBlendMode m_LastBlendMode; // avoid all possible opengl state changes
 	bool m_LastClipEnable;
 
@@ -102,6 +121,8 @@ protected:
 	virtual void Cmd_TextTextures_Create(const CCommandBuffer::SCommand_TextTextures_Create *pCommand);
 	virtual void Cmd_Clear(const CCommandBuffer::SCommand_Clear *pCommand);
 	virtual void Cmd_Render(const CCommandBuffer::SCommand_Render *pCommand);
+	virtual void Cmd_Glass(const CCommandBuffer::SCommand_Glass *pCommand);
+	void InitGlass(IStorage *pStorage);
 	virtual void Cmd_RenderTex3D(const CCommandBuffer::SCommand_RenderTex3D *pCommand) { dbg_assert_failed("Call of unsupported Cmd_RenderTex3D"); }
 	virtual void Cmd_ReadPixel(const CCommandBuffer::SCommand_TrySwapAndReadPixel *pCommand);
 	virtual void Cmd_Screenshot(const CCommandBuffer::SCommand_TrySwapAndScreenshot *pCommand);

@@ -127,6 +127,7 @@ struct SBackendCapabilities
 	bool m_2DArrayTextures;
 	bool m_2DArrayTexturesAsExtension;
 	bool m_ShaderSupport;
+	bool m_GlassSupport; // FeX: can copy the framebuffer and run the glass shader
 
 	// use quads as much as possible, even if the user config says otherwise
 	bool m_TrianglesAsQuads;
@@ -280,6 +281,7 @@ public:
 	bool HasQuadContainerBuffering() override { return m_Capabilities.m_QuadContainerBuffering; }
 	bool Uses2DTextureArrays() override { return m_Capabilities.m_2DArrayTextures; }
 	bool HasTextureArraysSupport() override { return m_Capabilities.m_2DArrayTextures || m_Capabilities.m_3DTextures; }
+	bool HasGlassSupport() override { return m_Capabilities.m_GlassSupport; }
 
 	const char *GetErrorString() override
 	{

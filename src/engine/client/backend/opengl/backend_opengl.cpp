@@ -586,6 +586,10 @@ bool CCommandProcessorFragment_OpenGL::InitOpenGL(const SCommand_Init *pCommand)
 
 		glDepthMask(0);
 
+		// FeX: shader based glass panels for the UI
+		InitGlass(pCommand->m_pStorage);
+		pCommand->m_pCapabilities->m_GlassSupport = m_GlassSupport;
+
 #ifndef BACKEND_AS_OPENGL_ES
 		if(g_Config.m_DbgGfx != DEBUG_GFX_MODE_NONE)
 		{
@@ -1081,6 +1085,150 @@ CCommandProcessorFragment_OpenGL::CCommandProcessorFragment_OpenGL()
 {
 	m_vTextures.resize(CCommandBuffer::MAX_TEXTURES);
 	m_HasShaders = false;
+
+	m_GlassSupport = false;
+	m_pGlassProgram = nullptr;
+	m_GlassBackdropTexture = 0;
+	m_GlassBackdropWidth = 0;
+	m_GlassBackdropHeight = 0;
+	m_GlassVertexArray = 0;
+	m_GlassLocRect = -1;
+	m_GlassLocOrigin = -1;
+	m_GlassLocScreen = -1;
+	m_GlassLocViewport = -1;
+	m_GlassLocBackdrop = -1;
+	m_GlassLocTint = -1;
+	m_GlassLocMode = -1;
+	m_GlassLocRadius = -1;
+	m_GlassLocStrength = -1;
+	m_GlassLocTime = -1;
+}
+
+void CCommandProcessorFragment_OpenGL::InitGlass(IStorage *pStorage)
+{
+	m_GlassSupport = false;
+
+#if !defined(BACKEND_AS_OPENGL_ES)
+	// the glass shader copies the framebuffer into a texture and samples it again
+	if(!GLEW_VERSION_3_3)
+	{
+		log_info("gfx/opengl", "glass UI disabled: OpenGL 3.3 is required");
+		return;
+	}
+
+	GLint Samples = 0;
+	glGetIntegerv(GL_SAMPLES, &Samples);
+	if(Samples > 0)
+	{
+		log_info("gfx/opengl", "glass UI disabled: a multisampled framebuffer can not be captured");
+		return;
+	}
+
+	CGLSLCompiler ShaderCompiler(3, 3, 0, false, 0.0f);
+	CGLSL VertexShader;
+	CGLSL FragmentShader;
+	VertexShader.LoadShader(&ShaderCompiler, pStorage, "shader/glass.vert", GL_VERTEX_SHADER);
+	FragmentShader.LoadShader(&ShaderCompiler, pStorage, "shader/glass.frag", GL_FRAGMENT_SHADER);
+	if(!VertexShader.IsLoaded() || !FragmentShader.IsLoaded())
+	{
+		log_warn("gfx/opengl", "glass UI disabled: the glass shaders could not be loaded");
+		return;
+	}
+
+	CGLSLTWProgram *pProgram = new CGLSLTWProgram;
+	pProgram->CreateProgram();
+	pProgram->AddShader(&VertexShader);
+	pProgram->AddShader(&FragmentShader);
+	if(!pProgram->LinkProgram())
+	{
+		log_warn("gfx/opengl", "glass UI disabled: the glass shader program could not be linked");
+		delete pProgram;
+		return;
+	}
+
+	m_pGlassProgram = pProgram;
+	m_GlassLocRect = pProgram->GetUniformLoc("gGlassRect");
+	m_GlassLocOrigin = pProgram->GetUniformLoc("gGlassOrigin");
+	m_GlassLocScreen = pProgram->GetUniformLoc("gGlassScreen");
+	m_GlassLocViewport = pProgram->GetUniformLoc("gGlassViewport");
+	m_GlassLocBackdrop = pProgram->GetUniformLoc("gGlassBackdrop");
+	m_GlassLocTint = pProgram->GetUniformLoc("gGlassTint");
+	m_GlassLocMode = pProgram->GetUniformLoc("gGlassMode");
+	m_GlassLocRadius = pProgram->GetUniformLoc("gGlassRadius");
+	m_GlassLocStrength = pProgram->GetUniformLoc("gGlassStrength");
+	m_GlassLocTime = pProgram->GetUniformLoc("gGlassTime");
+
+	glGenVertexArrays(1, &m_GlassVertexArray);
+	glBindVertexArray(0);
+
+	m_GlassSupport = true;
+	log_info("gfx/opengl", "glass UI enabled: liquid and frosted glass shaders loaded");
+#else
+	(void)pStorage;
+#endif
+}
+
+void CCommandProcessorFragment_OpenGL::Cmd_Glass(const CCommandBuffer::SCommand_Glass *pCommand)
+{
+#if defined(BACKEND_AS_OPENGL_ES)
+	(void)pCommand;
+#else
+	if(!m_GlassSupport || m_pGlassProgram == nullptr)
+		return;
+
+	GLint aViewport[4] = {0, 0, 0, 0};
+	glGetIntegerv(GL_VIEWPORT, aViewport);
+	if(aViewport[2] <= 0 || aViewport[3] <= 0)
+		return;
+
+	if(m_GlassBackdropTexture == 0)
+		glGenTextures(1, &m_GlassBackdropTexture);
+
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, m_GlassBackdropTexture);
+	if(m_GlassBackdropWidth != aViewport[2] || m_GlassBackdropHeight != aViewport[3])
+	{
+		m_GlassBackdropWidth = aViewport[2];
+		m_GlassBackdropHeight = aViewport[3];
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_GlassBackdropWidth, m_GlassBackdropHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	}
+
+	// the panel is translucent, so everything behind it is the backdrop
+	glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, aViewport[0], aViewport[1], aViewport[2], aViewport[3]);
+
+	GLint PrevProgram = 0;
+	glGetIntegerv(GL_CURRENT_PROGRAM, &PrevProgram);
+	GLint PrevVertexArray = 0;
+	glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &PrevVertexArray);
+
+	glUseProgram(m_pGlassProgram->GetProgramId());
+	glBindVertexArray(m_GlassVertexArray);
+
+	glUniform1i(m_GlassLocBackdrop, 0);
+	glUniform4f(m_GlassLocRect, pCommand->m_TopLeft.x, pCommand->m_TopLeft.y, pCommand->m_Size.x, pCommand->m_Size.y);
+	glUniform2f(m_GlassLocOrigin, pCommand->m_ScreenPos.x, pCommand->m_ScreenPos.y);
+	glUniform2f(m_GlassLocScreen, pCommand->m_ScreenSize.x, pCommand->m_ScreenSize.y);
+	glUniform4f(m_GlassLocViewport, (float)aViewport[0], (float)aViewport[1], (float)aViewport[2], (float)aViewport[3]);
+	glUniform4f(m_GlassLocTint, pCommand->m_Tint.r, pCommand->m_Tint.g, pCommand->m_Tint.b, pCommand->m_Tint.a);
+	glUniform1f(m_GlassLocMode, pCommand->m_Mode);
+	glUniform1f(m_GlassLocRadius, pCommand->m_Rounding);
+	glUniform1f(m_GlassLocStrength, pCommand->m_Strength);
+	glUniform1f(m_GlassLocTime, pCommand->m_Time);
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	m_LastBlendMode = EBlendMode::ALPHA;
+
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	glBindVertexArray(PrevVertexArray);
+	glUseProgram(PrevProgram);
+#endif
 }
 
 ERunCommandReturnTypes CCommandProcessorFragment_OpenGL::RunCommand(const CCommandBuffer::SCommand *pBaseCommand)
@@ -1116,6 +1264,9 @@ ERunCommandReturnTypes CCommandProcessorFragment_OpenGL::RunCommand(const CComma
 		break;
 	case CCommandBuffer::CMD_RENDER_TEX3D:
 		Cmd_RenderTex3D(static_cast<const CCommandBuffer::SCommand_RenderTex3D *>(pBaseCommand));
+		break;
+	case CCommandBuffer::CMD_RENDER_GLASS:
+		Cmd_Glass(static_cast<const CCommandBuffer::SCommand_Glass *>(pBaseCommand));
 		break;
 	case CCommandBuffer::CMD_TRY_SWAP_AND_READ_PIXEL:
 		Cmd_ReadPixel(static_cast<const CCommandBuffer::SCommand_TrySwapAndReadPixel *>(pBaseCommand));
