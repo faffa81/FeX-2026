@@ -62,27 +62,21 @@ void CMenus::RenderSettings(CUIRect MainView)
 		FontIcon::INFO,
 	};
 
-	// The config value can be stale after a page is removed, clamp it before
-	// indexing the label and icon tables.
-	const int ActivePage = std::clamp(g_Config.m_UiSettingsPage, 0, SETTINGS_LENGTH - 1);
-	if(g_Config.m_UiSettingsPage != ActivePage)
+	// The config value can be stale after a page is removed. Fall back to the
+	// first page instead of the last one, which is less surprising.
+	int ActivePage = g_Config.m_UiSettingsPage;
+	if(ActivePage < 0 || ActivePage >= SETTINGS_LENGTH)
+	{
+		ActivePage = SETTINGS_LANGUAGE;
 		g_Config.m_UiSettingsPage = ActivePage;
+	}
 
 	CUIRect View;
-	MainView.Margin(std::clamp(MainView.w * 0.02f, 10.0f, 18.0f), &View);
+	MainView.Margin(std::clamp(MainView.w * 0.012f, 10.0f, 12.0f), &View);
 
-	// Header: page title on the left, the current category on the right.
 	CUIRect Header, Body;
-	View.HSplitTop(38.0f, &Header, &Body);
-	Body.HSplitTop(10.0f, nullptr, &Body);
-
-	SLabelProperties TitleProps;
-	TitleProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
-	Ui()->DoLabel(&Header, Localize("Settings"), 21.0f, TEXTALIGN_ML, TitleProps);
-
-	SLabelProperties CrumbProps;
-	CrumbProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f));
-	Ui()->DoLabel(&Header, apTabs[ActivePage], 11.0f, TEXTALIGN_MR, CrumbProps);
+	View.HSplitTop(28.0f, &Header, &Body);
+	Body.HSplitTop(8.0f, nullptr, &Body);
 
 	// Category rail on the left, settings page on the right, both on cards like
 	// the main menu dashboard.
@@ -121,111 +115,36 @@ void CMenus::RenderSettings(CUIRect MainView)
 			m_GamePage = PAGE_GAME;
 	}
 
-	// The settings page itself, with the restart hint at the bottom.
-	CUIRect Page;
-	ContentPanel.Margin(14.0f, &Page);
+	// Drawn after the rail so a click in the same frame already shows the new
+	// category next to the title.
+	ActivePage = std::clamp(g_Config.m_UiSettingsPage, 0, SETTINGS_LENGTH - 1);
 
-	CUIRect RestartBar;
-	if(NeedRestart)
-	{
-		Page.HSplitBottom(22.0f, &Page, &RestartBar);
-		Page.HSplitBottom(10.0f, &Page, nullptr);
-	}
+	CUIRect TitleRect, HeaderRight;
+	Header.VSplitLeft(Header.w * 0.4f, &TitleRect, &HeaderRight);
 
-	if(g_Config.m_UiSettingsPage == SETTINGS_LANGUAGE)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_LANGUAGE);
-		RenderLanguageSettings(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_GENERAL)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_GENERAL);
-		RenderSettingsGeneral(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_PLAYER)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_PLAYER);
-		RenderSettingsPlayer(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_TEE)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_TEE);
-		if(Client()->IsSixup())
-			RenderSettingsTee7(Page);
-		else
-			RenderSettingsTee(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_APPEARANCE)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_APPEARANCE);
-		RenderSettingsAppearance(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_CONTROLS)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_CONTROLS);
-		m_MenusSettingsControls.Render(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_GRAPHICS)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_GRAPHICS);
-		RenderSettingsGraphics(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_SOUND)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_SOUND);
-		RenderSettingsSound(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_DDNET)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_DDNET);
-		RenderSettingsDDNet(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_ASSETS)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_ASSETS);
-		RenderSettingsAssets(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_TCLIENT)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_LANGUAGE);
-		RenderSettingsTClient(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_PROFILES)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_GENERAL);
-		RenderSettingsTClientProfiles(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_CONFIGS)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_PLAYER);
-		RenderSettingsTClientConfigs(Page);
-	}
-	else if(g_Config.m_UiSettingsPage == SETTINGS_CREDITS)
-	{
-		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_CREDITS);
-		RenderSettingsCredits(Page);
-	}
-	else
-	{
-		dbg_assert_failed("ui_settings_page invalid");
-	}
+	SLabelProperties TitleProps;
+	TitleProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+	Ui()->DoLabel(&TitleRect, Localize("Settings"), 21.0f, TEXTALIGN_ML, TitleProps);
 
 	if(NeedRestart)
 	{
-		CUIRect RestartWarning, RestartButton;
-		RestartBar.VSplitRight(110.0f, &RestartWarning, &RestartButton);
-		RestartWarning.VSplitRight(10.0f, &RestartWarning, nullptr);
+		// The restart hint lives in the header so the settings page keeps its
+		// full height.
+		CUIRect RestartButton, WarningRect;
+		HeaderRight.VSplitRight(106.0f, &WarningRect, &RestartButton);
+		WarningRect.VSplitRight(10.0f, &WarningRect, nullptr);
+		RestartButton.HMargin(std::max(0.0f, (RestartButton.h - 24.0f) * 0.5f), &RestartButton);
 
 		SLabelProperties WarnProps;
 		if(m_NeedRestartUpdate)
 		{
 			WarnProps.SetColor(ColorRGBA(1.0f, 0.4f, 0.4f, 1.0f));
-			Ui()->DoLabel(&RestartWarning, Localize("DDNet Client needs to be restarted to complete update!"), 10.0f, TEXTALIGN_ML, WarnProps);
+			Ui()->DoLabel(&WarningRect, Localize("DDNet Client needs to be restarted to complete update!"), 9.0f, TEXTALIGN_MR, WarnProps);
 		}
 		else
 		{
 			WarnProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.7f));
-			Ui()->DoLabel(&RestartWarning, Localize("You must restart the game for all settings to take effect."), 10.0f, TEXTALIGN_ML, WarnProps);
+			Ui()->DoLabel(&WarningRect, Localize("You must restart the game for all settings to take effect."), 9.0f, TEXTALIGN_MR, WarnProps);
 		}
 
 		static CButtonContainer s_RestartButton;
@@ -240,6 +159,94 @@ void CMenus::RenderSettings(CUIRect MainView)
 				Client()->Restart();
 			}
 		}
+	}
+	else
+	{
+		SLabelProperties CrumbProps;
+		CrumbProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f));
+		Ui()->DoLabel(&HeaderRight, apTabs[ActivePage], 11.0f, TEXTALIGN_MR, CrumbProps);
+	}
+
+	// The settings page itself.
+	CUIRect Page;
+	ContentPanel.Margin(10.0f, &Page);
+
+	if(ActivePage == SETTINGS_LANGUAGE)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_LANGUAGE);
+		RenderLanguageSettings(Page);
+	}
+	else if(ActivePage == SETTINGS_GENERAL)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_GENERAL);
+		RenderSettingsGeneral(Page);
+	}
+	else if(ActivePage == SETTINGS_PLAYER)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_PLAYER);
+		RenderSettingsPlayer(Page);
+	}
+	else if(ActivePage == SETTINGS_TEE)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_TEE);
+		if(Client()->IsSixup())
+			RenderSettingsTee7(Page);
+		else
+			RenderSettingsTee(Page);
+	}
+	else if(ActivePage == SETTINGS_APPEARANCE)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_APPEARANCE);
+		RenderSettingsAppearance(Page);
+	}
+	else if(ActivePage == SETTINGS_CONTROLS)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_CONTROLS);
+		m_MenusSettingsControls.Render(Page);
+	}
+	else if(ActivePage == SETTINGS_GRAPHICS)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_GRAPHICS);
+		RenderSettingsGraphics(Page);
+	}
+	else if(ActivePage == SETTINGS_SOUND)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_SOUND);
+		RenderSettingsSound(Page);
+	}
+	else if(ActivePage == SETTINGS_DDNET)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_DDNET);
+		RenderSettingsDDNet(Page);
+	}
+	else if(ActivePage == SETTINGS_ASSETS)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_ASSETS);
+		RenderSettingsAssets(Page);
+	}
+	else if(ActivePage == SETTINGS_TCLIENT)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_LANGUAGE);
+		RenderSettingsTClient(Page);
+	}
+	else if(ActivePage == SETTINGS_PROFILES)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_GENERAL);
+		RenderSettingsTClientProfiles(Page);
+	}
+	else if(ActivePage == SETTINGS_CONFIGS)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_PLAYER);
+		RenderSettingsTClientConfigs(Page);
+	}
+	else if(ActivePage == SETTINGS_CREDITS)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_CREDITS);
+		RenderSettingsCredits(Page);
+	}
+	else
+	{
+		dbg_assert_failed("ui_settings_page invalid");
 	}
 }
 

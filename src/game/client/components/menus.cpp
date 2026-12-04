@@ -78,14 +78,6 @@ CMenus::CMenus()
 	m_DemoPlayerState = DEMOPLAYER_NONE;
 	m_Dummy = false;
 
-	for(SUIAnimator &Animator : m_aAnimatorsSettingsTab)
-	{
-		Animator.m_YOffset = -2.5f;
-		Animator.m_HOffset = 5.0f;
-		Animator.m_WOffset = 5.0f;
-		Animator.m_RepositionLabel = true;
-	}
-
 	for(SUIAnimator &Animator : m_aAnimatorsBigPage)
 	{
 		Animator.m_YOffset = -5.0f;
