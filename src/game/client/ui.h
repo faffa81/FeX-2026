@@ -554,6 +554,16 @@ public:
 	void RenderFeXFontIcon(const CUIRect &Rect, const char *pIcon, float Size, ColorRGBA Color) const;
 
 	/**
+	 * FeX: paints the shared button surface: neutral, active or accent fill, a
+	 * glass pass on hover when the theme supports it, and the moving light band.
+	 * List rows and dashboard buttons both use this, so hover and fallback behave
+	 * the same everywhere.
+	 *
+	 * @return The label color that matches the painted surface.
+	 */
+	ColorRGBA RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered, bool Active, bool Accent);
+
+	/**
 	 * FeX dashboard button with an optional icon and label, used by the main menu
 	 * navigation and the settings page.
 	 *

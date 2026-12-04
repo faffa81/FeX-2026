@@ -1844,9 +1844,9 @@ void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Su
 
 	if(!Theme.m_Glass)
 	{
-		// Solid theme: the menu is one flat panel, buttons paint their own fills.
-		if(Panel)
-			Rect.Draw(Theme.m_PanelSolid, IGraphics::CORNER_ALL, Rounding);
+		// Normal theme: the menu is one flat panel and buttons paint their own
+		// fills. A non-panel call is a hovered button, so it gets the hover fill.
+		Rect.Draw(Panel ? Theme.m_PanelSolid : Theme.m_ButtonHover, IGraphics::CORNER_ALL, Rounding);
 		return;
 	}
 
@@ -1974,23 +1974,9 @@ void CUi::RenderFeXFontIcon(const CUIRect &Rect, const char *pIcon, float Size, 
 	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 }
 
-bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active, bool Accent, bool Centered, float FontSize)
+ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered, bool Active, bool Accent)
 {
-	if(Rect.w < 8.0f || Rect.h < 8.0f)
-		return false;
-
-	if(Rect.w < 90.0f && pText != nullptr)
-	{
-		// Narrow tiles: drop the icon and shrink the label instead of letting it
-		// shrink to unreadable sizes or draw outside of the tile. Icon only
-		// buttons keep their icon, otherwise they would become empty boxes.
-		pIcon = nullptr;
-		FontSize = std::min(FontSize, 8.5f);
-	}
-
 	const SUiThemeStyle Theme = CUiTheme::Style();
-	const bool Hovered = HotItem() == pId;
-	const float Rounding = std::min(9.0f, Rect.h * 0.3f);
 
 	ColorRGBA Fill;
 	ColorRGBA LabelColor;
@@ -2001,7 +1987,7 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 	}
 	else if(Active)
 	{
-		Fill = Theme.m_Accent.WithAlpha(Hovered ? 0.45f : 0.30f);
+		Fill = Hovered ? Theme.m_ButtonActive.WithAlpha(0.45f) : Theme.m_ButtonActive;
 		LabelColor = Theme.m_Text;
 	}
 	else
@@ -2024,6 +2010,26 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 	}
 
 	RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
+	return LabelColor;
+}
+
+bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active, bool Accent, bool Centered, float FontSize)
+{
+	if(Rect.w < 8.0f || Rect.h < 8.0f)
+		return false;
+
+	if(Rect.w < 90.0f && pText != nullptr)
+	{
+		// Narrow tiles: drop the icon and shrink the label instead of letting it
+		// shrink to unreadable sizes or draw outside of the tile. Icon only
+		// buttons keep their icon, otherwise they would become empty boxes.
+		pIcon = nullptr;
+		FontSize = std::min(FontSize, 8.5f);
+	}
+
+	const bool Hovered = HotItem() == pId;
+	const float Rounding = std::min(9.0f, Rect.h * 0.3f);
+	const ColorRGBA LabelColor = RenderFeXButtonSurface(Rect, Rounding, pId, Hovered, Active, Accent);
 
 	if(pIcon != nullptr)
 	{

@@ -45,6 +45,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - The classic menu camera orbit behind `ui_menu_scene=0` advances again. Page
   changes no longer restart its animation every frame, and the scene preview
   stays inside the menu map instead of showing the void past its edges.
+- Quick play rows and dashboard buttons now share one surface painter, so rows
+  keep a visible hover fill in the normal theme. The FeX page shortens its notes
+  and warns when the glass shader is unavailable.
 
 ## [2026.1-beta] - 2026-12-04
 

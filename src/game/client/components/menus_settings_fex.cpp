@@ -69,6 +69,16 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 		Ui()->DoLabel(&Label, aDescription, 8.5f, TEXTALIGN_ML, Props);
 	}
 
+	if(!Ui()->Graphics()->IsGlassSupported())
+	{
+		Left.HSplitTop(4.0f, nullptr, &Left);
+		Left.HSplitTop(18.0f, &Label, &Left);
+		SLabelProperties Props = FaintProps;
+		Props.m_MaxWidth = Label.w;
+		Props.m_EnableWidthCheck = false;
+		Ui()->DoLabel(&Label, Localize("Glass needs OpenGL 3.3 without MSAA; flat panels are used."), 8.5f, TEXTALIGN_ML, Props);
+	}
+
 	Left.HSplitTop(10.0f, nullptr, &Left);
 	Left.HSplitTop(20.0f, &Button, &Left);
 	Ui()->DoScrollbarOption(&g_Config.m_UiGlassStrength, &g_Config.m_UiGlassStrength, &Button, Localize("Glass strength"), 0, 200, &CUi::ms_LinearScrollbarScale, 0, "%");
@@ -96,13 +106,10 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	}
 
 	Left.HSplitTop(8.0f, nullptr, &Left);
-	Left.HSplitTop(30.0f, &Label, &Left);
-	{
-		SLabelProperties Props = FaintProps;
-		Props.m_MaxWidth = Label.w;
-		Props.m_EnableWidthCheck = false;
-		Ui()->DoLabel(&Label, Localize("Turn the scene off to get the classic camera orbit back. The scene uses the map and day/night theme from Menu map & theme."), 8.5f, TEXTALIGN_ML, Props);
-	}
+	Left.HSplitTop(14.0f, &Label, &Left);
+	Ui()->DoLabel(&Label, Localize("Scene off restores the classic camera orbit."), 8.5f, TEXTALIGN_ML, FaintProps);
+	Left.HSplitTop(14.0f, &Label, &Left);
+	Ui()->DoLabel(&Label, Localize("The map and day/night theme come from Menu map & theme."), 8.5f, TEXTALIGN_ML, FaintProps);
 
 	// -------------------------------------------------------------------- about
 	Right.HSplitTop(26.0f, &Label, &Right);
@@ -126,7 +133,7 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 
 	Right.HSplitTop(12.0f, nullptr, &Right);
 	const char *apFeatures[] = {
-		Localize("Liquid, frosted and solid surfaces share one theme module."),
+		Localize("Liquid, frosted and normal surfaces share one theme module."),
 		Localize("The dashboard and the settings shell use the same widgets."),
 		Localize("The menu scene focuses checkpoints and previews servers."),
 		Localize("FeX pages stay separate from the TClient settings."),
@@ -154,11 +161,6 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	}
 
 	Right.HSplitTop(12.0f, nullptr, &Right);
-	Right.HSplitTop(30.0f, &Label, &Right);
-	{
-		SLabelProperties Props = FaintProps;
-		Props.m_MaxWidth = Label.w;
-		Props.m_EnableWidthCheck = false;
-		Ui()->DoLabel(&Label, Localize("TClient settings, profiles, configs and the war list stay under the TClient tab. This page owns the FeX layer only."), 8.5f, TEXTALIGN_ML, Props);
-	}
+	Right.HSplitTop(20.0f, &Label, &Right);
+	Ui()->DoLabel(&Label, Localize("Profiles, configs and the war list live under the TClient tab."), 8.5f, TEXTALIGN_ML, FaintProps);
 }

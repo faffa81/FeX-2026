@@ -102,11 +102,7 @@ bool CMenusStart::DoQuickPlayRow(CButtonContainer *pId, const CUIRect &Rect, con
 	Hovered = Ui()->HotItem() == pId;
 	const float Rounding = std::min(8.0f, Rect.h * 0.35f);
 
-	if(Hovered)
-		Ui()->RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, false);
-	else
-		Rect.Draw(Theme.m_ButtonFill, IGraphics::CORNER_ALL, Rounding);
-	Ui()->RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
+	const ColorRGBA LabelColor = Ui()->RenderFeXButtonSurface(Rect, Rounding, pId, Hovered, false, false);
 
 	CUIRect Inner;
 	Rect.Margin(6.0f, &Inner);
@@ -116,12 +112,12 @@ bool CMenusStart::DoQuickPlayRow(CButtonContainer *pId, const CUIRect &Rect, con
 	Body.VSplitLeft(4.0f, nullptr, &Body);
 	Body.VSplitRight(std::min(62.0f, Body.w * 0.32f), &Body, &Meta);
 
-	Ui()->RenderFeXFontIcon(Icon, FontIcon::NETWORK_WIRED, std::min(Inner.h * 0.9f, 12.0f), Hovered ? Theme.m_Text : Theme.m_TextMuted);
+	Ui()->RenderFeXFontIcon(Icon, FontIcon::NETWORK_WIRED, std::min(Inner.h * 0.9f, 12.0f), Hovered ? LabelColor : Theme.m_TextMuted);
 
 	CUIRect Name, Map;
 	Body.HSplitMid(&Name, &Map, 0.0f);
 
-	SLabelProperties NameProps = LabelProps(Hovered ? Theme.m_Text : ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f));
+	SLabelProperties NameProps = LabelProps(LabelColor);
 	NameProps.m_MaxWidth = Name.w;
 	NameProps.m_EllipsisAtEnd = true;
 	NameProps.m_EnableWidthCheck = false;
