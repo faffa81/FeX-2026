@@ -36,6 +36,13 @@ ColorRGBA AccentColor()
 {
 	return color_cast<ColorRGBA>(ColorHSLA(g_Config.m_UiColor, true)).WithAlpha(1.0f);
 }
+
+// The start menu images setting also controls the dashboard icons, so users who
+// never wanted images on the start menu do not get them back.
+const char *Icon(const char *pIcon)
+{
+	return g_Config.m_ClShowStartMenuImages ? pIcon : nullptr;
+}
 } // namespace
 
 void CMenusStart::DrawCard(const CUIRect &Rect)
@@ -61,6 +68,14 @@ bool CMenusStart::DoDashboardButton(CButtonContainer *pId, const CUIRect &Rect, 
 {
 	if(Rect.w < 8.0f || Rect.h < 8.0f)
 		return false;
+
+	if(Rect.w < 90.0f)
+	{
+		// Narrow tiles: drop the icon and shrink the label instead of letting it
+		// shrink to unreadable sizes or draw outside of the tile.
+		pIcon = nullptr;
+		FontSize = std::min(FontSize, 8.5f);
+	}
 
 	const bool Hovered = Ui()->HotItem() == pId;
 	const ColorRGBA AccentCol = AccentColor();
@@ -139,10 +154,30 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 	const char *pName = g_Config.m_PlayerName[0] != '\0' ? g_Config.m_PlayerName : Localize("Player");
 	const char *pSubtitle = g_Config.m_PlayerClan[0] != '\0' ? g_Config.m_PlayerClan : Localize("Edit profile");
 
-	Ui()->DoLabel(&Name, pName, 11.0f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f)));
-	Ui()->DoLabel(&Subtitle, pSubtitle, 8.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f)));
+	SLabelProperties NameProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+	NameProps.m_MaxWidth = Name.w;
+	NameProps.m_EllipsisAtEnd = true;
+	Ui()->DoLabel(&Name, pName, 11.0f, TEXTALIGN_ML, NameProps);
+
+	SLabelProperties ClanProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f));
+	ClanProps.m_MaxWidth = Subtitle.w;
+	ClanProps.m_EllipsisAtEnd = true;
+	Ui()->DoLabel(&Subtitle, pSubtitle, 8.5f, TEXTALIGN_ML, ClanProps);
 
 	return Ui()->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
+}
+
+bool CMenusStart::DoNavItem(CButtonContainer *pId, CUIRect *pRect, const char *pIcon, const char *pText, bool Active, bool Small)
+{
+	const float Height = Small ? 24.0f : 32.0f;
+	const float Gap = Small ? 2.0f : 3.0f;
+
+	CUIRect Item, Rest;
+	pRect->HSplitTop(Height, &Item, &Rest);
+	Rest.HSplitTop(Gap, nullptr, &Rest);
+	*pRect = Rest;
+
+	return DoDashboardButton(pId, Item, Icon(pIcon), pText, Active, false, false, Small ? 9.5f : 10.5f);
 }
 
 void CMenusStart::RenderStartMenu(CUIRect MainView)
@@ -171,6 +206,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	bool NewsAction = HotkeyNews;
 	bool QuitAction = HotkeyQuit;
 	bool PlayerSettingsAction = false;
+	bool InternetAction = false;
+	bool LanAction = false;
+	bool FavoritesAction = false;
 
 	int NewPage = -1;
 
@@ -236,37 +274,26 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		PlayerSettingsAction = true;
 
 	// Primary navigation.
-	CUIRect NavItem;
-	RailMain.HSplitTop(32.0f, &NavItem, &RailMain);
-
 	static CButtonContainer s_PlayNav;
-	if(DoDashboardButton(&s_PlayNav, NavItem, FontIcon::PLAY, Localize("Play", "Start menu"), true, false, false, 10.5f))
+	if(DoNavItem(&s_PlayNav, &RailMain, FontIcon::PLAY, Localize("Play", "Start menu")))
 		PlayAction = true;
 
-	RailMain.HSplitTop(3.0f, nullptr, &RailMain);
-	RailMain.HSplitTop(32.0f, &NavItem, &RailMain);
 	static CButtonContainer s_DemosNav;
-	if(DoDashboardButton(&s_DemosNav, NavItem, FontIcon::CLAPPERBOARD, Localize("Demos"), false, false, false, 10.5f))
+	if(DoNavItem(&s_DemosNav, &RailMain, FontIcon::CLAPPERBOARD, Localize("Demos")))
 		DemosAction = true;
 
-	RailMain.HSplitTop(3.0f, nullptr, &RailMain);
-	RailMain.HSplitTop(32.0f, &NavItem, &RailMain);
 	static CButtonContainer s_EditorNav;
-	if(DoDashboardButton(&s_EditorNav, NavItem, FontIcon::PEN_TO_SQUARE, Localize("Editor"), false, false, false, 10.5f))
+	if(DoNavItem(&s_EditorNav, &RailMain, FontIcon::PEN_TO_SQUARE, Localize("Editor")))
 		EditorAction = true;
 
 	const bool LocalServerRunning = GameClient()->m_LocalServer.IsServerRunning();
 
-	RailMain.HSplitTop(3.0f, nullptr, &RailMain);
-	RailMain.HSplitTop(32.0f, &NavItem, &RailMain);
 	static CButtonContainer s_ServerNav;
-	if(DoDashboardButton(&s_ServerNav, NavItem, FontIcon::NETWORK_WIRED, LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning, false, false, 10.5f))
+	if(DoNavItem(&s_ServerNav, &RailMain, FontIcon::NETWORK_WIRED, LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning))
 		ServerAction = true;
 
-	RailMain.HSplitTop(3.0f, nullptr, &RailMain);
-	RailMain.HSplitTop(32.0f, &NavItem, &RailMain);
 	static CButtonContainer s_SettingsNav;
-	if(DoDashboardButton(&s_SettingsNav, NavItem, FontIcon::GEAR, Localize("Settings"), false, false, false, 10.5f))
+	if(DoNavItem(&s_SettingsNav, &RailMain, FontIcon::GEAR, Localize("Settings")))
 		SettingsAction = true;
 
 	// Divider between navigation and community links.
@@ -279,37 +306,28 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	const bool UnreadNews = g_Config.m_UiUnreadNews != 0;
 
-	RailMain.HSplitTop(24.0f, &NavItem, &RailMain);
 	static CButtonContainer s_NewsNav;
-	if(DoDashboardButton(&s_NewsNav, NavItem, FontIcon::NEWSPAPER, Localize("News"), UnreadNews, false, false, 9.5f))
+	if(DoNavItem(&s_NewsNav, &RailMain, FontIcon::NEWSPAPER, Localize("News"), UnreadNews, true))
 		NewsAction = true;
 
-	RailMain.HSplitTop(2.0f, nullptr, &RailMain);
-	RailMain.HSplitTop(24.0f, &NavItem, &RailMain);
 	static CButtonContainer s_WebsiteNav;
-	if(DoDashboardButton(&s_WebsiteNav, NavItem, FontIcon::EARTH_AMERICAS, Localize("Website"), false, false, false, 9.5f))
+	if(DoNavItem(&s_WebsiteNav, &RailMain, FontIcon::EARTH_AMERICAS, Localize("Website"), false, true))
 		Client()->ViewLink(Localize("https://ddnet.org/"));
 
-	RailMain.HSplitTop(2.0f, nullptr, &RailMain);
-	RailMain.HSplitTop(24.0f, &NavItem, &RailMain);
 	static CButtonContainer s_TutorialNav;
-	if(DoDashboardButton(&s_TutorialNav, NavItem, FontIcon::CIRCLE_PLAY, Localize("Tutorial"), false, false, false, 9.5f))
+	if(DoNavItem(&s_TutorialNav, &RailMain, FontIcon::CIRCLE_PLAY, Localize("Tutorial"), false, true))
 		GameClient()->m_Menus.JoinTutorial();
 
-	RailMain.HSplitTop(2.0f, nullptr, &RailMain);
-	RailMain.HSplitTop(24.0f, &NavItem, &RailMain);
 	static CButtonContainer s_LearnNav;
-	if(DoDashboardButton(&s_LearnNav, NavItem, FontIcon::BOOKMARK, Localize("Learn"), false, false, false, 9.5f))
+	if(DoNavItem(&s_LearnNav, &RailMain, FontIcon::BOOKMARK, Localize("Learn"), false, true))
 		Client()->ViewLink(Localize("https://wiki.ddnet.org/"));
 
-	RailMain.HSplitTop(2.0f, nullptr, &RailMain);
-	RailMain.HSplitTop(24.0f, &NavItem, &RailMain);
 	static CButtonContainer s_DiscordNav;
-	if(DoDashboardButton(&s_DiscordNav, NavItem, FontIcon::COMMENT, Localize("Discord"), false, false, false, 9.5f))
+	if(DoNavItem(&s_DiscordNav, &RailMain, FontIcon::COMMENT, Localize("Discord"), false, true))
 		Client()->ViewLink(Localize("https://ddnet.org/discord"));
 
 	static CButtonContainer s_QuitButton;
-	if(DoDashboardButton(&s_QuitButton, QuitButton, FontIcon::POWER_OFF, Localize("Quit"), false, false, false, 10.0f))
+	if(DoDashboardButton(&s_QuitButton, QuitButton, Icon(FontIcon::POWER_OFF), Localize("Quit"), false, false, false, 10.0f))
 		QuitAction = true;
 
 	// Content: status line at the bottom, cards above it.
@@ -334,7 +352,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	HeroCard.Margin(20.0f, &Hero);
 
 	CUIRect HeroText, HeroCta;
-	Hero.VSplitRight(std::clamp(Hero.w * 0.32f, 150.0f, 230.0f), &HeroText, &HeroCta);
+	const float CtaWidth = std::min(std::clamp(Hero.w * 0.32f, 150.0f, 230.0f), Hero.w * 0.55f);
+	Hero.VSplitRight(CtaWidth, &HeroText, &HeroCta);
 	HeroText.VSplitRight(CARD_GAP * 1.5f, &HeroText, nullptr);
 
 	CUIRect HeroTitle, HeroBody, HeroHint;
@@ -354,13 +373,13 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		PlayAction = true;
 
 	static CButtonContainer s_TutorialButton;
-	if(DoDashboardButton(&s_TutorialButton, TutorialButton, FontIcon::CIRCLE_PLAY, Localize("Tutorial"), false, false, false, 10.5f))
+	if(DoDashboardButton(&s_TutorialButton, TutorialButton, Icon(FontIcon::CIRCLE_PLAY), Localize("Tutorial"), false, false, false, 10.5f))
 		GameClient()->m_Menus.JoinTutorial();
 
 	// Quick access card.
-	CUIRect QuickCard, CommunityCard;
-	Middle.VSplitLeft(Middle.w * 0.55f, &QuickCard, &CommunityCard);
-	CommunityCard.VSplitLeft(CARD_GAP, nullptr, &CommunityCard);
+	CUIRect QuickCard, BrowseCard;
+	Middle.VSplitLeft(Middle.w * 0.55f, &QuickCard, &BrowseCard);
+	BrowseCard.VSplitLeft(CARD_GAP, nullptr, &BrowseCard);
 
 	DrawCard(QuickCard);
 	CUIRect Quick;
@@ -376,54 +395,50 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	QuickRowTop.VSplitMid(&TileA, &TileB, 8.0f);
 
 	static CButtonContainer s_DemosTile;
-	if(DoDashboardButton(&s_DemosTile, TileA, FontIcon::CLAPPERBOARD, Localize("Demos"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_DemosTile, TileA, Icon(FontIcon::CLAPPERBOARD), Localize("Demos"), false, false, false, 9.5f))
 		DemosAction = true;
 
 	static CButtonContainer s_EditorTile;
-	if(DoDashboardButton(&s_EditorTile, TileB, FontIcon::PEN_TO_SQUARE, Localize("Editor"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_EditorTile, TileB, Icon(FontIcon::PEN_TO_SQUARE), Localize("Editor"), false, false, false, 9.5f))
 		EditorAction = true;
 
 	QuickRowBottom.VSplitMid(&TileA, &TileB, 8.0f);
 
 	static CButtonContainer s_ServerTile;
-	if(DoDashboardButton(&s_ServerTile, TileA, FontIcon::NETWORK_WIRED, LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning, false, false, 9.5f))
+	if(DoDashboardButton(&s_ServerTile, TileA, Icon(FontIcon::NETWORK_WIRED), LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning, false, false, 9.5f))
 		ServerAction = true;
 
 	static CButtonContainer s_SettingsTile;
-	if(DoDashboardButton(&s_SettingsTile, TileB, FontIcon::GEAR, Localize("Settings"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_SettingsTile, TileB, Icon(FontIcon::GEAR), Localize("Settings"), false, false, false, 9.5f))
 		SettingsAction = true;
 
-	// Community card.
-	DrawCard(CommunityCard);
-	CUIRect Community;
-	CommunityCard.Margin(14.0f, &Community);
+	// Browse servers card. Shows the server browser entry points that the
+	// navigation rail does not have, so the dashboard offers something new
+	// instead of repeating the community links.
+	DrawCard(BrowseCard);
+	CUIRect Browse;
+	BrowseCard.Margin(14.0f, &Browse);
 
-	CUIRect CommunityTitle, CommunityGrid;
-	Community.HSplitTop(16.0f, &CommunityTitle, &CommunityGrid);
-	CommunityGrid.HSplitTop(8.0f, nullptr, &CommunityGrid);
-	Ui()->DoLabel(&CommunityTitle, Localize("Community"), 10.5f, TEXTALIGN_ML, LabelProps(TextMuted));
+	CUIRect BrowseTitle, BrowseRow;
+	Browse.HSplitTop(16.0f, &BrowseTitle, &BrowseRow);
+	BrowseRow.HSplitTop(8.0f, nullptr, &BrowseRow);
+	Ui()->DoLabel(&BrowseTitle, Localize("Browse servers"), 10.5f, TEXTALIGN_ML, LabelProps(TextMuted));
 
-	CUIRect CommunityRowTop, CommunityRowBottom, LinkA, LinkB;
-	CommunityGrid.HSplitMid(&CommunityRowTop, &CommunityRowBottom, 8.0f);
-	CommunityRowTop.VSplitMid(&LinkA, &LinkB, 8.0f);
+	CUIRect BrowseLeft, BrowseRight, TileLan, TileFavorites;
+	BrowseRow.VSplitMid(&BrowseLeft, &BrowseRight, 16.0f);
+	BrowseRight.VSplitMid(&TileLan, &TileFavorites, 8.0f);
 
-	static CButtonContainer s_WebsiteLink;
-	if(DoDashboardButton(&s_WebsiteLink, LinkA, FontIcon::EARTH_AMERICAS, Localize("Website"), false, false, false, 9.5f))
-		Client()->ViewLink(Localize("https://ddnet.org/"));
+	static CButtonContainer s_InternetTile;
+	if(DoDashboardButton(&s_InternetTile, BrowseLeft, Icon(FontIcon::EARTH_AMERICAS), Localize("Internet"), false, false, false, 9.5f))
+		InternetAction = true;
 
-	static CButtonContainer s_TutorialLink;
-	if(DoDashboardButton(&s_TutorialLink, LinkB, FontIcon::CIRCLE_PLAY, Localize("Tutorial"), false, false, false, 9.5f))
-		GameClient()->m_Menus.JoinTutorial();
+	static CButtonContainer s_LanTile;
+	if(DoDashboardButton(&s_LanTile, TileLan, Icon(FontIcon::NETWORK_WIRED), Localize("LAN"), false, false, false, 9.5f))
+		LanAction = true;
 
-	CommunityRowBottom.VSplitMid(&LinkA, &LinkB, 8.0f);
-
-	static CButtonContainer s_LearnLink;
-	if(DoDashboardButton(&s_LearnLink, LinkA, FontIcon::BOOKMARK, Localize("Learn"), false, false, false, 9.5f))
-		Client()->ViewLink(Localize("https://wiki.ddnet.org/"));
-
-	static CButtonContainer s_DiscordLink;
-	if(DoDashboardButton(&s_DiscordLink, LinkB, FontIcon::COMMENT, Localize("Discord"), false, false, false, 9.5f))
-		Client()->ViewLink(Localize("https://ddnet.org/discord"));
+	static CButtonContainer s_FavoritesTile;
+	if(DoDashboardButton(&s_FavoritesTile, TileFavorites, Icon(FontIcon::STAR), Localize("Favorites"), false, false, false, 9.5f))
+		FavoritesAction = true;
 
 	// News strip.
 	DrawCard(NewsCard);
@@ -431,7 +446,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	NewsCard.Margin(14.0f, &News);
 
 	CUIRect NewsText, NewsButtonRect;
-	News.VSplitRight(150.0f, &NewsText, &NewsButtonRect);
+	News.VSplitRight(std::min(150.0f, News.w * 0.45f), &NewsText, &NewsButtonRect);
 	NewsText.VSplitRight(14.0f, &NewsText, nullptr);
 
 	CUIRect NewsTitle, NewsSubtitle;
@@ -444,18 +459,20 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	NewsButtonRect.HMargin(std::max(0.0f, (NewsButtonRect.h - 36.0f) * 0.5f), &NewsButtonRect);
 	static CButtonContainer s_ReadNewsButton;
-	if(DoDashboardButton(&s_ReadNewsButton, NewsButtonRect, FontIcon::NEWSPAPER, Localize("Read news"), UnreadNews, false, false, 10.0f))
+	if(DoDashboardButton(&s_ReadNewsButton, NewsButtonRect, Icon(FontIcon::NEWSPAPER), Localize("Read news"), UnreadNews, false, false, 10.0f))
 		NewsAction = true;
 
 	// Status line: update state on the left, version on the right.
 	CUIRect StatusText, StatusVersion;
-	Status.VSplitRight(160.0f, &StatusText, &StatusVersion);
+	Status.VSplitRight(std::min(160.0f, Status.w * 0.4f), &StatusText, &StatusVersion);
 
 #if defined(CONF_AUTOUPDATE)
 	const IUpdater::EUpdaterState UpdaterState = Updater()->GetCurrentState();
 	const bool NeedUpdate = GameClient()->m_TClient.NeedUpdate();
 	const char *pUpdateButtonLabel = nullptr;
 	bool UpdateButtonAccent = false;
+	bool ShowProgress = false;
+	float ProgressValue = 0.0f;
 	char aUpdateText[128];
 	ColorRGBA UpdateTextColor = TextFaint;
 
@@ -478,6 +495,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		char aCurrentFile[64];
 		Updater()->GetCurrentFile(aCurrentFile, sizeof(aCurrentFile));
 		str_format(aUpdateText, sizeof(aUpdateText), Localize("Downloading %s"), aCurrentFile);
+		ShowProgress = true;
+		ProgressValue = Updater()->GetCurrentPercent() / 100.0f;
 	}
 	else if(UpdaterState == IUpdater::FAIL)
 	{
@@ -506,6 +525,14 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 				Updater()->InitiateUpdate();
 		}
 	}
+	if(ShowProgress)
+	{
+		CUIRect ProgressBar;
+		StatusText.VSplitRight(std::min(120.0f, StatusText.w * 0.45f), &StatusText, &ProgressBar);
+		StatusText.VSplitRight(8.0f, &StatusText, nullptr);
+		ProgressBar.HMargin(7.0f, &ProgressBar);
+		Ui()->RenderProgressBar(ProgressBar, ProgressValue);
+	}
 	Ui()->DoLabel(&StatusText, aUpdateText, 9.0f, TEXTALIGN_ML, LabelProps(UpdateTextColor));
 #endif
 
@@ -522,6 +549,12 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		NewPage = CMenus::PAGE_SETTINGS;
 	if(NewsAction)
 		NewPage = CMenus::PAGE_NEWS;
+	if(InternetAction)
+		NewPage = CMenus::PAGE_INTERNET;
+	if(LanAction)
+		NewPage = CMenus::PAGE_LAN;
+	if(FavoritesAction)
+		NewPage = CMenus::PAGE_FAVORITES;
 	if(PlayerSettingsAction)
 	{
 		g_Config.m_UiSettingsPage = CMenus::SETTINGS_PLAYER;
