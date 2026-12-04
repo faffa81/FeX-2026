@@ -3,9 +3,9 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
-		<meta name="description" content="The DDNet client running in a web browser.">
-		<title>DDNet Web</title>
-		<link rel="icon" type="image/x-icon" href="DDNet.ico">
+		<meta name="description" content="The FeX client running in a web browser.">
+		<title>FeX Web</title>
+		<link rel="icon" type="image/x-icon" href="FeX.ico">
 		<style>
 		body {
 			background: url('background.png') #ccc;
@@ -122,8 +122,8 @@
 	</head>
 	<body>
 		<div id="controls">
-			<h1>DDNet Web</h1>
-			<p>This is an experimental version of the <a href="https://ddnet.org/downloads/">DDNet client</a> running in a web browser.</p>
+			<h1>FeX Web</h1>
+			<p>This is an experimental version of FeX, a <a href="https://ddnet.org/downloads/">DDNet client</a>, running in a web browser.</p>
 			<p>Connecting to most servers is currently not possible. Servers must be compiled with support for WebSockets.</p>
 			<div id="drop-target">
 				<p>You can drop a <code>.demo</code> file, <code>.map</code> file or a <code>ddnet://</code> link here, or click to select a file.
@@ -198,7 +198,7 @@
 					const oldTransition = launchButton.style.transition;
 					launchButton.style.transition = "none";
 					launchButton.disabled = false;
-					launchButtonLabel.textContent = "Start DDNet client";
+					launchButtonLabel.textContent = "Start FeX client";
 					launchButtonProgress.style.display = "none";
 					launchButton.offsetHeight; // Force reflow to avoid transition
 					launchButton.style.transition = oldTransition;
@@ -463,6 +463,6 @@
 				}
 			});
 		</script>
-		<script async src="DDNet.js"></script>
+		<script async src="FeX.js"></script>
 	</body>
 </html> 

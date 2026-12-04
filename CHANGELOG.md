@@ -21,10 +21,16 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 ### Changed
 
 - The client executable is now `FeX.exe` instead of `DDNet.exe`.
-- The client reports itself as `FeX 2026.1` instead of `TClient 10.9.0`.
+- The client reports itself as `FeX 2026.1` instead of `TClient 10.9.0`, including
+  the window title, desktop notifications and Vulkan application name.
+- The web build's page title, favicon and script name follow FeX.
 - Windows version information now carries the FeX version.
 - CPack packages are named `FeX-2026.1-<platform>` and bundle `FeX.exe`.
 - The Linux desktop entry now launches FeX.
+
+### Removed
+
+- The unused upstream DDNet client icon resources.
 
 ### Notes
 

@@ -26,8 +26,8 @@ Thanks to tela for the logo design, and solly for svg <3
 
 ### Installation
 
-* Download the latest [release](https://github.com/sjrc6/TaterClient-ddnet/releases)
-* Download a [nightly (dev/unstable) build](https://github.com/sjrc6/TaterClient-ddnet/actions/workflows/fast-build.yml?query=branch%3Amaster)
+* FeX releases are not published yet; [build from source](#installation) for now
+* Upstream Tater Client [releases](https://github.com/TaterClient/TClient/releases) and [nightly builds](https://github.com/TaterClient/TClient/actions/workflows/fast-build.yml?query=branch%3Amaster)
 * [Clone](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) this repo and build using the [guide from DDNet](https://github.com/ddnet/ddnet?tab=readme-ov-file#cloning)
 
 ### Translation

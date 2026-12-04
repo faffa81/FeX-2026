@@ -5227,7 +5227,7 @@ int main(int argc, const char **argv)
 	pEngine->Init();
 	pConsole->Init();
 	pConfigManager->Init();
-	pNotifications->Init(GAME_NAME " Client");
+	pNotifications->Init(CLIENT_NAME " Client");
 
 	// register all console commands
 	pClient->RegisterCommands();
