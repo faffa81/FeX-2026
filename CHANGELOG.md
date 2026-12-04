@@ -34,6 +34,12 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   page title, icons and a Back button on the left, the active page on its own
   card next to it and the restart hint on the rail once a setting needs one.
 
+### Fixed
+
+- Built and packaged clients include `data/shader/glass.frag` and `glass.vert`,
+  so the glass surface works outside of the source tree instead of being
+  silently disabled.
+
 ### Notes
 
 - The glass pass needs the modern OpenGL 3.3 renderer. It is skipped without an

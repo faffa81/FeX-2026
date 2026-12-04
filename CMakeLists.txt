@@ -1823,6 +1823,8 @@ set(EXPECTED_DATA
   menuimages/settings.png
   particles.png
   race_flag.png
+  shader/glass.frag
+  shader/glass.vert
   shader/pipeline.frag
   shader/pipeline.vert
   shader/prim.frag
