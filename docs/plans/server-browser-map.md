@@ -272,7 +272,7 @@ Extract that into a small shared helper instead of copying it into `CMapPreview`
   draw the current full-width list exactly as today.
 - `CMapPreview::Update()` runs once per frame from `RenderServerbrowser`, before the
   map is rendered, after the selection is known. `Clear()` runs from
-  `CMenu::SetMenuPage` when leaving the browser, on state change, and on exit.
+  `CMenus::SetMenuPage` when leaving the browser, on state change, and on exit.
 - Gate with `Client()->State() == STATE_OFFLINE`; never draw over the in-game or demo
   browser.
 - Restore `Graphics()->MapScreenToSize(aspect * 600, 600)` after the scene, and
