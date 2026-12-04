@@ -3,47 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tater Client (upstream) — FeX</title>
-    <meta name="description" content="Open source DDNet client with additional features" />
-    <meta name="keywords" content="ddnet, tclient, tater, tater client, t-client, ddrace network, ddracenetwork, ddnet client, ddnetclient">
+    <title>FeX</title>
+    <meta name="description" content="FeX is a source-built DDNet client, forked from Tater Client" />
+    <meta name="keywords" content="fex, ddnet, ddnet client, ddrace network, tater client, tclient">
     <meta name="language" content="English">
-    <meta name="image" content="assets/logo-vert.png" />
-    <meta itemprop="name" content="Tater Client" />
-    <meta itemprop="description" content="Open source DDNet client with additional features" />
-    <meta itemprop="image" content="assets/logo-vert.png" />
+    <meta name="image" content="assets/FeX_logo.png" />
+    <meta itemprop="name" content="FeX" />
+    <meta itemprop="description" content="FeX is a source-built DDNet client, forked from Tater Client" />
+    <meta itemprop="image" content="assets/FeX_logo.png" />
 
+    <link rel="icon" href="favicon.ico">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://unpkg.com/aos@next/dist/aos.css" />
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body>
-    <div style="background:#7a1f2b;color:#fff;padding:10px 16px;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:14px;">
-        This is the upstream Tater Client website. FeX is a source-built fork of Tater Client; see the repository README and AGENTS.md to build FeX.
-    </div>
     <nav data-aos="fade-down" data-aos-duration="1000">
         <div class="nav-content">
-            <div class="logo">T-CLIENT</div>
+            <div class="logo">FeX</div>
             <div class="nav-links">
-                <a href="/faq">FAQ</a>
-                <span class="divider"></span>
                 <a href="#features">Features</a>
                 <span class="divider"></span>
-                <a href="#download">Download</a>
+                <a href="#build">Build</a>
                 <span class="divider"></span>
                 <a href="https://discord.gg/BgPSapKRkZ" target="_blank" class="discord-link">
                     Discord
                     <img class="discord-icon" src="assets/discord.svg" alt="Discord">
                 </a>
                 <span class="divider"></span>
-                <a href="https://github.com/sjrc6/TaterClient-ddnet" target="_blank" class="discord-link">
-                    GitHub
+                <a href="https://github.com/TaterClient/TClient" target="_blank" class="discord-link">
+                    Upstream GitHub
                     <img class="discord-icon" src="assets/github.svg" alt="GitHub">
-                </a>
-            </div>
-            <div class="donate-icon">
-                <a href="https://ko-fi.com/Totar" target="_blank" class="discord-link">
-                    Support
-                    <img src="assets/donate.png" alt="Donate icon">
                 </a>
             </div>
         </div>
@@ -52,19 +41,18 @@
     <main>
         <header data-aos="zoom-in" data-aos-duration="1000" data-aos-delay="250">
 
-            <picture>
-                <source media="(min-aspect-ratio: 1)" srcset="assets/TClient_Logo_Horizontal.svg">
-                <img src="assets/TClient_Logo_Vertical.svg" alt="T-Client Logo" class="hero-logo" id="heroLogo">
-            </picture>
-            <p class="hero-text">DDNet Client with extended features</p>
+            <img src="assets/FeX_logo.png" alt="FeX logo" class="hero-logo" id="heroLogo">
+            <p class="hero-text">DDNet client with extended features</p>
+            <p class="hero-text">FeX 2026.1</p>
             <div class="scroll-indicator">
-                <p>Scroll down to download</p>
+                <p>Scroll down to build</p>
                 <img src="assets/Arrow-down.svg" alt="Scroll down">
             </div>
         </header>
 
         <section id="features" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="500">
             <h2>Features</h2>
+            <p class="hero-text">Inherited from the Tater Client base.</p>
             <div class="features-grid">
                 <div class="feature-card">
                     <img src="assets/features/fastinput.png" alt="Fast Inputs">
@@ -159,62 +147,31 @@
                 <div class="changelog-preview">
                     <div class="release">
                         <div class="release-header">
-                            <span class="release-version">Loading...</span>
-                            <span class="release-date"></span>
+                            <span class="release-version">FeX 2026.1</span>
+                            <span class="release-date">December 4, 2026</span>
                         </div>
                         <div class="release-content">
-                            <p>Loading the latest release information...</p>
+                            <p>Initial FeX release, forked from Tater Client 10.9.0.</p>
                         </div>
                     </div>
                 </div>
-                <a href="changelog/" class="changelog-btn">
-                    See Changelog
-                </a>
             </div>
         </section>
 
-        <section id="download" data-aos="fade-up" data-aos-duration="500">
-            <div class="download-buttons">
-                <div class="download-version">
-                    <a href="https://github.com/sjrc6/TaterClient-ddnet/releases/latest/download/TClient-windows.zip" target="_blank">
-                        <button class="download-btn win-download">
-                            <img src="assets/windows-icon.svg" alt="Download">
-                            <span>Download</span>
-                        </button>
-                    </a>
-                </div>
-                <div class="download-version">
-                    <a href="https://github.com/sjrc6/TaterClient-ddnet/releases/latest/download/TClient-macOS.dmg" target="_blank">
-                        <button class="mac-download">
-                            <img src="assets/macos-icon.svg" alt="Download">
-                            <span>Download</span>
-                        </button>
-                    </a>
-                </div>
-                <div class="download-version">
-                    <a href="https://github.com/sjrc6/TaterClient-ddnet/releases/latest/download/TClient-ubuntu.tar.xz" target="_blank">
-                        <button class="download-btn linux-download">
-                            <img src="assets/linux-icon.svg" alt="Download">
-                            <span>Download</span>
-                        </button>
-                    </a>
-                </div>
-                <div class="download-version">
-                    <a href="https://github.com/sjrc6/TaterClient-ddnet/releases/latest/download/TClient-android.apk" target="_blank">
-                        <button class="download-btn android-download">
-                            <img src="assets/android-icon.svg" alt="Download">
-                            <span>Download</span>
-                        </button>
-                    </a>
-                </div>
+        <section id="build" data-aos="fade-up" data-aos-duration="500">
+            <div class="latest-release">
+                <h2>Build from source</h2>
+                <p>FeX has no binary releases yet. Build the client with CMake:</p>
+                <pre style="background:rgba(0,0,0,.35);padding:16px;border-radius:8px;overflow:auto;text-align:left;max-width:720px;margin:16px auto;">cmake -B build -G "Visual Studio 18 2026" -A x64 -DDOWNLOAD_GTEST=OFF
+cmake --build build --target game-client --config Release</pre>
+                <p>The client is built to <code>build/Release/FeX.exe</code>. See <code>README.md</code> and <code>AGENTS.md</code> in the repository for prerequisites and CPack packaging.</p>
             </div>
-            <p class="version">Latest: {version}</p>
         </section>
     </main>
 
     <footer>
         <div class="footer-content">
-            <p>2025 <a href="https://github.com/sjrc6/TaterClient-ddnet" target="_blank">TaterClient</a></p>
+            <p>2026 FeX &mdash; based on <a href="https://github.com/TaterClient/TClient" target="_blank">Tater Client</a></p>
             <span class="divider"></span>
             <p>Website by <a href="https://github.com/noxygalaxy" target="_blank">@noxygalaxy</a></p>
         </div>
@@ -243,37 +200,6 @@
 
         clickCount++;
       });
-    </script>
-    <script>
-        async function fetchLatestRelease() {
-            try {
-                const response = await fetch('https://api.github.com/repos/sjrc6/TaterClient-ddnet/releases/latest');
-                if (!response.ok) throw new Error('Failed to fetch release');
-                const release = await response.json();
-                
-                const versionElem = document.querySelector('.changelog-preview .release-version');
-                const dateElem = document.querySelector('.changelog-preview .release-date');
-                const contentElem = document.querySelector('.changelog-preview .release-content');
-                
-                versionElem.textContent = release.name || 'Unnamed Release';
-                dateElem.textContent = new Date(release.published_at).toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                });
-                contentElem.innerHTML = marked.parse(release.body || 'No description provided.');
-                
-            } catch (error) {
-                console.error('Error fetching latest release:', error);
-            }
-        }
-
-        marked.setOptions({
-            breaks: true,
-            gfm: true
-        });
-
-        fetchLatestRelease();
     </script>
 </body>
 </html>
