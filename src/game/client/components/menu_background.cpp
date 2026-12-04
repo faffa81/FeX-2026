@@ -1,6 +1,5 @@
 #include "menu_background.h"
 
-#include <base/color.h>
 #include <base/dbg.h>
 #include <base/log.h>
 #include <base/str.h>
@@ -27,7 +26,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstdint>
 
 using namespace std::chrono_literals;
 
@@ -849,8 +847,6 @@ bool CMenuBackground::LoadServerMapFile(const char *pFile)
 		GameClient()->m_Menus.Toasts().Remove(m_ServerMapToast);
 		m_ServerMapToast = -1;
 	}
-	GameClient()->m_Menus.Toasts().Add(Localize("Map preview"), m_aServerMapName,
-		CUiToast::EKind::SUCCESS, 3.0);
 	return true;
 }
 
@@ -937,9 +933,14 @@ void CMenuBackground::FinishServerMapDownload()
 
 void CMenuBackground::FailServerMap(const char *pReason)
 {
-	// A local attempt may already have unloaded the menu map. Always leave a
-	// usable scene behind a failed preview.
-	if(!m_Loaded)
+	// A new preview can fail while the previous server's map is still loaded.
+	// Keep only a scene that actually belongs to the requested map, otherwise
+	// restore the configured menu map so the caption never points at the wrong
+	// server's world.
+	const bool CurrentMapMatches = m_Loaded && m_pMap != nullptr && m_pMap->IsLoaded() &&
+		str_comp(m_pMap->BaseName(), m_aServerMapName) == 0 &&
+		(m_ServerMapCrc == 0 || (int)m_pMap->Crc() == m_ServerMapCrc);
+	if(!CurrentMapMatches)
 		RestoreMenuMap();
 	if(m_pServerMapDownload)
 	{
