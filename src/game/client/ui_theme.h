@@ -55,7 +55,6 @@ class CUiTheme
 public:
 	/** Reads the current `ui_*` config variables and resolves the active style. */
 	static SUiThemeStyle Style();
-	static EUiTheme Current();
 	static float Shine();
 
 	/** The accent color shared by every themed surface. */

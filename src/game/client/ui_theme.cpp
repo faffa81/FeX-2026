@@ -75,11 +75,6 @@ SUiThemeStyle CUiTheme::Style()
 	return Style;
 }
 
-EUiTheme CUiTheme::Current()
-{
-	return CurrentTheme();
-}
-
 float CUiTheme::Shine()
 {
 	return std::clamp(g_Config.m_UiShine / 100.0f, 0.0f, 1.0f);
