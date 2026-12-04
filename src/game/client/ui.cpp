@@ -3,6 +3,7 @@
 #include "ui.h"
 
 #include "ui_scrollregion.h"
+#include "ui_theme.h"
 
 #include <base/dbg.h>
 #include <base/math.h>
@@ -18,6 +19,7 @@
 
 #include <game/localization.h>
 
+#include <cstdint>
 #include <limits>
 
 void CUIElement::Init(CUi *pUI, int RequestedRectCount)
@@ -1832,32 +1834,110 @@ void CUi::RenderBackButton()
 	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 }
 
-void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding)
+void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Surface, bool Accent)
 {
-	if(!g_Config.m_ClGlassUi || m_pGraphics == nullptr || !m_pGraphics->IsGlassSupported())
+	if(Rect.w < 2.0f || Rect.h < 2.0f)
 		return;
 
-	// the panel samples the framebuffer, so the tint has to stay subtle
-	const ColorRGBA Tint(0.06f, 0.02f, 0.03f, 0.18f);
+	const SUiThemeStyle Theme = CUiTheme::Style();
+	const bool Panel = Surface == EUiGlassSurface::PANEL;
+
+	if(!Theme.m_Glass)
+	{
+		// Solid theme: the menu is one flat panel, buttons paint their own fills.
+		if(Panel)
+			Rect.Draw(Theme.m_PanelSolid, IGraphics::CORNER_ALL, Rounding);
+		return;
+	}
+
+	if(m_pGraphics == nullptr || !m_pGraphics->IsGlassSupported())
+	{
+		// No framebuffer capture: still give the menu a readable surface instead of
+		// letting the scene shine through the text. Hovered buttons fall back to
+		// their normal hover fill, so they never become invisible.
+		Rect.Draw(Panel ? Theme.m_PanelFallback : Theme.m_ButtonHover, IGraphics::CORNER_ALL, Rounding);
+		return;
+	}
+
+	// The panel samples the framebuffer, so the tint has to stay subtle. Buttons
+	// get their own small pass, which makes them real glass instead of a painted
+	// hover rectangle.
+	ColorRGBA Tint = Theme.m_PanelTint;
+	float Strength = Theme.m_GlassStrength;
+	float Shine = Theme.m_Shine * 0.85f;
+	if(!Panel)
+	{
+		Tint = Accent ? Theme.m_Accent.WithAlpha(0.10f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f);
+		Strength *= 0.55f;
+		Shine = Theme.m_Shine;
+	}
+
 	m_pGraphics->DrawGlassPanel(
 		vec2(Rect.x, Rect.y), vec2(Rect.w, Rect.h), Rounding,
-		g_Config.m_ClGlassMode == 1 ? IGraphics::GLASS_MODE_FROSTED : IGraphics::GLASS_MODE_LIQUID,
-		g_Config.m_ClGlassStrength / 100.0f, Tint);
+		Theme.m_GlassMode, Strength, Tint, Shine);
 }
 
-namespace
+void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered)
 {
-	ColorRGBA FeXAccentColor()
+	const float Shine = CUiTheme::Shine();
+	if(Shine <= 0.001f || Rect.w < 14.0f || Rect.h < 10.0f)
+		return;
+
+	// Every button gets its own phase from its stable id, so a row of buttons does
+	// not blink in lockstep. Hovered buttons sweep faster and brighter.
+	const uintptr_t Id = reinterpret_cast<uintptr_t>(pId);
+	const float Seed = (float)((Id * 2654435761u) & 0xffffu) / 65535.0f;
+	const double Now = (double)time_get() / (double)time_freq();
+	const float Cycle = Hovered ? 1.25f : 4.5f;
+	const float Phase = std::fmod((float)Now / Cycle + Seed, 1.0f);
+
+	const float BandWidth = std::clamp(Rect.h * 0.38f, 8.0f, 30.0f);
+	const float Travel = Rect.w + BandWidth * 2.0f;
+	const float CenterX = Rect.x - BandWidth + Travel * Phase;
+	const float Skew = Rect.h * 0.45f;
+	const float Alpha = (Hovered ? 0.16f : 0.035f) * Shine;
+	const ColorRGBA Bright(1.0f, 0.99f, 0.96f, Alpha);
+	const ColorRGBA Clear(1.0f, 1.0f, 1.0f, 0.0f);
+
+	CUIRect Clip = Rect;
+	Clip.Margin(1.0f, &Clip);
+	ClipEnable(&Clip);
+
+	Graphics()->TextureClear();
+	Graphics()->TrianglesBegin();
+
+	// trailing fade into the band
+	Graphics()->SetColor4(Clear, Bright, Clear, Bright);
 	{
-		return color_cast<ColorRGBA>(ColorHSLA(g_Config.m_UiColor, true)).WithAlpha(1.0f);
+		IGraphics::CFreeformItem Item(
+			CenterX - BandWidth, Rect.y,
+			CenterX, Rect.y,
+			CenterX - BandWidth + Skew, Rect.y + Rect.h,
+			CenterX + Skew, Rect.y + Rect.h);
+		Graphics()->QuadsDrawFreeform(&Item, 1);
 	}
-} // namespace
+
+	// leading fade out of the band
+	Graphics()->SetColor4(Bright, Clear, Bright, Clear);
+	{
+		IGraphics::CFreeformItem Item(
+			CenterX, Rect.y,
+			CenterX + BandWidth, Rect.y,
+			CenterX + Skew, Rect.y + Rect.h,
+			CenterX + BandWidth + Skew, Rect.y + Rect.h);
+		Graphics()->QuadsDrawFreeform(&Item, 1);
+	}
+
+	Graphics()->TrianglesEnd();
+	ClipDisable();
+}
 
 void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding) const
 {
 	// A slightly lighter surface plus a 1 px lit edge on top of it, so the cards
 	// read as panels on the glass surface of the menu.
-	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f), IGraphics::CORNER_ALL, Rounding);
+	const SUiThemeStyle Theme = CUiTheme::Style();
+	Rect.Draw(Theme.m_CardFill, IGraphics::CORNER_ALL, Rounding);
 
 	const float EdgeWidth = std::max(0.0f, Rect.w - 2.0f * Rounding);
 	const float EdgeHeight = std::max(0.0f, Rect.h - 2.0f * Rounding);
@@ -1867,7 +1947,7 @@ void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding) const
 	Edge.y = Rect.y;
 	Edge.w = EdgeWidth;
 	Edge.h = 1.0f;
-	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f), IGraphics::CORNER_NONE, 0.0f);
+	Edge.Draw(Theme.m_CardEdgeTop, IGraphics::CORNER_NONE, 0.0f);
 
 	Edge.y = Rect.y + Rect.h - 1.0f;
 	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.04f), IGraphics::CORNER_NONE, 0.0f);
@@ -1876,10 +1956,10 @@ void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding) const
 	Edge.y = Rect.y + Rounding;
 	Edge.w = 1.0f;
 	Edge.h = EdgeHeight;
-	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_NONE, 0.0f);
+	Edge.Draw(Theme.m_CardEdgeSide, IGraphics::CORNER_NONE, 0.0f);
 
 	Edge.x = Rect.x + Rect.w - 1.0f;
-	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_NONE, 0.0f);
+	Edge.Draw(Theme.m_CardEdgeSide, IGraphics::CORNER_NONE, 0.0f);
 }
 
 void CUi::RenderFeXFontIcon(const CUIRect &Rect, const char *pIcon, float Size, ColorRGBA Color) const
@@ -1908,31 +1988,42 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 		FontSize = std::min(FontSize, 8.5f);
 	}
 
+	const SUiThemeStyle Theme = CUiTheme::Style();
 	const bool Hovered = HotItem() == pId;
-	const ColorRGBA AccentCol = FeXAccentColor();
-	const float Luma = 0.299f * AccentCol.r + 0.587f * AccentCol.g + 0.114f * AccentCol.b;
+	const float Rounding = std::min(9.0f, Rect.h * 0.3f);
 
 	ColorRGBA Fill;
 	ColorRGBA LabelColor;
 	if(Accent)
 	{
-		Fill = AccentCol.WithAlpha(Hovered ? 1.0f : 0.85f);
-		LabelColor = Luma > 0.55f ? ColorRGBA(0.04f, 0.04f, 0.05f, 1.0f) : ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+		Fill = Hovered ? Theme.m_ButtonAccentHover : Theme.m_ButtonAccent;
+		LabelColor = Theme.m_AccentText;
 	}
 	else if(Active)
 	{
-		Fill = AccentCol.WithAlpha(Hovered ? 0.45f : 0.30f);
-		LabelColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f);
+		Fill = Theme.m_Accent.WithAlpha(Hovered ? 0.45f : 0.30f);
+		LabelColor = Theme.m_Text;
 	}
 	else
 	{
-		Fill = ColorRGBA(0.0f, 0.0f, 0.0f, Hovered ? 0.34f : 0.22f);
-		LabelColor = ColorRGBA(1.0f, 1.0f, 1.0f, Hovered ? 0.95f : 0.75f);
+		Fill = Hovered ? Theme.m_ButtonHover : Theme.m_ButtonFill;
+		LabelColor = Hovered ? Theme.m_Text : ColorRGBA(1.0f, 1.0f, 1.0f, 0.75f);
 	}
 
-	// pressed buttons get darker, hovered buttons brighter
-	Fill.a = std::clamp(Fill.a * ButtonColorMul(pId), 0.0f, 1.0f);
-	Rect.Draw(Fill, IGraphics::CORNER_ALL, std::min(9.0f, Rect.h * 0.3f));
+	if(!Accent && Hovered && Theme.m_Glass)
+	{
+		// Hovered buttons become a small glass panel of their own: the scene behind
+		// them is refracted and the moving highlight runs over the surface.
+		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, false);
+	}
+	else
+	{
+		// pressed buttons get darker, hovered buttons brighter
+		Fill.a = std::clamp(Fill.a * ButtonColorMul(pId), 0.0f, 1.0f);
+		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
+	}
+
+	RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
 
 	if(pIcon != nullptr)
 	{

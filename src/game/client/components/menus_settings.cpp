@@ -40,9 +40,10 @@ void CMenus::RenderSettings(CUIRect MainView)
 		Localize("Sound"),
 		Localize("DDNet"),
 		Localize("Assets"),
-		TCLocalize("FeX"),
+		TCLocalize("TClient"),
 		Localize("Profiles"),
 		Localize("Configs"),
+		Localize("FeX"),
 		Localize("Credits"),
 	};
 	const char *apIcons[SETTINGS_LENGTH] = {
@@ -59,6 +60,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 		FontIcon::TERMINAL,
 		FontIcon::LAYER_GROUP,
 		FontIcon::FILE,
+		FontIcon::HEART,
 		FontIcon::INFO,
 	};
 
@@ -236,6 +238,11 @@ void CMenus::RenderSettings(CUIRect MainView)
 	{
 		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_PLAYER);
 		RenderSettingsTClientConfigs(Page);
+	}
+	else if(ActivePage == SETTINGS_FEX)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
+		RenderSettingsFeX(Page);
 	}
 	else if(ActivePage == SETTINGS_CREDITS)
 	{

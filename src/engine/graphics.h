@@ -575,8 +575,9 @@ public:
 	 * @param Mode @link GLASS_MODE_LIQUID @endlink or @link GLASS_MODE_FROSTED @endlink.
 	 * @param Strength Refraction and blur amount, 1.0 is the default.
 	 * @param Tint Color mixed into the panel, its alpha controls how much.
+	 * @param Shine Strength of the animated light band, 0.0 to 1.0.
 	 */
-	virtual void DrawGlassPanel(vec2, vec2, float, int, float, ColorRGBA) {}
+	virtual void DrawGlassPanel(vec2, vec2, float, int, float, ColorRGBA, float) {}
 
 	/**
 	 * @deprecated Use @link SetColor(ColorRGBA) @endlink instead of this function (avoid primitive obsession code smell).

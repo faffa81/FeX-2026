@@ -88,6 +88,7 @@ protected:
 	int m_GlassLocMode;
 	int m_GlassLocRadius;
 	int m_GlassLocStrength;
+	int m_GlassLocShine;
 	int m_GlassLocTime;
 
 	EBlendMode m_LastBlendMode; // avoid all possible opengl state changes

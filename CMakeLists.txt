@@ -2823,6 +2823,7 @@ if(CLIENT)
     components/menus_settings_controls.h
     components/menus_settings_credits.cpp
     components/menus_settings_ddnet.cpp
+    components/menus_settings_fex.cpp
     components/menus_settings_general.cpp
     components/menus_settings_graphics.cpp
     components/menus_settings_language.cpp
@@ -2950,6 +2951,8 @@ if(CLIENT)
     ui_rect.h
     ui_scrollregion.cpp
     ui_scrollregion.h
+    ui_theme.cpp
+    ui_theme.h
     # tidy-alphabetical-end
   )
   set_src(GAME_EDITOR GLOB_RECURSE src/game/editor

@@ -1,0 +1,73 @@
+/* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
+/* If you are missing that file, acquire a complete release at teeworlds.com.                */
+#ifndef GAME_CLIENT_UI_THEME_H
+#define GAME_CLIENT_UI_THEME_H
+
+#include <base/color.h>
+
+/**
+ * Surface styles the UI can draw with.
+ *
+ * The theme is a separate module on purpose: the menus, the settings shell and
+ * the future click GUI all ask the same object for colors and glass parameters
+ * instead of reading the config variables themselves.
+ */
+enum class EUiTheme
+{
+	LIQUID_GLASS = 0,
+	FROSTED_GLASS = 1,
+	SOLID = 2,
+};
+
+/**
+ * Resolved theme values for the current frame.
+ */
+struct SUiThemeStyle
+{
+	EUiTheme m_Theme;
+	bool m_Glass;
+	int m_GlassMode;
+	float m_GlassStrength;
+	float m_Shine;
+	float m_Rounding;
+
+	ColorRGBA m_Accent;
+	ColorRGBA m_AccentText;
+	ColorRGBA m_Text;
+	ColorRGBA m_TextMuted;
+	ColorRGBA m_TextFaint;
+
+	ColorRGBA m_PanelTint;
+	ColorRGBA m_PanelFallback;
+	ColorRGBA m_PanelSolid;
+	ColorRGBA m_CardFill;
+	ColorRGBA m_CardEdgeTop;
+	ColorRGBA m_CardEdgeSide;
+
+	ColorRGBA m_ButtonFill;
+	ColorRGBA m_ButtonHover;
+	ColorRGBA m_ButtonActive;
+	ColorRGBA m_ButtonAccent;
+	ColorRGBA m_ButtonAccentHover;
+};
+
+class CUiTheme
+{
+public:
+	/** Reads the current `ui_*` config variables and resolves the active style. */
+	static SUiThemeStyle Style();
+	static EUiTheme Current();
+	static bool IsGlass();
+	static int GlassMode();
+	static float GlassStrength();
+	static float Shine();
+
+	/** The accent color shared by every themed surface. */
+	static ColorRGBA Accent();
+
+	/** Stable names for settings and tooltips. */
+	static const char *Name(EUiTheme Theme);
+	static const char *Description(EUiTheme Theme);
+};
+
+#endif

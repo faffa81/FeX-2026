@@ -798,9 +798,12 @@ MACRO_CONFIG_INT(GfxRenderThreadCount, gfx_render_thread_count, 3, 0, 0, CFGFLAG
 
 MACRO_CONFIG_INT(GfxDriverIsBlocked, gfx_driver_is_blocked, 0, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "If 1, the current driver is in a blocked error state.")
 
-// FeX glass UI
-MACRO_CONFIG_INT(ClGlassUi, cl_glass_ui, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Draw the FeX glass panels behind the menus (requires OpenGL 3.3)")
-MACRO_CONFIG_INT(ClGlassMode, cl_glass_mode, 0, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "FeX glass style: 0 = liquid glass, 1 = frosted glass")
-MACRO_CONFIG_INT(ClGlassStrength, cl_glass_strength, 80, 0, 200, CFGFLAG_SAVE | CFGFLAG_CLIENT, "FeX glass refraction and blur strength in percent")
+// FeX UI theme
+MACRO_CONFIG_INT(UiTheme, ui_theme, 0, 0, 2, CFGFLAG_SAVE | CFGFLAG_CLIENT, "UI theme: 0 = liquid glass, 1 = frosted glass, 2 = normal")
+MACRO_CONFIG_INT(UiGlassStrength, ui_glass_strength, 80, 0, 200, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Glass refraction and blur strength in percent")
+MACRO_CONFIG_INT(UiShine, ui_shine, 65, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Strength of the animated light on glass panels and buttons in percent")
+MACRO_CONFIG_INT(UiMenuScene, ui_menu_scene, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Use the animated map scene as the menu background instead of the classic camera orbit")
+MACRO_CONFIG_INT(UiMenuTee, ui_menu_tee, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Show your tee in the menu scene")
+MACRO_CONFIG_INT(UiMenuPreview, ui_menu_preview, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Move the menu scene to the hovered quick play server")
 
 MACRO_CONFIG_INT(ClVideoRecorderFPS, cl_video_recorder_fps, 60, 1, 1000, CFGFLAG_SAVE | CFGFLAG_CLIENT, "At which FPS the videorecorder should record demos.")

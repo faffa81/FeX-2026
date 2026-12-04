@@ -146,6 +146,15 @@ public:
 
 class CUi;
 
+/**
+ * FeX: which kind of surface is drawn through the glass shader.
+ */
+enum class EUiGlassSurface
+{
+	PANEL,
+	BUTTON,
+};
+
 class CUIElement
 {
 	friend class CUi;
@@ -505,14 +514,30 @@ public:
 	IGraphics *Graphics() const { return m_pGraphics; }
 
 	/**
-	 * FeX: draws a shader based glass panel that refracts (liquid) or blurs
-	 * (frosted) everything that was drawn before it. The style and strength are
-	 * taken from the `cl_glass_*` config variables.
+	 * FeX: draws a themed surface. Glass themes refract (liquid) or blur
+	 * (frosted) everything drawn before the panel; the solid theme paints an
+	 * opaque panel instead. Style, strength and shine come from CUiTheme, so the
+	 * menus, the settings shell and the future click GUI all share one look.
 	 *
 	 * @param Rect Rectangle of the panel in UI pixels.
 	 * @param Rounding Corner radius of the panel in UI pixels.
+	 * @param Surface Panel surfaces use the full glass strength, buttons use a
+	 *        lighter pass so their labels stay readable.
+	 * @param Accent Tint the surface with the accent color instead of the
+	 *        neutral theme tint.
 	 */
-	void RenderFeXGlass(const CUIRect &Rect, float Rounding);
+	void RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Surface = EUiGlassSurface::PANEL, bool Accent = false);
+
+	/**
+	 * FeX: animated specular band across a button. The phase is derived from the
+	 * button id, so every button shines on its own rhythm.
+	 *
+	 * @param Rect Button rectangle.
+	 * @param Rounding Corner radius, used to inset the band.
+	 * @param pId Stable button id, hashed into the animation phase.
+	 * @param Hovered Hovered buttons get a much brighter, faster sweep.
+	 */
+	void RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered);
 
 	/**
 	 * FeX dashboard card: a translucent panel with a lit 1 px edge. Used by the

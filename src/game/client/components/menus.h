@@ -720,6 +720,7 @@ public:
 		SETTINGS_TCLIENT, // TClient
 		SETTINGS_PROFILES, // TClient
 		SETTINGS_CONFIGS, // TClient
+		SETTINGS_FEX, // FeX layer: theme, menu scene and about
 		SETTINGS_CREDITS,
 		SETTINGS_LENGTH,
 	};
@@ -845,6 +846,8 @@ public:
 	};
 
 	void SetMenuPage(int NewPage);
+	/** Connects to a server address, including the in-game disconnect confirmation. */
+	void ConnectToServer(const char *pAddress);
 	void RefreshBrowserTab(bool Force);
 	void ForceRefreshLanPage();
 	void SetShowStart(bool ShowStart);
@@ -875,6 +878,9 @@ private:
 	void RenderSettingsTClientStatusBar(CUIRect MainView);
 	void RenderSettingsTClientProfiles(CUIRect MainView);
 	void RenderSettingsTClientConfigs(CUIRect MainView);
+
+	// FeX: found in menus_settings_fex.cpp
+	void RenderSettingsFeX(CUIRect MainView);
 	void RenderTeeCute(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, bool CuteEyes, float Alpha = 1.0f);
 
 	// TClient

@@ -7,6 +7,27 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ## [Unreleased]
 
+### Added
+
+- FeX settings page with a live theme picker, glass strength and shine sliders, the
+  menu scene switches and the FeX about/links section.
+- Reusable `ui_theme` module behind the UI: liquid glass, frosted glass and normal
+  panels resolve to one `SUiThemeStyle`, so the menus and a future click GUI can
+  share the same surfaces.
+
+### Changed
+
+- TClient-specific UI labels, the settings rail tab and the config domain are
+  back to "TClient"; FeX has its own settings page instead.
+- Reworked the liquid glass shader: flowing fbm normals, edge lensing, chromatic
+  dispersion, a moving specular sweep and a denser frosted blur. Hovered buttons
+  now get their own small glass pass instead of a painted rectangle, and every
+  button has a diagonal light band.
+- Replaced `cl_glass_ui`, `cl_glass_mode` and `cl_glass_strength` with `ui_theme`
+  (`0` liquid, `1` frosted, `2` normal), `ui_glass_strength` and `ui_shine`.
+- The glass panel is themed and can fall back to a flat surface when the shader is
+  unavailable; hovered buttons keep a visible hover fill in that case.
+
 ## [2026.1-beta] - 2026-12-04
 
 ### Added
