@@ -53,8 +53,13 @@ struct SUiThemeStyle
 class CUiTheme
 {
 public:
-	/** Reads the current `ui_*` config variables and resolves the active style. */
-	static SUiThemeStyle Style();
+	/**
+	 * Reads the current `ui_*` config variables and resolves the active style.
+	 *
+	 * @param ThemeOverride -1 follows `ui_theme`; 1 = liquid, 2 = frosted and
+	 *        3 = normal. Widgets use this to offer their own surface style.
+	 */
+	static SUiThemeStyle Style(int ThemeOverride = -1);
 	static float Shine();
 
 	/** The accent color shared by every themed surface. */

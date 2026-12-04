@@ -25,6 +25,7 @@
 #include <game/client/components/tclient/warlist.h>
 #include <game/client/lineinput.h>
 #include <game/client/ui.h>
+#include <game/client/ui_toast.h>
 #include <game/voting.h>
 
 #include <chrono>
@@ -45,6 +46,9 @@ class CMenus : public CComponent
 	static ColorRGBA ms_ColorTabbarHover;
 
 public:
+	/** Shared notification stack, also used by the menu map preview. */
+	CUiToast &Toasts() { return m_Toasts; }
+
 	int DoButton_Toggle(const void *pId, int Checked, const CUIRect *pRect, bool Active, unsigned Flags = BUTTONFLAG_LEFT);
 	int DoButton_Menu(CButtonContainer *pButtonContainer, const char *pText, int Checked, const CUIRect *pRect, unsigned Flags = BUTTONFLAG_LEFT, const char *pImageName = nullptr, int Corners = IGraphics::CORNER_ALL, float Rounding = 5.0f, float FontFactor = 0.0f, ColorRGBA Color = ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f));
 	int DoButton_MenuTab(CButtonContainer *pButtonContainer, const char *pText, int Checked, const CUIRect *pRect, int Corners, SUIAnimator *pAnimator = nullptr, const ColorRGBA *pDefaultColor = nullptr, const ColorRGBA *pActiveColor = nullptr, const ColorRGBA *pHoverColor = nullptr, float EdgeRounding = 10.0f, const CCommunityIcon *pCommunityIcon = nullptr);
@@ -145,6 +149,9 @@ protected:
 	int m_Popup;
 	bool m_ShowStart;
 	bool m_MenuActive;
+	CUiToast m_Toasts;
+	float m_PageChangeAnim = 1.0f;
+
 
 	bool m_DummyNamePlatePreview = false;
 
@@ -457,6 +464,8 @@ protected:
 
 	// found in menus.cpp
 	void Render();
+	/** Shared glass backdrop for the bottom-right connection and loading cards. */
+	CUIRect RenderCornerGlassCard(CUIRect Screen, float Width, float Height);
 	void RenderPopupFullscreen(CUIRect Screen);
 	void RenderPopupConnecting(CUIRect Screen);
 	void RenderPopupLoading(CUIRect Screen);

@@ -2953,6 +2953,10 @@ if(CLIENT)
     ui_scrollregion.h
     ui_theme.cpp
     ui_theme.h
+    ui_toast.cpp
+    ui_toast.h
+    ui_widgets.cpp
+    ui_widgets.h
     # tidy-alphabetical-end
   )
   set_src(GAME_EDITOR GLOB_RECURSE src/game/editor

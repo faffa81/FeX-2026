@@ -754,7 +754,7 @@ bool CGraphics_Threaded::IsGlassSupported() const
 	return m_GlassSupported;
 }
 
-void CGraphics_Threaded::DrawGlassPanel(vec2 TopLeft, vec2 Size, float Rounding, int Mode, float Strength, ColorRGBA Tint, float Shine)
+void CGraphics_Threaded::DrawGlassPanel(vec2 TopLeft, vec2 Size, float Rounding, int Mode, float Strength, ColorRGBA Tint, float Shine, float Opacity)
 {
 	if(!m_GlassSupported || Size.x < 1.0f || Size.y < 1.0f)
 		return;
@@ -774,6 +774,7 @@ void CGraphics_Threaded::DrawGlassPanel(vec2 TopLeft, vec2 Size, float Rounding,
 	Cmd.m_Mode = Mode == IGraphics::GLASS_MODE_FROSTED ? 1.0f : 0.0f;
 	Cmd.m_Strength = std::clamp(Strength, 0.0f, 2.0f);
 	Cmd.m_Shine = std::clamp(Shine, 0.0f, 1.0f);
+	Cmd.m_Opacity = std::clamp(Opacity, 0.0f, 1.0f);
 	Cmd.m_Time = (float)((double)time_get() / (double)time_freq());
 	Cmd.m_Tint.r = Tint.r;
 	Cmd.m_Tint.g = Tint.g;

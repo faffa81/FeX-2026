@@ -19,8 +19,10 @@
 
 #include <game/localization.h>
 
+#include <cmath>
 #include <cstdint>
 #include <limits>
+#include <unordered_map>
 
 void CUIElement::Init(CUi *pUI, int RequestedRectCount)
 {
@@ -1591,12 +1593,13 @@ bool CUi::DoScrollbarOption(const void *pId, int *pOption, const CUIRect *pRect,
 	return false;
 }
 
-void CUi::RenderProgressBar(CUIRect ProgressBar, float Progress)
+void CUi::RenderProgressBar(CUIRect ProgressBar, float Progress, float Opacity)
 {
+	const float Alpha = std::clamp(Opacity, 0.0f, 1.0f);
 	const float Rounding = std::min(5.0f, ProgressBar.h / 2.0f);
-	ProgressBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, Rounding);
+	ProgressBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f * Alpha), IGraphics::CORNER_ALL, Rounding);
 	ProgressBar.w = std::max(ProgressBar.w * Progress, 2 * Rounding);
-	ProgressBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f), IGraphics::CORNER_ALL, Rounding);
+	ProgressBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f * Alpha), IGraphics::CORNER_ALL, Rounding);
 }
 
 void CCachedText::Update(ITextRender *pTextRender, const char *pText, float FontSize, float LineWidth, int CursorFlags)
@@ -1834,19 +1837,21 @@ void CUi::RenderBackButton()
 	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 }
 
-void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Surface, bool Accent)
+void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Surface, bool Accent, int ThemeOverride, float Opacity)
 {
 	if(Rect.w < 2.0f || Rect.h < 2.0f)
 		return;
 
-	const SUiThemeStyle Theme = CUiTheme::Style();
+	const SUiThemeStyle Theme = CUiTheme::Style(ThemeOverride);
 	const bool Panel = Surface == EUiGlassSurface::PANEL;
 
 	if(!Theme.m_Glass)
 	{
 		// Normal theme: the menu is one flat panel and buttons paint their own
 		// fills. A non-panel call is a hovered button, so it gets the hover fill.
-		Rect.Draw(Panel ? Theme.m_PanelSolid : Theme.m_ButtonHover, IGraphics::CORNER_ALL, Rounding);
+		ColorRGBA Fill = Panel ? Theme.m_PanelSolid : Theme.m_ButtonHover;
+		Fill.a *= std::clamp(Opacity, 0.0f, 1.0f);
+		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
 		return;
 	}
 
@@ -1855,7 +1860,9 @@ void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Su
 		// No framebuffer capture: still give the menu a readable surface instead of
 		// letting the scene shine through the text. Hovered buttons fall back to
 		// their normal hover fill, so they never become invisible.
-		Rect.Draw(Panel ? Theme.m_PanelFallback : Theme.m_ButtonHover, IGraphics::CORNER_ALL, Rounding);
+		ColorRGBA Fill = Panel ? Theme.m_PanelFallback : Theme.m_ButtonHover;
+		Fill.a *= std::clamp(Opacity, 0.0f, 1.0f);
+		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
 		return;
 	}
 
@@ -1874,7 +1881,7 @@ void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Su
 
 	m_pGraphics->DrawGlassPanel(
 		vec2(Rect.x, Rect.y), vec2(Rect.w, Rect.h), Rounding,
-		Theme.m_GlassMode, Strength, Tint, Shine);
+		Theme.m_GlassMode, Strength, Tint, Shine, std::clamp(Opacity, 0.0f, 1.0f));
 }
 
 void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered)
@@ -1882,6 +1889,15 @@ void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *
 	const float Shine = CUiTheme::Shine();
 	if(Shine <= 0.001f || Rect.w < 14.0f || Rect.h < 10.0f)
 		return;
+
+	// The highlight follows the cursor when it is near the control. Buttons stop
+	// feeling like separate painted rectangles and the light reads as one field
+	// across the menu. The automatic sweep remains for idle widgets.
+	const vec2 Mouse = MousePos();
+	const float ClosestX = std::clamp(Mouse.x, Rect.x, Rect.x + Rect.w);
+	const float ClosestY = std::clamp(Mouse.y, Rect.y, Rect.y + Rect.h);
+	const float MouseDistance = distance(Mouse, vec2(ClosestX, ClosestY));
+	const float Proximity = std::clamp(1.0f - MouseDistance / 90.0f, 0.0f, 1.0f);
 
 	// Every button gets its own phase from its stable id, so a row of buttons does
 	// not blink in lockstep. Hovered buttons sweep faster and brighter.
@@ -1893,9 +1909,11 @@ void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *
 
 	const float BandWidth = std::clamp(Rect.h * 0.38f, 8.0f, 30.0f);
 	const float Travel = Rect.w + BandWidth * 2.0f;
-	const float CenterX = Rect.x - BandWidth + Travel * Phase;
+	const float AutomaticX = Rect.x - BandWidth + Travel * Phase;
+	const float CursorX = Mouse.x - BandWidth * 0.5f;
+	const float CenterX = AutomaticX + (CursorX - AutomaticX) * Proximity;
 	const float Skew = Rect.h * 0.45f;
-	const float Alpha = (Hovered ? 0.16f : 0.035f) * Shine;
+	const float Alpha = (Hovered ? 0.16f : 0.035f + 0.055f * Proximity) * Shine;
 	const ColorRGBA Bright(1.0f, 0.99f, 0.96f, Alpha);
 	const ColorRGBA Clear(1.0f, 1.0f, 1.0f, 0.0f);
 
@@ -1982,8 +2000,11 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 	ColorRGBA LabelColor;
 	if(Accent)
 	{
-		Fill = Hovered ? Theme.m_ButtonAccentHover : Theme.m_ButtonAccent;
-		LabelColor = Theme.m_AccentText;
+		// iOS-like action tint: the glass stays visible and a restrained green
+		// wash sits inside it instead of a flat saturated rectangle.
+		Fill = ColorRGBA(Theme.m_Accent.r * 0.72f, Theme.m_Accent.g, Theme.m_Accent.b * 0.72f,
+			Hovered ? 0.38f : 0.28f);
+		LabelColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f);
 	}
 	else if(Active)
 	{
@@ -1996,17 +2017,28 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 		LabelColor = Hovered ? Theme.m_Text : ColorRGBA(1.0f, 1.0f, 1.0f, 0.75f);
 	}
 
-	if(!Accent && Hovered && Theme.m_Glass)
+	if(Theme.m_Glass && (Hovered || Accent))
 	{
 		// Hovered buttons become a small glass panel of their own: the scene behind
 		// them is refracted and the moving highlight runs over the surface.
-		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, false);
+		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, Accent);
+		Fill.a *= ButtonColorMul(pId);
+		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
 	}
 	else
 	{
 		// pressed buttons get darker, hovered buttons brighter
 		Fill.a = std::clamp(Fill.a * ButtonColorMul(pId), 0.0f, 1.0f);
 		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
+	}
+
+	if(Accent)
+	{
+		CUIRect Edge = Rect;
+		Edge.Margin(1.0f, &Edge);
+		CUIRect TopEdge;
+		Edge.HSplitTop(1.0f, &TopEdge, nullptr);
+		TopEdge.Draw(Theme.m_Accent.WithAlpha(Hovered ? 0.65f : 0.45f), IGraphics::CORNER_NONE, 0.0f);
 	}
 
 	RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
@@ -2018,6 +2050,27 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 	if(Rect.w < 8.0f || Rect.h < 8.0f)
 		return false;
 
+	// A deliberately small pop: 2% growth on hover and a short 1.5% squash while
+	// pressed. Big enough to feel alive, small enough to keep the layout calm.
+	static std::unordered_map<const void *, float> s_aHoverMotion;
+	static std::unordered_map<const void *, float> s_aPressMotion;
+	const float Dt = std::clamp(m_pClient->RenderFrameTime(), 0.0f, 0.1f);
+	const bool Hovered = HotItem() == pId;
+	const bool Pressed = Hovered && MouseButton(0);
+	float &HoverMotion = s_aHoverMotion[pId];
+	float &PressMotion = s_aPressMotion[pId];
+	HoverMotion += ((Hovered ? 1.0f : 0.0f) - HoverMotion) * (1.0f - std::exp(-Dt * 18.0f));
+	PressMotion += ((Pressed ? 1.0f : 0.0f) - PressMotion) * (1.0f - std::exp(-Dt * 26.0f));
+
+	CUIRect SurfaceRect = Rect;
+	const float Scale = 1.0f + HoverMotion * 0.018f - PressMotion * 0.016f;
+	const float CenterX = Rect.x + Rect.w * 0.5f;
+	const float CenterY = Rect.y + Rect.h * 0.5f;
+	SurfaceRect.w *= Scale;
+	SurfaceRect.h *= Scale;
+	SurfaceRect.x = CenterX - SurfaceRect.w * 0.5f;
+	SurfaceRect.y = CenterY - SurfaceRect.h * 0.5f;
+
 	if(Rect.w < 90.0f && pText != nullptr)
 	{
 		// Narrow tiles: drop the icon and shrink the label instead of letting it
@@ -2027,9 +2080,8 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 		FontSize = std::min(FontSize, 8.5f);
 	}
 
-	const bool Hovered = HotItem() == pId;
-	const float Rounding = std::min(9.0f, Rect.h * 0.3f);
-	const ColorRGBA LabelColor = RenderFeXButtonSurface(Rect, Rounding, pId, Hovered, Active, Accent);
+	const float Rounding = std::min(9.0f, SurfaceRect.h * 0.3f);
+	const ColorRGBA LabelColor = RenderFeXButtonSurface(SurfaceRect, Rounding, pId, Hovered, Active, Accent);
 
 	if(pIcon != nullptr)
 	{

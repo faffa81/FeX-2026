@@ -1102,6 +1102,7 @@ CCommandProcessorFragment_OpenGL::CCommandProcessorFragment_OpenGL()
 	m_GlassLocRadius = -1;
 	m_GlassLocStrength = -1;
 	m_GlassLocShine = -1;
+	m_GlassLocOpacity = -1;
 	m_GlassLocTime = -1;
 }
 
@@ -1158,6 +1159,7 @@ void CCommandProcessorFragment_OpenGL::InitGlass(IStorage *pStorage)
 	m_GlassLocRadius = pProgram->GetUniformLoc("gGlassRadius");
 	m_GlassLocStrength = pProgram->GetUniformLoc("gGlassStrength");
 	m_GlassLocShine = pProgram->GetUniformLoc("gGlassShine");
+	m_GlassLocOpacity = pProgram->GetUniformLoc("gGlassOpacity");
 	m_GlassLocTime = pProgram->GetUniformLoc("gGlassTime");
 
 	glGenVertexArrays(1, &m_GlassVertexArray);
@@ -1221,6 +1223,7 @@ void CCommandProcessorFragment_OpenGL::Cmd_Glass(const CCommandBuffer::SCommand_
 	glUniform1f(m_GlassLocRadius, pCommand->m_Rounding);
 	glUniform1f(m_GlassLocStrength, pCommand->m_Strength);
 	glUniform1f(m_GlassLocShine, pCommand->m_Shine);
+	glUniform1f(m_GlassLocOpacity, pCommand->m_Opacity);
 	glUniform1f(m_GlassLocTime, pCommand->m_Time);
 
 	glEnable(GL_BLEND);

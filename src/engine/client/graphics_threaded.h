@@ -253,6 +253,7 @@ public:
 		float m_Strength;
 		float m_Shine;
 		float m_Time;
+		float m_Opacity;
 		SColorf m_Tint;
 	};
 
@@ -983,7 +984,7 @@ public:
 
 	// FeX glass panels
 	bool IsGlassSupported() const override;
-	void DrawGlassPanel(vec2 TopLeft, vec2 Size, float Rounding, int Mode, float Strength, ColorRGBA Tint, float Shine) override;
+	void DrawGlassPanel(vec2 TopLeft, vec2 Size, float Rounding, int Mode, float Strength, ColorRGBA Tint, float Shine, float Opacity = 1.0f) override;
 
 	void QuadsBegin() override;
 	void QuadsEnd() override;

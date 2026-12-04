@@ -525,8 +525,10 @@ public:
 	 *        lighter pass so their labels stay readable.
 	 * @param Accent Tint the surface with the accent color instead of the
 	 *        neutral theme tint.
+	 * @param ThemeOverride -1 follows the UI theme; 1 = liquid, 2 = frosted,
+	 *        3 = normal. Used by widgets with their own surface setting.
 	 */
-	void RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Surface = EUiGlassSurface::PANEL, bool Accent = false);
+	void RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Surface = EUiGlassSurface::PANEL, bool Accent = false, int ThemeOverride = -1, float Opacity = 1.0f);
 
 	/**
 	 * FeX: animated specular band across a button. The phase is derived from the
@@ -787,7 +789,7 @@ public:
 	bool DoScrollbarOption(const void *pId, int *pOption, const CUIRect *pRect, const char *pStr, int Min, int Max, const IScrollbarScale *pScale = &ms_LinearScrollbarScale, unsigned Flags = 0u, const char *pSuffix = "");
 
 	// progress bar
-	void RenderProgressBar(CUIRect ProgressBar, float Progress);
+	void RenderProgressBar(CUIRect ProgressBar, float Progress, float Opacity = 1.0f);
 
 	// render time with hundredths or thousands aligned to the right of the UIRect
 	void RenderTime(CUIRect TimeRect, float FontSize, int Seconds, bool NotFinished, int Millis, bool TrueMilliseconds, CCachedText &SecondsText, CCachedText &MillisText, ColorRGBA Color) const;
