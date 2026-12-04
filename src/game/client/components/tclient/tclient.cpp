@@ -562,7 +562,9 @@ void CTClient::OnRender()
 
 bool CTClient::NeedUpdate()
 {
-	return str_comp(m_aVersionStr, "0") != 0;
+	// FeX has its own release line and no update feed. The Tater Client update
+	// service serves upstream builds, so never report one as an update.
+	return false;
 }
 
 void CTClient::ResetTClientInfoTask()
