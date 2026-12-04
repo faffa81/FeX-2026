@@ -132,7 +132,7 @@ void main()
 		// light that reaches the bevel is collected and thrown back, the moving band
 		// is the highlight of the glass, not a painted gradient
 		float Specular = pow(clamp(dot(vec3(LensNormal, 0.32), normalize(vec3(-0.55, -0.7, 0.55))), 0.0, 1.0), 26.0);
-		float Sweep = LightSweep(Pos, gGlassScreen.x);
+		float Sweep = LightSweep(Pos, gGlassRect.z);
 		float Shine = (Specular * (0.22 + 0.38 * Edge) + Sweep * (0.05 + 0.10 * Edge)) * gGlassShine;
 		Color += vec3(1.0, 0.98, 0.94) * Shine;
 
@@ -149,7 +149,7 @@ void main()
 		Color += vec3(Hash(gl_FragCoord.xy * 0.73 + gGlassTime) - 0.5) * 0.025;
 
 		float Specular = pow(clamp(dot(Normal, normalize(vec2(-0.6, -0.8))) * 0.5 + 0.5, 0.0, 1.0), 4.0);
-		float Sweep = LightSweep(Pos, gGlassScreen.x);
+		float Sweep = LightSweep(Pos, gGlassRect.z);
 		Color += vec3(1.0, 0.99, 0.97) * (Specular * Edge * 0.30 + Sweep * 0.05) * gGlassShine;
 	}
 
