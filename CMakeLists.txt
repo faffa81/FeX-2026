@@ -40,39 +40,23 @@ else()
   message(FATAL_ERROR "Couldn't parse version from src/game/version.h")
 endif()
 
-# <TClient>
+# <FeX>
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FeXVersion.cmake")
+
+project(FeX VERSION ${FEX_VERSION_MAJOR}.${FEX_VERSION_MINOR}.${FEX_VERSION_PATCH})
+
+# version.h keeps a fallback for builds that do not use CMake. CMake always
+# compiles the version from the VERSION file, so it stays the single source of truth.
+add_compile_definitions(FEX_VERSION="${FEX_VERSION}")
 
 set(DATA_VERSION_FILE "${CMAKE_BINARY_DIR}/data/data_version.txt")
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/data")
 
 file(WRITE "${DATA_VERSION_FILE}" "DDNet ${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}\n")
+file(APPEND "${DATA_VERSION_FILE}" "FeX ${FEX_VERSION}\n")
 
-file(STRINGS src/game/version.h TCLIENT_VERSION_LINE
-  LIMIT_COUNT 1
-  REGEX "^#define TCLIENT_VERSION "
-)
-
-if(TCLIENT_VERSION_LINE MATCHES "([0-9]+)\\.([0-9]+)\\.([0-9]+)")
-  set(TCLIENT_VERSION_MAJOR ${CMAKE_MATCH_1})
-  set(TCLIENT_VERSION_MINOR ${CMAKE_MATCH_2})
-  set(TCLIENT_VERSION_PATCH ${CMAKE_MATCH_3})
-elseif(TCLIENT_VERSION_LINE MATCHES "([0-9]+)\\.([0-9]+)")
-  set(TCLIENT_VERSION_MAJOR ${CMAKE_MATCH_1})
-  set(TCLIENT_VERSION_MINOR ${CMAKE_MATCH_2})
-  set(TCLIENT_VERSION_PATCH "0")
-else()
-  message(FATAL_ERROR "Couldn't parse TClient version from src/game/version.h")
-endif()
-
-if(TCLIENT_VERSION_PATCH STREQUAL "0")
-  project(TClient VERSION ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR})
-else()
-  project(TClient VERSION ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR}.${TCLIENT_VERSION_PATCH})
-endif()
-
-file(APPEND "${DATA_VERSION_FILE}" "TClient ${TCLIENT_VERSION_MAJOR}.${TCLIENT_VERSION_MINOR}.${TCLIENT_VERSION_PATCH}\n")
-
-# </TClient>
+# </FeX>
 
 set(ORIGINAL_CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH})
 set(OWN_CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/cmake)
@@ -233,7 +217,7 @@ if(NOT "${CMAKE_CURRENT_BINARY_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 set(SERVER_EXECUTABLE DDNet-Server CACHE STRING "Name of the built server executable")
-set(CLIENT_EXECUTABLE DDNet CACHE STRING "Name of the build client executable")
+set(CLIENT_EXECUTABLE FeX CACHE STRING "Name of the build client executable")
 set(IOS_BUNDLE_IDENTIFIER "org.ddnet.client" CACHE STRING "iOS bundle identifier")
 
 ########################################################################
@@ -2205,7 +2189,7 @@ set(COPY_FILES
 if(TARGET_OS STREQUAL "emscripten")
   list(APPEND COPY_FILES other/emscripten/background.png)
   list(APPEND COPY_FILES other/emscripten/index.html)
-  list(APPEND COPY_FILES other/icons/DDNet.ico)
+  list(APPEND COPY_FILES other/icons/FeX.ico)
 endif()
 file(COPY ${COPY_FILES} DESTINATION .)
 
@@ -3123,7 +3107,7 @@ if(CLIENT)
     set(VERSION_COMPANY "${CLIENT_EXECUTABLE} Team")
     configure_file("other/versioninfo/versioninfo.rc.in" "client.versioninfo.rc")
     configure_file("other/manifest/client.manifest.in" "client.manifest")
-    set(CLIENT_ICON "other/icons/DDNet.rc")
+    set(CLIENT_ICON "other/icons/FeX.rc")
     set(CLIENT_VERSIONINFO "${CMAKE_CURRENT_BINARY_DIR}/client.versioninfo.rc")
     if(NOT MINGW)
       set(CLIENT_MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/client.manifest")
@@ -3841,10 +3825,10 @@ else()
 endif()
 set(CPACK_COMPONENTS_ALL portable)
 set(CPACK_SOURCE_GENERATOR ZIP TGZ TBZ2 TXZ)
-set(CPACK_PACKAGE_VERSION_MAJOR ${PROJECT_VERSION_MAJOR})
-set(CPACK_PACKAGE_VERSION_MINOR ${PROJECT_VERSION_MINOR})
-set(CPACK_PACKAGE_VERSION_PATCH ${PROJECT_VERSION_PATCH})
-set(CPACK_PACKAGE_VERSION ${VERSION})
+set(CPACK_PACKAGE_VERSION_MAJOR ${FEX_VERSION_MAJOR})
+set(CPACK_PACKAGE_VERSION_MINOR ${FEX_VERSION_MINOR})
+set(CPACK_PACKAGE_VERSION_PATCH ${FEX_VERSION_PATCH})
+set(CPACK_PACKAGE_VERSION ${FEX_VERSION})
 set(CPACK_SYSTEM_NAME ${CMAKE_SYSTEM_NAME})
 
 if(TARGET_OS AND TARGET_BITS)
@@ -3889,8 +3873,12 @@ set(CPACK_ARCHIVE_PORTABLE_FILE_NAME ${CPACK_PACKAGE_FILE_NAME})
 set(CPACK_SOURCE_PACKAGE_FILE_NAME ${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-src)
 set(CPACK_SOURCE_FILES
   # tidy-alphabetical-start
+  AGENTS.md
+  CHANGELOG.md
   CMakeLists.txt
   README.md
+  ROADMAP.md
+  VERSION
   cmake/
   data/
   datasrc/
@@ -3997,7 +3985,7 @@ if(NOT DEV)
   endif()
   foreach(SIZE 16 32 48 256)
     if(TARGET game-client)
-      install(FILES other/icons/DDNet_${SIZE}x${SIZE}x32.png DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${SIZE}x${SIZE}/apps RENAME ddnet.png COMPONENT client)
+      install(FILES other/icons/FeX_${SIZE}x${SIZE}x32.png DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${SIZE}x${SIZE}/apps RENAME fex.png COMPONENT client)
     endif()
     if(TARGET game-server)
       install(FILES other/icons/DDNet-Server_${SIZE}x${SIZE}x32.png DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/${SIZE}x${SIZE}/apps RENAME ddnet-server.png COMPONENT server)

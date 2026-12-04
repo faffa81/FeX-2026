@@ -1,8 +1,17 @@
-[![DDraceNetwork](docs/assets/TClient_Logo_Horizontal.svg)](https://tclient.app) 
+# FeX
+
+![FeX](other/icons/FeX_256x256x32.png)
+
+FeX is a DDNet client, forked from [Tater Client (TClient)](https://github.com/TaterClient/TClient) 10.9.0, which is built on [DDNet](https://ddnet.org/) 20.1.
+
+> [!IMPORTANT]
+> **Agents and contributors: read [AGENTS.md](AGENTS.md) first.** It defines how updates, commits and versioning work here.
+>
+> Current version: **2026.1** · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 [![Build status](https://github.com/TaterClient/TClient/workflows/Build/badge.svg)](https://github.com/TaterClient/TClient/actions/workflows/build.yml)
 
-### Taters custom ddnet client with some modifications
+### Based on Taters custom ddnet client
 
 Not guaranteed to be bug free, but I will try to fix them.
 

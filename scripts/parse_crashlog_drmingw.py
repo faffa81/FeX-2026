@@ -129,7 +129,7 @@ def download_symbols_executable(parsed_filename: ParsedFilename | None) -> Path:
 		try:
 			with lzma.open(archive_path) as file:
 				with tarfile.open(fileobj=file) as tar:
-					for executable in ["DDNet.exe", "DDNet-Server.exe"]:
+					for executable in ["FeX.exe", "DDNet.exe", "DDNet-Server.exe"]:
 						tar.extract(executable, path=symbols_folder_path, filter="data")
 		except Exception as error:
 			shutil.rmtree(symbols_folder_path, ignore_errors=True)

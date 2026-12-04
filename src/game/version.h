@@ -20,13 +20,13 @@ extern const char *GIT_SHORTREV_HASH;
 #define GAME_NETVERSION "0.6 626fce9a778df4d4"
 #define GAME_NETVERSION7 "0.7 802f1be60a05665f"
 
-// TClient
-#ifndef TCLIENT_VERSION
-#define TCLIENT_VERSION "10.9.0"
+// FeX: year-based versioning YEAR.RELEASE[.PATCH]; the root VERSION file is the source of truth (CMake overrides this fallback)
+#ifndef FEX_VERSION
+#define FEX_VERSION "2026.1"
 #endif
 
 // custom
-#define CLIENT_NAME "TClient"
-#define CLIENT_RELEASE_VERSION TCLIENT_VERSION
+#define CLIENT_NAME "FeX"
+#define CLIENT_RELEASE_VERSION FEX_VERSION
 
 #endif

@@ -622,7 +622,7 @@ void CTClient::FinishTClientInfo()
 		char aNewVersionStr[64];
 		str_copy(aNewVersionStr, CurrentVersion);
 		char aCurVersionStr[64];
-		str_copy(aCurVersionStr, TCLIENT_VERSION);
+		str_copy(aCurVersionStr, FEX_VERSION);
 		if(ToTCVersion(aNewVersionStr) > ToTCVersion(aCurVersionStr))
 		{
 			str_copy(m_aVersionStr, CurrentVersion);
