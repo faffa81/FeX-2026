@@ -83,12 +83,25 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuPreview, Localize("Preview the hovered quick play server"), &g_Config.m_UiMenuPreview, &Left, 20.0f);
 
 	Left.HSplitTop(10.0f, nullptr, &Left);
+	Left.HSplitTop(28.0f, &Button, &Left);
+	{
+		CUIRect MapButton, TeeButton;
+		Button.VSplitMid(&MapButton, &TeeButton, 6.0f);
+		static CButtonContainer s_MapButton;
+		if(Ui()->DoFeXButton(&s_MapButton, MapButton, FontIcon::IMAGE, Localize("Menu map & theme"), false, false, false, 9.0f))
+			g_Config.m_UiSettingsPage = SETTINGS_GENERAL;
+		static CButtonContainer s_TeeButton;
+		if(Ui()->DoFeXButton(&s_TeeButton, TeeButton, FontIcon::USER, Localize("Player tee"), false, false, false, 9.0f))
+			g_Config.m_UiSettingsPage = SETTINGS_PLAYER;
+	}
+
+	Left.HSplitTop(8.0f, nullptr, &Left);
 	Left.HSplitTop(30.0f, &Label, &Left);
 	{
 		SLabelProperties Props = FaintProps;
 		Props.m_MaxWidth = Label.w;
 		Props.m_EnableWidthCheck = false;
-		Ui()->DoLabel(&Label, Localize("Turn the scene off to get the classic camera orbit back. The scene map is chosen under General → Theme."), 8.5f, TEXTALIGN_ML, Props);
+		Ui()->DoLabel(&Label, Localize("Turn the scene off to get the classic camera orbit back. The scene uses the map and day/night theme from Menu map & theme."), 8.5f, TEXTALIGN_ML, Props);
 	}
 
 	// -------------------------------------------------------------------- about
