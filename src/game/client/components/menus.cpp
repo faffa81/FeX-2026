@@ -2564,6 +2564,11 @@ const CMenus::CMenuImage *CMenus::FindMenuImage(const char *pName)
 
 void CMenus::SetMenuPage(int NewPage)
 {
+	// A quick play preview belongs to the dashboard, not to whichever page is
+	// opened next. Centralize the cleanup here so a page that shares POS_START
+	// (the FeX page) cannot inherit it.
+	GameClient()->m_MenuBackground.EndPreview();
+
 	const int OldPage = m_MenuPage;
 	m_MenuPage = NewPage;
 	if(NewPage >= PAGE_INTERNET && NewPage <= PAGE_FAVORITE_COMMUNITY_5)

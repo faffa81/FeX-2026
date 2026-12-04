@@ -16,10 +16,6 @@
 
 void CMenus::RenderSettingsFeX(CUIRect MainView)
 {
-	// This page uses the start scene, so ChangePosition cannot tell that the
-	// dashboard is gone. Stop any quick play preview before drawing the page.
-	GameClient()->m_MenuBackground.EndPreview();
-
 	const SUiThemeStyle Theme = CUiTheme::Style();
 
 	CUIRect Left, Right;
