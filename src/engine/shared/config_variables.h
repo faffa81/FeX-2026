@@ -804,6 +804,8 @@ MACRO_CONFIG_INT(UiGlassStrength, ui_glass_strength, 80, 0, 200, CFGFLAG_SAVE | 
 MACRO_CONFIG_INT(UiShine, ui_shine, 65, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Strength of the animated light on glass panels and buttons in percent")
 MACRO_CONFIG_INT(UiMenuScene, ui_menu_scene, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Use the animated map scene as the menu background instead of the classic camera orbit")
 MACRO_CONFIG_INT(UiMenuTee, ui_menu_tee, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Show your tee in the menu scene")
-MACRO_CONFIG_INT(UiMenuPreview, ui_menu_preview, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Move the menu scene to the hovered quick play server")
+MACRO_CONFIG_INT(UiMenuPreview, ui_menu_preview, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Load the selected quick play server's map into the menu after a short delay")
+MACRO_CONFIG_INT(UiMenuWidgets, ui_menu_widgets, 15, 0, 15, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Main menu widgets bitmask: 1 = clock, 2 = quick play, 4 = browse, 8 = news")
+MACRO_CONFIG_INT(UiWidgetClockTheme, ui_widget_clock_theme, 0, 0, 3, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Clock widget surface: 0 = follow UI theme, 1 = liquid, 2 = frosted, 3 = normal")
 
 MACRO_CONFIG_INT(ClVideoRecorderFPS, cl_video_recorder_fps, 60, 1, 1000, CFGFLAG_SAVE | CFGFLAG_CLIENT, "At which FPS the videorecorder should record demos.")

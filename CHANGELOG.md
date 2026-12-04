@@ -9,28 +9,58 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
-- FeX settings page with a live theme picker, glass strength and shine sliders, the
-  menu scene switches and the FeX about/links section.
+- The main menu now previews the real map of the selected quick-play server. The
+  map is looked up locally first and otherwise downloaded from the DDNet mirror
+  after a short debounce, cached in `downloadedmaps/` and checked against the
+  server CRC. The camera starts at a normal spawn instead of an arbitrary point.
+  `CMenuBackground::RequestServerMap` is a reusable entry point for the server
+  browser's future full-window preview.
+- A liquid-glass toast stack for map downloads, menu feedback and preview
+  results. Toasts slide and pop in, show a progress bar when an operation
+  reports progress, and slide out instead of disappearing.
+- Reusable dashboard widgets and a clock widget. The clock can follow the UI
+  theme or use its own liquid, frosted or normal surface, and an Edit menu panel
+  toggles the clock, quick play, browse and news widgets.
+- A FeX wordmark and version in the top-left corner replaces the TClient banner,
+  with a hover animation and a direct link to the FeX settings page.
+- A Join Discord entry in the dashboard rail that opens the FeX invite
+  `gH4Qhgjtah`.
+- A FeX settings page with a live theme picker, glass strength and shine sliders,
+  the menu scene switches and the FeX about/links section.
 - Reusable `ui_theme` module behind the UI: liquid glass, frosted glass and normal
   panels resolve to one `SUiThemeStyle`, so the menus and a future click GUI can
   share the same surfaces.
-- Animated map scene for the main menu: the selected menu map is rendered with the
-  player's tee, eases between checkpoints, and moves the scene for the hovered quick
-  play server with a camera move and a deterministic colour grade. `ui_menu_scene=0`
-  restores the classic camera orbit.
+- Animated map scene for the main menu: the selected server map is rendered with
+  the player's tee and a camera that eases from the mirror download or local map
+  to a normal spawn. `ui_menu_scene=0` restores the classic camera orbit.
 - Quick play rows on the dashboard, filled from the internet server list, which
-  connect on click and drive the menu scene preview on hover.
+  connect on click and select the real map preview on hover.
 - `docs/plans/server-browser-map.md`: a plan for a DDNet-style server browser with
   a full-window map preview and a spawn expansion on Play.
 
 ### Changed
 
+- The main menu is now a clear-center dashboard: a slim navigation rail on the
+  left and a minimal play/browse/widget rail on the right, with the map scene
+  left uncovered. Cards use flat translucent surfaces on top of the glass shell
+  instead of nesting another frosted layer.
+- The tab strip is a thin icon row with hover and active underlines instead of
+  boxed buttons. The accent PLAY button is a tinted green glass surface, not a
+  solid neon block.
+- Buttons have a small hover/press pop and a light band that follows the cursor
+  when it is near them. Changing dashboard pages or settings pages slides the
+  content in.
+- Connection and map-download feedback moved from a centered overlay to compact
+  glass cards in the bottom-right corner, so the map stays visible.
+- Settings pages suppress the menu scene entirely instead of drawing the settings
+  shell over the dashboard map.
+- Reworked the liquid glass shader: clear center with edge-only refraction, a
+  tight frosted blur, a thin cool-top/warm-bottom rim and a subtle sheen. This
+  removes the large ghosted copy of the scene inside frosted panels.
 - TClient-specific UI labels, the settings rail tab and the config domain are
   back to "TClient"; FeX has its own settings page instead.
-- Reworked the liquid glass shader: flowing fbm normals, edge lensing, chromatic
-  dispersion, a moving specular sweep and a denser frosted blur. Hovered buttons
-  now get their own small glass pass instead of a painted rectangle, and every
-  button has a diagonal light band.
+- The FeX page describes the real server-map preview and offers a shortcut to
+  the menu editor.
 - Replaced `cl_glass_ui`, `cl_glass_mode` and `cl_glass_strength` with `ui_theme`
   (`0` liquid, `1` frosted, `2` normal), `ui_glass_strength` and `ui_shine`.
 - The glass panel is themed and can fall back to a flat surface when the shader is
@@ -38,6 +68,17 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Fixed
 
+- Returning to the dashboard after settings now restarts the selected server's
+  map preview instead of leaving the previous scene cleared.
+- Stale map-download progress toasts are removed when the selection changes, a
+  preview is cancelled or a connection starts, so they cannot pile up.
+- The map mirror is now requested with the CRC-suffixed filename DDNet actually
+  stores (`<map>_<crc>.map`); the bare map name returned 404, so uncached previews
+  could never load.
+- A cached map with the wrong CRC now falls through to the next local candidate
+  or the mirror instead of failing the preview immediately.
+- Switching between maps snaps the fading scene to the new spawn instead of
+  easing the camera across thousands of units of empty map space.
 - The quick play server list is warmed up on the start page even when scene
   previews are disabled, and quick play guards against servers without an address.
 - Leaving the start page while a quick play row is hovered now ends the scene

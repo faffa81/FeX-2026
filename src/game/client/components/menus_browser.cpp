@@ -692,6 +692,10 @@ void CMenus::Connect(const char *pAddress)
 
 void CMenus::ConnectToServer(const char *pAddress)
 {
+	// Do not keep a preview download or a notification stack alive behind the
+	// connecting popup.
+	GameClient()->m_MenuBackground.ClearServerMap();
+	m_Toasts.Clear();
 	Connect(pAddress);
 }
 

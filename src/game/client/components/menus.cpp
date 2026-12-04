@@ -36,6 +36,7 @@
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui_listbox.h>
+#include <game/client/ui_theme.h>
 #include <game/localization.h>
 
 #include <algorithm>
@@ -154,88 +155,60 @@ int CMenus::DoButton_Menu(CButtonContainer *pButtonContainer, const char *pText,
 
 int CMenus::DoButton_MenuTab(CButtonContainer *pButtonContainer, const char *pText, int Checked, const CUIRect *pRect, int Corners, SUIAnimator *pAnimator, const ColorRGBA *pDefaultColor, const ColorRGBA *pActiveColor, const ColorRGBA *pHoverColor, float EdgeRounding, const CCommunityIcon *pCommunityIcon)
 {
+	(void)Corners;
+	(void)EdgeRounding;
+	(void)pDefaultColor;
+	(void)pHoverColor;
 	const bool MouseInside = Ui()->HotItem() == pButtonContainer;
 	CUIRect Rect = *pRect;
 
+	float HoverValue = 0.0f;
 	if(pAnimator != nullptr)
 	{
-		auto Time = time_get_nanoseconds();
-
-		if(pAnimator->m_Time + 100ms < Time)
-		{
-			pAnimator->m_Value = pAnimator->m_Active ? 1 : 0;
-			pAnimator->m_Time = Time;
-		}
-
+		const auto Time = time_get_nanoseconds();
 		pAnimator->m_Active = Checked || MouseInside;
-
-		if(pAnimator->m_Active)
-			pAnimator->m_Value = std::clamp<float>(pAnimator->m_Value + (Time - pAnimator->m_Time).count() / (double)std::chrono::nanoseconds(100ms).count(), 0, 1);
-		else
-			pAnimator->m_Value = std::clamp<float>(pAnimator->m_Value - (Time - pAnimator->m_Time).count() / (double)std::chrono::nanoseconds(100ms).count(), 0, 1);
-
-		Rect.w += pAnimator->m_Value * pAnimator->m_WOffset;
-		Rect.h += pAnimator->m_Value * pAnimator->m_HOffset;
-		Rect.x += pAnimator->m_Value * pAnimator->m_XOffset;
-		Rect.y += pAnimator->m_Value * pAnimator->m_YOffset;
-
+		pAnimator->m_Value = std::clamp<float>(pAnimator->m_Value + (pAnimator->m_Active ? 1.0f : -1.0f) * (float)((Time - pAnimator->m_Time).count() / (double)std::chrono::nanoseconds(100ms).count()), 0.0f, 1.0f);
 		pAnimator->m_Time = Time;
+		HoverValue = pAnimator->m_Value;
 	}
-
-	if(Checked)
+	else if(MouseInside)
 	{
-		ColorRGBA ColorMenuTab = ms_ColorTabbarActive;
-		if(pActiveColor)
-			ColorMenuTab = *pActiveColor;
-
-		Rect.Draw(ColorMenuTab, Corners, EdgeRounding);
+		HoverValue = 1.0f;
 	}
-	else
+
+	// Thin tab language: no filled rectangles in the top bar. The icon or label
+	// carries the state and a short, growing underline anchors the active page.
+	if(Checked || HoverValue > 0.01f)
 	{
-		if(MouseInside)
-		{
-			ColorRGBA HoverColorMenuTab = ms_ColorTabbarHover;
-			if(pHoverColor)
-				HoverColorMenuTab = *pHoverColor;
-
-			Rect.Draw(HoverColorMenuTab, Corners, EdgeRounding);
-		}
-		else
-		{
-			ColorRGBA ColorMenuTab = ms_ColorTabbarInactive;
-			if(pDefaultColor)
-				ColorMenuTab = *pDefaultColor;
-
-			Rect.Draw(ColorMenuTab, Corners, EdgeRounding);
-		}
+		CUIRect Line;
+		Line.h = 2.0f;
+		Line.w = Rect.w * (Checked ? 0.72f : 0.22f + 0.30f * HoverValue);
+		Line.x = Rect.x + (Rect.w - Line.w) * 0.5f;
+		Line.y = Rect.y + Rect.h - Line.h;
+		ColorRGBA Accent = pActiveColor != nullptr ? *pActiveColor : CUiTheme::Accent();
+		Accent.a = 1.0f;
+		Line.Draw(Accent.WithAlpha(Checked ? 0.92f : 0.22f + 0.25f * HoverValue), IGraphics::CORNER_ALL, 1.0f);
 	}
 
-	if(pAnimator != nullptr)
-	{
-		if(pAnimator->m_RepositionLabel)
-		{
-			Rect.x += Rect.w - pRect->w + Rect.x - pRect->x;
-			Rect.y += Rect.h - pRect->h + Rect.y - pRect->y;
-		}
-
-		if(!pAnimator->m_ScaleLabel)
-		{
-			Rect.w = pRect->w;
-			Rect.h = pRect->h;
-		}
-	}
+	Ui()->RenderFeXButtonShine(Rect, 6.0f, pButtonContainer, MouseInside);
 
 	if(pCommunityIcon)
 	{
 		CUIRect CommunityIcon;
-		Rect.Margin(2.0f, &CommunityIcon);
+		Rect.Margin(3.0f, &CommunityIcon);
 		m_CommunityIcons.Render(pCommunityIcon, CommunityIcon, true);
 	}
 	else
 	{
 		CUIRect Label;
-		Rect.HMargin(2.0f, &Label);
-		Ui()->DoLabel(&Label, pText, Label.h * CUi::ms_FontmodHeight, TEXTALIGN_MC);
+		Rect.HMargin(3.0f, &Label);
+		SLabelProperties Props;
+		const float Alpha = Checked ? 0.96f : 0.40f + 0.42f * HoverValue;
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, Alpha));
+		Props.m_MaxWidth = Label.w;
+		Props.m_EllipsisAtEnd = true;
+		Props.m_EnableWidthCheck = false;
+		Ui()->DoLabel(&Label, pText, Label.h * CUi::ms_FontmodHeight, TEXTALIGN_MC, Props);
 	}
 
 	return Ui()->DoButtonLogic(pButtonContainer, Checked, pRect, BUTTONFLAG_LEFT);
@@ -527,7 +500,7 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 		static CButtonContainer s_StartButton;
 		if(DoButton_MenuTab(&s_StartButton, pHomeScreenButtonLabel, false, &Button, IGraphics::CORNER_T, &m_aAnimatorsSmallPage[SMALL_TAB_HOME], pHomeButtonColor, pHomeButtonColor, pHomeButtonColorHover, 10.0f))
 		{
-			m_ShowStart = true;
+			SetShowStart(true);
 		}
 		GameClient()->m_Tooltips.DoToolTip(&s_StartButton, &Button, Localize("Main menu"));
 
@@ -1015,6 +988,10 @@ void CMenus::Render()
 	}
 	else
 	{
+		// Settings has its own shell; do not put it on top of the dashboard map.
+		// Other pages keep the scene, so navigating still feels like one place.
+		const bool SettingsPage = ClientState == IClient::STATE_OFFLINE && !m_ShowStart && m_MenuPage == PAGE_SETTINGS;
+		GameClient()->m_MenuBackground.SetSceneSuppressed(SettingsPage);
 		if(!GameClient()->m_MenuBackground.Render())
 		{
 			RenderBackground();
@@ -1033,6 +1010,15 @@ void CMenus::Render()
 	// FeX: liquid/frosted glass surface behind the menu, the menu content is drawn on top of it
 	if(ClientState != IClient::STATE_DEMOPLAYBACK)
 		Ui()->RenderFeXGlass(Screen, 10.0f);
+
+	// A small slide-in whenever the page changes. Hit rectangles move with the
+	// content, so controls never animate away from the mouse.
+	const float PageDt = std::clamp(Client()->RenderFrameTime(), 0.0f, 0.1f);
+	m_PageChangeAnim = std::clamp(m_PageChangeAnim + PageDt * 3.6f, 0.0f, 1.0f);
+	const float PageSlide = (1.0f - std::pow(1.0f - m_PageChangeAnim, 3.0f)) * 9.0f;
+	CUIRect Content = Screen;
+	if(ClientState == IClient::STATE_OFFLINE && m_Popup == POPUP_NONE)
+		Content.y += PageSlide;
 
 	switch(ClientState)
 	{
@@ -1056,12 +1042,12 @@ void CMenus::Render()
 		}
 		else if(m_ShowStart)
 		{
-			m_MenusStart.RenderStartMenu(Screen);
+			m_MenusStart.RenderStartMenu(Content);
 		}
 		else
 		{
 			CUIRect TabBar, MainView;
-			Screen.HSplitTop(24.0f, &TabBar, &MainView);
+			Content.HSplitTop(24.0f, &TabBar, &MainView);
 
 			if(m_MenuPage == PAGE_NEWS)
 			{
@@ -1153,6 +1139,7 @@ void CMenus::Render()
 	}
 
 	Ui()->RenderPopupMenus();
+	m_Toasts.Render(Ui(), *Ui()->Screen());
 
 	// Prevent UI elements from being hovered while a key reader is active
 	if(GameClient()->m_KeyBinder.IsActive())
@@ -1163,7 +1150,7 @@ void CMenus::Render()
 	// Handle this escape hotkey after popup menus
 	if(!m_ShowStart && ClientState == IClient::STATE_OFFLINE && Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 	{
-		m_ShowStart = true;
+		SetShowStart(true);
 	}
 }
 
@@ -2062,64 +2049,79 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		Ui()->SetActiveItem(nullptr);
 }
 
+CUIRect CMenus::RenderCornerGlassCard(CUIRect Screen, float Width, float Height)
+{
+	CUIRect Box;
+	Box.x = Screen.x + Screen.w - Width - 16.0f;
+	Box.y = Screen.y + Screen.h - Height - 16.0f;
+	Box.w = Width;
+	Box.h = Height;
+	Ui()->RenderFeXGlass(Box, 13.0f, EUiGlassSurface::PANEL, false);
+
+	CUIRect Inner;
+	Box.Margin(14.0f, &Inner);
+	return Inner;
+}
+
 void CMenus::RenderPopupConnecting(CUIRect Screen)
 {
-	const float FontSize = 20.0f;
-
-	CUIRect Box, Label;
-	Screen.Margin(150.0f, &Box);
-	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
-	Box.Margin(20.0f, &Box);
-
-	Box.HSplitTop(24.0f, &Label, &Box);
-	Ui()->DoLabel(&Label, Localize("Connecting to"), 24.0f, TEXTALIGN_MC);
-
-	Box.HSplitTop(20.0f, nullptr, &Box);
-	Box.HSplitTop(24.0f, &Label, &Box);
-	SLabelProperties Props;
-	Props.m_MaxWidth = Label.w;
-	Props.m_EllipsisAtEnd = true;
-	Ui()->DoLabel(&Label, Client()->ConnectAddressString(), FontSize, TEXTALIGN_MC, Props);
-
+	const char *pConnectivityLabel = "";
 	if(time_get() - Client()->StateStartTime() > time_freq())
 	{
-		const char *pConnectivityLabel = "";
 		switch(Client()->UdpConnectivity(Client()->ConnectNetTypes()))
 		{
 		case IClient::CONNECTIVITY_UNKNOWN:
 			break;
 		case IClient::CONNECTIVITY_CHECKING:
-			pConnectivityLabel = Localize("Trying to determine UDP connectivity…");
+			pConnectivityLabel = Localize("Checking UDP connectivity…");
 			break;
 		case IClient::CONNECTIVITY_UNREACHABLE:
 			pConnectivityLabel = Localize("UDP seems to be filtered.");
 			break;
 		case IClient::CONNECTIVITY_DIFFERING_UDP_TCP_IP_ADDRESSES:
-			pConnectivityLabel = Localize("UDP and TCP IP addresses seem to be different. Try disabling VPN, proxy or network accelerators.");
+			pConnectivityLabel = Localize("UDP and TCP addresses differ. Try disabling a VPN or proxy.");
 			break;
 		case IClient::CONNECTIVITY_REACHABLE:
-			pConnectivityLabel = Localize("No answer from server yet.");
+			pConnectivityLabel = Localize("No answer from the server yet.");
 			break;
-		}
-		if(pConnectivityLabel[0] != '\0')
-		{
-			Box.HSplitTop(20.0f, nullptr, &Box);
-			Box.HSplitTop(24.0f, &Label, &Box);
-			SLabelProperties ConnectivityLabelProps;
-			ConnectivityLabelProps.m_MaxWidth = Label.w;
-			if(TextRender()->TextWidth(FontSize, pConnectivityLabel) > Label.w)
-				Ui()->DoLabel(&Label, pConnectivityLabel, FontSize, TEXTALIGN_ML, ConnectivityLabelProps);
-			else
-				Ui()->DoLabel(&Label, pConnectivityLabel, FontSize, TEXTALIGN_MC);
 		}
 	}
 
-	CUIRect Button;
-	Box.HSplitBottom(24.0f, &Box, &Button);
-	Button.VMargin(100.0f, &Button);
+	// Connection feedback lives in the corner instead of covering the scene. It
+	// reads like a toast because it is one: the same glass, type scale and pop.
+	const float Width = std::clamp(Screen.w * 0.26f, 250.0f, 340.0f);
+	const float Height = 132.0f;
+	CUIRect Inner = RenderCornerGlassCard(Screen, Width, Height);
+	CUIRect Eyebrow, Address, Detail, Button;
+	Inner.HSplitTop(12.0f, &Eyebrow, &Inner);
+	Inner.HSplitTop(2.0f, nullptr, &Inner);
+	Inner.HSplitTop(20.0f, &Address, &Inner);
+	Inner.HSplitTop(5.0f, nullptr, &Inner);
+	Inner.HSplitTop(28.0f, &Detail, &Inner);
+	Inner.HSplitBottom(24.0f, &Inner, &Button);
 
+	SLabelProperties EyebrowProps;
+	EyebrowProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.48f));
+	Ui()->DoLabel(&Eyebrow, Localize("CONNECTING TO"), 8.0f, TEXTALIGN_ML, EyebrowProps);
+
+	SLabelProperties AddressProps;
+	AddressProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.94f));
+	AddressProps.m_MaxWidth = Address.w;
+	AddressProps.m_EllipsisAtEnd = true;
+	AddressProps.m_EnableWidthCheck = false;
+	Ui()->DoLabel(&Address, Client()->ConnectAddressString(), 13.0f, TEXTALIGN_ML, AddressProps);
+
+	SLabelProperties DetailProps;
+	DetailProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f));
+	DetailProps.m_MaxWidth = Detail.w;
+	DetailProps.m_EllipsisAtEnd = true;
+	DetailProps.m_EnableWidthCheck = false;
+	Ui()->DoLabel(&Detail, pConnectivityLabel[0] != '\0' ? pConnectivityLabel : Localize("Contacting the server…"), 8.5f, TEXTALIGN_ML, DetailProps);
+
+	Button.VSplitRight(66.0f, nullptr, &Button);
+	Button.HSplitBottom(24.0f, nullptr, &Button);
 	static CButtonContainer s_Button;
-	if(DoButton_Menu(&s_Button, Localize("Abort"), 0, &Button) || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+	if(Ui()->DoFeXButton(&s_Button, Button, nullptr, Localize("Abort"), false, false, true, 9.0f) || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 	{
 		Client()->Disconnect();
 		Ui()->SetActiveItem(nullptr);
@@ -2195,47 +2197,63 @@ void CMenus::RenderPopupLoading(CUIRect Screen)
 		aLabel2[0] = '\0';
 	}
 
-	const float FontSize = 20.0f;
+	const bool Downloading = Client()->MapDownloadTotalsize() > 0;
 
-	CUIRect Box, Label;
-	Screen.Margin(150.0f, &Box);
-	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
-	Box.Margin(20.0f, &Box);
+	// The connection/download card sits in the lower-right so the world stays
+	// visible and the eye does not have to re-focus on a centered modal.
+	const float Width = std::clamp(Screen.w * 0.28f, 276.0f, 364.0f);
+	const float Height = Downloading ? 154.0f : 132.0f;
+	CUIRect Inner = RenderCornerGlassCard(Screen, Width, Height);
+	CUIRect Eyebrow, Title, Detail, Extra, ProgressBar, Button;
+	Inner.HSplitTop(11.0f, &Eyebrow, &Inner);
+	Inner.HSplitTop(3.0f, nullptr, &Inner);
+	Inner.HSplitTop(18.0f, &Title, &Inner);
+	Inner.HSplitTop(4.0f, nullptr, &Inner);
+	Inner.HSplitTop(17.0f, &Detail, &Inner);
+	Inner.HSplitTop(2.0f, nullptr, &Inner);
+	Inner.HSplitTop(12.0f, &Extra, &Inner);
+	Inner.HSplitBottom(24.0f, &Inner, &Button);
 
-	Box.HSplitTop(24.0f, &Label, &Box);
-	Ui()->DoLabel(&Label, aTitle, 24.0f, TEXTALIGN_MC);
+	SLabelProperties EyebrowProps;
+	EyebrowProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.48f));
+	Ui()->DoLabel(&Eyebrow, Downloading ? Localize("DOWNLOADING MAP") : Localize("JOINING SERVER"), 8.0f, TEXTALIGN_ML, EyebrowProps);
 
-	Box.HSplitTop(20.0f, nullptr, &Box);
-	Box.HSplitTop(24.0f, &Label, &Box);
-	Ui()->DoLabel(&Label, aLabel1, FontSize, TEXTALIGN_MC);
+	SLabelProperties TitleProps;
+	TitleProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.94f));
+	TitleProps.m_MaxWidth = Title.w;
+	TitleProps.m_EllipsisAtEnd = true;
+	TitleProps.m_EnableWidthCheck = false;
+	Ui()->DoLabel(&Title, aTitle, 11.0f, TEXTALIGN_ML, TitleProps);
+
+	SLabelProperties DetailProps;
+	DetailProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.58f));
+	DetailProps.m_MaxWidth = Detail.w;
+	DetailProps.m_EllipsisAtEnd = true;
+	DetailProps.m_EnableWidthCheck = false;
+	Ui()->DoLabel(&Detail, aLabel1, 8.5f, TEXTALIGN_ML, DetailProps);
 
 	if(aLabel2[0] != '\0')
 	{
-		Box.HSplitTop(20.0f, nullptr, &Box);
-		Box.HSplitTop(24.0f, &Label, &Box);
-		SLabelProperties ExtraTextProps;
-		ExtraTextProps.m_MaxWidth = Label.w;
-		if(TextRender()->TextWidth(FontSize, aLabel2) > Label.w)
-			Ui()->DoLabel(&Label, aLabel2, FontSize, TEXTALIGN_ML, ExtraTextProps);
-		else
-			Ui()->DoLabel(&Label, aLabel2, FontSize, TEXTALIGN_MC);
+		SLabelProperties ExtraProps;
+		ExtraProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f));
+		ExtraProps.m_MaxWidth = Extra.w;
+		ExtraProps.m_EllipsisAtEnd = true;
+		ExtraProps.m_EnableWidthCheck = false;
+		Ui()->DoLabel(&Extra, aLabel2, 8.0f, TEXTALIGN_ML, ExtraProps);
 	}
 
-	if(Client()->MapDownloadTotalsize() > 0)
+	if(Downloading)
 	{
-		CUIRect ProgressBar;
-		Box.HSplitTop(20.0f, nullptr, &Box);
-		Box.HSplitTop(24.0f, &ProgressBar, &Box);
-		ProgressBar.VMargin(20.0f, &ProgressBar);
+		ProgressBar.x = Inner.x;
+		ProgressBar.y = Inner.y + 2.0f;
+		ProgressBar.w = Inner.w;
+		ProgressBar.h = 5.0f;
 		Ui()->RenderProgressBar(ProgressBar, Client()->MapDownloadAmount() / (float)Client()->MapDownloadTotalsize());
 	}
 
-	CUIRect Button;
-	Box.HSplitBottom(24.0f, &Box, &Button);
-	Button.VMargin(100.0f, &Button);
-
+	Button.VSplitRight(66.0f, nullptr, &Button);
 	static CButtonContainer s_Button;
-	if(DoButton_Menu(&s_Button, Localize("Abort"), 0, &Button) || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+	if(Ui()->DoFeXButton(&s_Button, Button, nullptr, Localize("Abort"), false, false, true, 9.0f) || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 	{
 		Client()->Disconnect();
 		Ui()->SetActiveItem(nullptr);
@@ -2564,12 +2582,9 @@ const CMenus::CMenuImage *CMenus::FindMenuImage(const char *pName)
 
 void CMenus::SetMenuPage(int NewPage)
 {
-	// A quick play preview belongs to the dashboard, not to whichever page is
-	// opened next. Centralize the cleanup here so a page that shares POS_START
-	// (the FeX page) cannot inherit it.
-	GameClient()->m_MenuBackground.EndPreview();
-
 	const int OldPage = m_MenuPage;
+	if(OldPage != NewPage)
+		m_PageChangeAnim = 0.0f;
 	m_MenuPage = NewPage;
 	if(NewPage >= PAGE_INTERNET && NewPage <= PAGE_FAVORITE_COMMUNITY_5)
 	{
@@ -2643,6 +2658,8 @@ void CMenus::ForceRefreshLanPage()
 
 void CMenus::SetShowStart(bool ShowStart)
 {
+	if(m_ShowStart != ShowStart)
+		m_PageChangeAnim = 0.0f;
 	m_ShowStart = ShowStart;
 }
 

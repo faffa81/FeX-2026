@@ -90,23 +90,34 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	Left.HSplitTop(12.0f, nullptr, &Left);
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuScene, Localize("Animated map scene"), &g_Config.m_UiMenuScene, &Left, 20.0f);
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuTee, Localize("Show your tee in the scene"), &g_Config.m_UiMenuTee, &Left, 20.0f);
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuPreview, Localize("Scene transition on quick play hover"), &g_Config.m_UiMenuPreview, &Left, 20.0f);
+	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuPreview, Localize("Load the selected server map"), &g_Config.m_UiMenuPreview, &Left, 20.0f);
 
 	Left.HSplitTop(6.0f, nullptr, &Left);
 	Left.HSplitTop(14.0f, &Label, &Left);
-	Ui()->DoLabel(&Label, Localize("The scene uses the menu map; real server maps are planned for the browser."), 8.5f, TEXTALIGN_ML, FaintProps);
+	SLabelProperties NoteProps = FaintProps;
+	NoteProps.m_MaxWidth = Label.w;
+	NoteProps.m_EllipsisAtEnd = true;
+	NoteProps.m_EnableWidthCheck = false;
+	Ui()->DoLabel(&Label, Localize("The selected server map is loaded after a short delay and checked against its CRC."), 8.5f, TEXTALIGN_ML, NoteProps);
 
 	Left.HSplitTop(6.0f, nullptr, &Left);
 	Left.HSplitTop(28.0f, &Button, &Left);
 	{
-		CUIRect MapButton, TeeButton;
-		Button.VSplitMid(&MapButton, &TeeButton, 6.0f);
+		CUIRect MapButton, TeeButton, EditButton;
+		Button.VSplitLeft(Button.w * 0.35f, &MapButton, &Button);
+		Button.VSplitLeft(6.0f, nullptr, &Button);
+		Button.VSplitLeft(Button.w * 0.34f, &TeeButton, &Button);
+		Button.VSplitLeft(6.0f, nullptr, &Button);
+		EditButton = Button;
 		static CButtonContainer s_MapButton;
-		if(Ui()->DoFeXButton(&s_MapButton, MapButton, FontIcon::IMAGE, Localize("Menu map & theme"), false, false, false, 9.0f))
+		if(Ui()->DoFeXButton(&s_MapButton, MapButton, FontIcon::IMAGE, Localize("Menu map"), false, false, false, 9.0f))
 			g_Config.m_UiSettingsPage = SETTINGS_GENERAL;
 		static CButtonContainer s_TeeButton;
 		if(Ui()->DoFeXButton(&s_TeeButton, TeeButton, FontIcon::USER, Localize("Player tee"), false, false, false, 9.0f))
 			g_Config.m_UiSettingsPage = SETTINGS_PLAYER;
+		static CButtonContainer s_EditButton;
+		if(Ui()->DoFeXButton(&s_EditButton, EditButton, FontIcon::PEN_TO_SQUARE, Localize("Edit menu"), false, false, false, 9.0f))
+			GameClient()->m_Menus.SetShowStart(true);
 	}
 
 	Left.HSplitTop(8.0f, nullptr, &Left);
@@ -139,7 +150,8 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	const char *apFeatures[] = {
 		Localize("Liquid, frosted and normal surfaces share one theme module."),
 		Localize("The dashboard and the settings shell use the same widgets."),
-		Localize("The menu scene focuses checkpoints and previews servers."),
+		Localize("The menu previews the selected server's actual map."),
+		Localize("A shared widget layer provides the clock and editable layout."),
 		Localize("FeX pages stay separate from the TClient settings."),
 	};
 	for(const char *pFeature : apFeatures)
@@ -167,4 +179,7 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	Right.HSplitTop(12.0f, nullptr, &Right);
 	Right.HSplitTop(20.0f, &Label, &Right);
 	Ui()->DoLabel(&Label, Localize("Profiles, configs and the war list live under the TClient tab."), 8.5f, TEXTALIGN_ML, FaintProps);
+	Right.HSplitTop(12.0f, nullptr, &Right);
+	Right.HSplitTop(14.0f, &Label, &Right);
+	Ui()->DoLabel(&Label, Localize("Edit the main menu to choose widgets and the clock surface."), 8.5f, TEXTALIGN_ML, FaintProps);
 }

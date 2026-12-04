@@ -1,13 +1,18 @@
 #ifndef GAME_CLIENT_COMPONENTS_MENU_BACKGROUND_H
 #define GAME_CLIENT_COMPONENTS_MENU_BACKGROUND_H
 
+#include <base/types.h>
+
 #include <game/client/components/background.h>
 #include <game/client/components/camera.h>
 
 #include <array>
 #include <chrono>
+#include <memory>
 #include <string>
 #include <vector>
+
+class IHttpRequest;
 
 // themes
 class CTheme
@@ -77,9 +82,7 @@ private:
 
 	vec2 m_RotationCenter;
 	std::array<vec2, NUM_POS> m_aPositions;
-	std::vector<vec2> m_vCheckpoints;
 	int m_CurrentPosition;
-	int m_ScenePosition = POS_START;
 	vec2 m_CurrentDirection = vec2(1.0f, 0.0f);
 	vec2 m_AnimationStartPos;
 	bool m_ChangedPosition;
@@ -91,13 +94,40 @@ private:
 	vec2 m_SceneTarget = vec2(0.0f, 0.0f);
 	float m_SceneZoom = 0.7f;
 	float m_SceneZoomTarget = 0.7f;
-	int m_PreviewScene = -1;
-	float m_PreviewFade = 0.0f;
 	bool m_WasSceneMode = false;
-	ColorRGBA m_PreviewTint = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
 
 	bool m_IsInit;
 	bool m_Loading;
+
+	// Reusable server-map preview. The menu requests a map from the selected
+	// quick play server; the server browser can use the same entry point later.
+	enum class EServerMapState
+	{
+		NONE,
+		PENDING,
+		DOWNLOADING,
+		ACTIVE,
+		FAILED,
+	};
+	EServerMapState m_ServerMapState = EServerMapState::NONE;
+	char m_aServerMapName[MAX_MAP_LENGTH] = "";
+	int m_ServerMapCrc = 0;
+	int m_ServerMapSize = 0;
+	int64_t m_ServerMapRequestedAt = 0;
+	char m_aServerMapFile[IO_MAX_PATH_LENGTH] = "";
+	char m_aServerMapTempFile[IO_MAX_PATH_LENGTH] = "";
+	std::shared_ptr<IHttpRequest> m_pServerMapDownload;
+	int m_ServerMapToast = -1;
+	float m_MapSwapFade = 0.0f;
+	bool m_SuppressScene = false;
+
+	void UpdateServerMapPreview();
+	bool TryLoadServerMap();
+	bool LoadServerMapFile(const char *pFile);
+	void StartServerMapDownload();
+	void FinishServerMapDownload();
+	void FailServerMap(const char *pReason);
+	void RestoreMenuMap();
 
 	void ResetPositions();
 	void RenderScene();
@@ -123,24 +153,38 @@ public:
 	bool Render();
 	bool IsLoading() const { return m_Loading; }
 
+	/**
+	 * Requests a real map for the menu scene. The request is debounced and the
+	 * map is loaded from maps/ or downloadedmaps/ first; a miss is fetched from
+	 * the configured DDNet map mirror and checked against the server CRC.
+	 *
+	 * This is intentionally a menu-scene API, not a dashboard one. The server
+	 * browser can call the same function when its selection changes.
+	 */
+	void RequestServerMap(const char *pMap, int Crc, int Size);
+
+	/** Cancels a pending preview and returns to the configured menu map. */
+	void ClearServerMap();
+
+	/** True after all local candidates and the mirror download have failed. */
+	bool IsServerMapFailed() const { return m_ServerMapState == EServerMapState::FAILED; }
+
+	/** Clears the failed state so the next selection can try the mirror again. */
+	void RetryServerMap();
+
+	bool IsServerMapActive() const { return m_ServerMapState == EServerMapState::ACTIVE; }
+
+	/**
+	 * Hides just the scene, keeping the map and camera state intact. Settings
+	 * pages use this so their own shell is not drawn over the dashboard map.
+	 * The preview request/update still runs while hidden, so a selected server
+	 * is ready when the dashboard is shown again.
+	 */
+	void SetSceneSuppressed(bool Suppressed) { m_SuppressScene = Suppressed; }
+
 	class CCamera *GetCurCamera() override;
 
 	void ChangePosition(int PositionNumber);
-
-	/**
-	 * Eases the menu scene to a checkpoint that represents the given server.
-	 * The map itself stays the menu map; the scene, zoom and colour grade are
-	 * what transition. Returns silently when `ui_menu_preview` is disabled.
-	 *
-	 * @param SceneIndex Stable index derived from the server, wrapped to the
-	 *        checkpoints of the current menu map.
-	 * @param pKey Server map name, used for the deterministic colour grade.
-	 */
-	void PreviewScene(int SceneIndex, const char *pKey);
-
-	/** Returns the scene to the position of the current menu page. */
-	void EndPreview();
-	bool IsPreviewing() const { return m_PreviewScene >= 0; }
 
 	std::vector<CTheme> &GetThemes();
 };

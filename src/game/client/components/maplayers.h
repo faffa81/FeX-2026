@@ -25,6 +25,7 @@ class CMapLayers : public CComponent
 	CMapImages *m_pImages;
 	ERenderType m_Type;
 	bool m_OnlineOnly;
+	bool m_ShowLoadProgress = true;
 
 public:
 	CMapLayers(ERenderType Type, bool OnlineOnly = true);

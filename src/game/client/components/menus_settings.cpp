@@ -147,7 +147,11 @@ void CMenus::RenderSettings(CUIRect MainView)
 		RailBody = Rest;
 
 		if(Ui()->DoFeXButton(&s_aTabButtons[i], Item, apIcons[i], apTabs[i], ActivePage == i, false, false, 9.5f))
+		{
+			if(g_Config.m_UiSettingsPage != i)
+				m_PageChangeAnim = 0.0f;
 			g_Config.m_UiSettingsPage = i;
+		}
 	}
 
 	// Drawn after the rail so a click in the same frame already shows the new
