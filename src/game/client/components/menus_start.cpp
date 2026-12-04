@@ -2,8 +2,6 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus_start.h"
 
-#include <algorithm>
-
 #include <base/color.h>
 
 #include <engine/client/updater.h>
@@ -20,29 +18,31 @@
 #include <game/localization.h>
 #include <game/version.h>
 
+#include <algorithm>
+
 namespace
 {
-constexpr float CARD_ROUNDING = 12.0f;
-constexpr float CARD_GAP = 12.0f;
+	constexpr float CARD_ROUNDING = 12.0f;
+	constexpr float CARD_GAP = 12.0f;
 
-SLabelProperties LabelProps(ColorRGBA Color)
-{
-	SLabelProperties Props;
-	Props.SetColor(Color);
-	return Props;
-}
+	SLabelProperties LabelProps(ColorRGBA Color)
+	{
+		SLabelProperties Props;
+		Props.SetColor(Color);
+		return Props;
+	}
 
-ColorRGBA AccentColor()
-{
-	return color_cast<ColorRGBA>(ColorHSLA(g_Config.m_UiColor, true)).WithAlpha(1.0f);
-}
+	ColorRGBA AccentColor()
+	{
+		return color_cast<ColorRGBA>(ColorHSLA(g_Config.m_UiColor, true)).WithAlpha(1.0f);
+	}
 
-// The start menu images setting also controls the dashboard icons, so users who
-// never wanted images on the start menu do not get them back.
-const char *Icon(const char *pIcon)
-{
-	return g_Config.m_ClShowStartMenuImages ? pIcon : nullptr;
-}
+	// The start menu images setting also controls the dashboard icons, so users who
+	// never wanted images on the start menu do not get them back.
+	const char *Icon(const char *pIcon)
+	{
+		return g_Config.m_ClShowStartMenuImages ? pIcon : nullptr;
+	}
 } // namespace
 
 void CMenusStart::DrawCard(const CUIRect &Rect)
@@ -69,10 +69,11 @@ bool CMenusStart::DoDashboardButton(CButtonContainer *pId, const CUIRect &Rect, 
 	if(Rect.w < 8.0f || Rect.h < 8.0f)
 		return false;
 
-	if(Rect.w < 90.0f)
+	if(Rect.w < 90.0f && pText != nullptr)
 	{
 		// Narrow tiles: drop the icon and shrink the label instead of letting it
-		// shrink to unreadable sizes or draw outside of the tile.
+		// shrink to unreadable sizes or draw outside of the tile. Icon only
+		// buttons keep their icon, otherwise they would become empty boxes.
 		pIcon = nullptr;
 		FontSize = std::min(FontSize, 8.5f);
 	}
@@ -99,6 +100,8 @@ bool CMenusStart::DoDashboardButton(CButtonContainer *pId, const CUIRect &Rect, 
 		Text = ColorRGBA(1.0f, 1.0f, 1.0f, Hovered ? 0.95f : 0.75f);
 	}
 
+	// pressed buttons get darker, hovered buttons brighter
+	Fill.a = std::clamp(Fill.a * Ui()->ButtonColorMul(pId), 0.0f, 1.0f);
 	Rect.Draw(Fill, IGraphics::CORNER_ALL, std::min(9.0f, Rect.h * 0.3f));
 
 	if(pIcon != nullptr)
@@ -360,7 +363,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	HeroText.HSplitTop(32.0f, &HeroTitle, &HeroBody);
 	HeroBody.HSplitBottom(16.0f, &HeroBody, &HeroHint);
 
-	Ui()->DoLabel(&HeroTitle, Localize("Ready to play?"), 24.0f, TEXTALIGN_ML, LabelProps(TextPrimary));
+	const float HeroTitleSize = HeroText.w < 220.0f ? 16.0f : 24.0f;
+	Ui()->DoLabel(&HeroTitle, Localize("Ready to play?"), HeroTitleSize, TEXTALIGN_ML, LabelProps(TextPrimary));
 	Ui()->DoLabel(&HeroBody, Localize("Pick a server or watch a demo."), 10.0f, TEXTALIGN_ML, LabelProps(TextMuted));
 	Ui()->DoLabel(&HeroHint, Localize("Press Enter to play"), 8.5f, TEXTALIGN_ML, LabelProps(TextFaint));
 
@@ -368,8 +372,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	HeroCta.HSplitTop(HeroCta.h * 0.62f, &PlayButton, &TutorialButton);
 	TutorialButton.HSplitTop(8.0f, nullptr, &TutorialButton);
 
+	const float PlayFontSize = std::clamp(std::min(PlayButton.w, PlayButton.h) * 0.28f, 10.0f, 22.0f);
 	static CButtonContainer s_PlayButton;
-	if(DoDashboardButton(&s_PlayButton, PlayButton, nullptr, Localize("PLAY"), false, true, true, 22.0f))
+	if(DoDashboardButton(&s_PlayButton, PlayButton, nullptr, Localize("PLAY"), false, true, true, PlayFontSize))
 		PlayAction = true;
 
 	static CButtonContainer s_TutorialButton;
@@ -390,26 +395,40 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	QuickGrid.HSplitTop(8.0f, nullptr, &QuickGrid);
 	Ui()->DoLabel(&QuickTitle, Localize("Quick access"), 10.5f, TEXTALIGN_ML, LabelProps(TextMuted));
 
-	CUIRect QuickRowTop, QuickRowBottom, TileA, TileB;
-	QuickGrid.HSplitMid(&QuickRowTop, &QuickRowBottom, 8.0f);
-	QuickRowTop.VSplitMid(&TileA, &TileB, 8.0f);
+	CUIRect aQuickTiles[4];
+	if(QuickCard.w < 300.0f)
+	{
+		// One column instead of a grid, so the labels stay readable on narrow
+		// windows instead of shrinking to a few pixels of clickable area.
+		CUIRect Column = QuickGrid;
+		for(CUIRect &Tile : aQuickTiles)
+		{
+			Column.HSplitTop((QuickGrid.h - 3.0f * 4.0f) / 4.0f, &Tile, &Column);
+			Column.HSplitTop(4.0f, nullptr, &Column);
+		}
+	}
+	else
+	{
+		CUIRect QuickRowTop, QuickRowBottom;
+		QuickGrid.HSplitMid(&QuickRowTop, &QuickRowBottom, 8.0f);
+		QuickRowTop.VSplitMid(&aQuickTiles[0], &aQuickTiles[1], 8.0f);
+		QuickRowBottom.VSplitMid(&aQuickTiles[2], &aQuickTiles[3], 8.0f);
+	}
 
 	static CButtonContainer s_DemosTile;
-	if(DoDashboardButton(&s_DemosTile, TileA, Icon(FontIcon::CLAPPERBOARD), Localize("Demos"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_DemosTile, aQuickTiles[0], Icon(FontIcon::CLAPPERBOARD), Localize("Demos"), false, false, false, 9.5f))
 		DemosAction = true;
 
 	static CButtonContainer s_EditorTile;
-	if(DoDashboardButton(&s_EditorTile, TileB, Icon(FontIcon::PEN_TO_SQUARE), Localize("Editor"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_EditorTile, aQuickTiles[1], Icon(FontIcon::PEN_TO_SQUARE), Localize("Editor"), false, false, false, 9.5f))
 		EditorAction = true;
 
-	QuickRowBottom.VSplitMid(&TileA, &TileB, 8.0f);
-
 	static CButtonContainer s_ServerTile;
-	if(DoDashboardButton(&s_ServerTile, TileA, Icon(FontIcon::NETWORK_WIRED), LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning, false, false, 9.5f))
+	if(DoDashboardButton(&s_ServerTile, aQuickTiles[2], Icon(FontIcon::NETWORK_WIRED), LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning, false, false, 9.5f))
 		ServerAction = true;
 
 	static CButtonContainer s_SettingsTile;
-	if(DoDashboardButton(&s_SettingsTile, TileB, Icon(FontIcon::GEAR), Localize("Settings"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_SettingsTile, aQuickTiles[3], Icon(FontIcon::GEAR), Localize("Settings"), false, false, false, 9.5f))
 		SettingsAction = true;
 
 	// Browse servers card. Shows the server browser entry points that the
@@ -424,20 +443,34 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	BrowseRow.HSplitTop(8.0f, nullptr, &BrowseRow);
 	Ui()->DoLabel(&BrowseTitle, Localize("Browse servers"), 10.5f, TEXTALIGN_ML, LabelProps(TextMuted));
 
-	CUIRect BrowseLeft, BrowseRight, TileLan, TileFavorites;
-	BrowseRow.VSplitMid(&BrowseLeft, &BrowseRight, 16.0f);
-	BrowseRight.VSplitMid(&TileLan, &TileFavorites, 8.0f);
+	CUIRect aBrowseTiles[3];
+	if(BrowseCard.w < 300.0f)
+	{
+		CUIRect Column = BrowseRow;
+		for(CUIRect &Tile : aBrowseTiles)
+		{
+			Column.HSplitTop((BrowseRow.h - 2.0f * 4.0f) / 3.0f, &Tile, &Column);
+			Column.HSplitTop(4.0f, nullptr, &Column);
+		}
+	}
+	else
+	{
+		CUIRect BrowseLeft, BrowseRight;
+		BrowseRow.VSplitMid(&BrowseLeft, &BrowseRight, 16.0f);
+		aBrowseTiles[0] = BrowseLeft;
+		BrowseRight.VSplitMid(&aBrowseTiles[1], &aBrowseTiles[2], 8.0f);
+	}
 
 	static CButtonContainer s_InternetTile;
-	if(DoDashboardButton(&s_InternetTile, BrowseLeft, Icon(FontIcon::EARTH_AMERICAS), Localize("Internet"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_InternetTile, aBrowseTiles[0], Icon(FontIcon::EARTH_AMERICAS), Localize("Internet"), false, false, false, 9.5f))
 		InternetAction = true;
 
 	static CButtonContainer s_LanTile;
-	if(DoDashboardButton(&s_LanTile, TileLan, Icon(FontIcon::NETWORK_WIRED), Localize("LAN"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_LanTile, aBrowseTiles[1], Icon(FontIcon::NETWORK_WIRED), Localize("LAN"), false, false, false, 9.5f))
 		LanAction = true;
 
 	static CButtonContainer s_FavoritesTile;
-	if(DoDashboardButton(&s_FavoritesTile, TileFavorites, Icon(FontIcon::STAR), Localize("Favorites"), false, false, false, 9.5f))
+	if(DoDashboardButton(&s_FavoritesTile, aBrowseTiles[2], Icon(FontIcon::STAR), Localize("Favorites"), false, false, false, 9.5f))
 		FavoritesAction = true;
 
 	// News strip.
