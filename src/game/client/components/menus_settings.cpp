@@ -72,11 +72,11 @@ void CMenus::RenderSettings(CUIRect MainView)
 	}
 
 	CUIRect View;
-	MainView.Margin(std::clamp(MainView.w * 0.012f, 10.0f, 12.0f), &View);
+	MainView.Margin(std::clamp(MainView.w * 0.01f, 8.0f, 10.0f), &View);
 
 	CUIRect Header, Body;
 	View.HSplitTop(28.0f, &Header, &Body);
-	Body.HSplitTop(8.0f, nullptr, &Body);
+	Body.HSplitTop(6.0f, nullptr, &Body);
 
 	// Category rail on the left, settings page on the right, both on cards like
 	// the main menu dashboard.
@@ -120,7 +120,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 	ActivePage = std::clamp(g_Config.m_UiSettingsPage, 0, SETTINGS_LENGTH - 1);
 
 	CUIRect TitleRect, HeaderRight;
-	Header.VSplitLeft(Header.w * 0.4f, &TitleRect, &HeaderRight);
+	Header.VSplitLeft(Header.w * 0.34f, &TitleRect, &HeaderRight);
 
 	SLabelProperties TitleProps;
 	TitleProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
@@ -135,16 +135,19 @@ void CMenus::RenderSettings(CUIRect MainView)
 		WarningRect.VSplitRight(10.0f, &WarningRect, nullptr);
 		RestartButton.HMargin(std::max(0.0f, (RestartButton.h - 24.0f) * 0.5f), &RestartButton);
 
+		// Shrink the hint on narrow windows instead of clipping it.
+		const float WarningFontSize = std::clamp(WarningRect.w / 28.0f, 7.5f, 9.0f);
+
 		SLabelProperties WarnProps;
 		if(m_NeedRestartUpdate)
 		{
 			WarnProps.SetColor(ColorRGBA(1.0f, 0.4f, 0.4f, 1.0f));
-			Ui()->DoLabel(&WarningRect, Localize("DDNet Client needs to be restarted to complete update!"), 9.0f, TEXTALIGN_MR, WarnProps);
+			Ui()->DoLabel(&WarningRect, Localize("DDNet Client needs to be restarted to complete update!"), WarningFontSize, TEXTALIGN_MR, WarnProps);
 		}
 		else
 		{
 			WarnProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.7f));
-			Ui()->DoLabel(&WarningRect, Localize("You must restart the game for all settings to take effect."), 9.0f, TEXTALIGN_MR, WarnProps);
+			Ui()->DoLabel(&WarningRect, Localize("You must restart the game for all settings to take effect."), WarningFontSize, TEXTALIGN_MR, WarnProps);
 		}
 
 		static CButtonContainer s_RestartButton;
@@ -169,7 +172,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 
 	// The settings page itself.
 	CUIRect Page;
-	ContentPanel.Margin(10.0f, &Page);
+	ContentPanel.Margin(8.0f, &Page);
 
 	if(ActivePage == SETTINGS_LANGUAGE)
 	{
