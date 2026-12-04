@@ -29,7 +29,6 @@ struct SUiThemeStyle
 	int m_GlassMode;
 	float m_GlassStrength;
 	float m_Shine;
-	float m_Rounding;
 
 	ColorRGBA m_Accent;
 	ColorRGBA m_AccentText;
@@ -57,9 +56,6 @@ public:
 	/** Reads the current `ui_*` config variables and resolves the active style. */
 	static SUiThemeStyle Style();
 	static EUiTheme Current();
-	static bool IsGlass();
-	static int GlassMode();
-	static float GlassStrength();
 	static float Shine();
 
 	/** The accent color shared by every themed surface. */

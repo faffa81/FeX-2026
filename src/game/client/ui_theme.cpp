@@ -26,7 +26,6 @@ SUiThemeStyle CUiTheme::Style()
 	Style.m_GlassMode = Style.m_Theme == EUiTheme::FROSTED_GLASS ? IGraphics::GLASS_MODE_FROSTED : IGraphics::GLASS_MODE_LIQUID;
 	Style.m_GlassStrength = std::clamp(g_Config.m_UiGlassStrength / 100.0f, 0.0f, 2.0f);
 	Style.m_Shine = std::clamp(g_Config.m_UiShine / 100.0f, 0.0f, 1.0f);
-	Style.m_Rounding = 12.0f;
 
 	Style.m_Accent = Accent();
 	const float AccentLuma = 0.299f * Style.m_Accent.r + 0.587f * Style.m_Accent.g + 0.114f * Style.m_Accent.b;
@@ -79,21 +78,6 @@ SUiThemeStyle CUiTheme::Style()
 EUiTheme CUiTheme::Current()
 {
 	return CurrentTheme();
-}
-
-bool CUiTheme::IsGlass()
-{
-	return CurrentTheme() != EUiTheme::SOLID;
-}
-
-int CUiTheme::GlassMode()
-{
-	return CurrentTheme() == EUiTheme::FROSTED_GLASS ? IGraphics::GLASS_MODE_FROSTED : IGraphics::GLASS_MODE_LIQUID;
-}
-
-float CUiTheme::GlassStrength()
-{
-	return std::clamp(g_Config.m_UiGlassStrength / 100.0f, 0.0f, 2.0f);
 }
 
 float CUiTheme::Shine()
