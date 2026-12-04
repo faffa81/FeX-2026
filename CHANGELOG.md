@@ -30,9 +30,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - The main menu is a dashboard now: a navigation rail with the player card,
   quick access and server browser cards, a news strip and a status line instead
   of the old stack of large vertical buttons.
-- The settings page uses the same dashboard shell: a category rail with icons on
-  the left, the active page on its own card next to it, a title header with the
-  current category and a Back button that returns to the main menu or the game.
+- The settings page uses the same dashboard shell: a category rail with the
+  page title, icons and a Back button on the left, the active page on its own
+  card next to it and the restart hint on the rail once a setting needs one.
 
 ### Notes
 

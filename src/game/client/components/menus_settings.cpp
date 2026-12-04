@@ -74,14 +74,11 @@ void CMenus::RenderSettings(CUIRect MainView)
 	CUIRect View;
 	MainView.Margin(std::clamp(MainView.w * 0.01f, 8.0f, 10.0f), &View);
 
-	CUIRect Header, Body;
-	View.HSplitTop(28.0f, &Header, &Body);
-	Body.HSplitTop(6.0f, nullptr, &Body);
-
 	// Category rail on the left, settings page on the right, both on cards like
-	// the main menu dashboard.
+	// the main menu dashboard. The title lives on the rail so the page below
+	// keeps the full height.
 	CUIRect RailPanel, ContentPanel;
-	Body.VSplitLeft(std::clamp(Body.w * 0.19f, 150.0f, 196.0f), &RailPanel, &ContentPanel);
+	View.VSplitLeft(std::clamp(View.w * 0.19f, 150.0f, 196.0f), &RailPanel, &ContentPanel);
 	ContentPanel.VSplitLeft(14.0f, nullptr, &ContentPanel);
 
 	Ui()->RenderFeXCard(RailPanel);
@@ -90,64 +87,38 @@ void CMenus::RenderSettings(CUIRect MainView)
 	CUIRect Rail;
 	RailPanel.Margin(10.0f, &Rail);
 
-	CUIRect BackButton, RailList;
-	Rail.HSplitBottom(30.0f, &RailList, &BackButton);
-	RailList.HSplitBottom(10.0f, &RailList, nullptr);
-
-	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
-	for(int i = 0; i < SETTINGS_LENGTH; i++)
-	{
-		CUIRect Item, Rest;
-		RailList.HSplitTop(24.0f, &Item, &Rest);
-		Rest.HSplitTop(2.0f, nullptr, &Rest);
-		RailList = Rest;
-
-		if(Ui()->DoFeXButton(&s_aTabButtons[i], Item, apIcons[i], apTabs[i], ActivePage == i, false, false, 9.5f))
-			g_Config.m_UiSettingsPage = i;
-	}
-
-	static CButtonContainer s_BackButton;
-	if(Ui()->DoFeXButton(&s_BackButton, BackButton, FontIcon::CHEVRON_LEFT, Localize("Back"), false, false, false, 9.5f))
-	{
-		if(Client()->State() == IClient::STATE_OFFLINE)
-			SetShowStart(true);
-		else
-			m_GamePage = PAGE_GAME;
-	}
-
-	// Drawn after the rail so a click in the same frame already shows the new
-	// category next to the title.
-	ActivePage = std::clamp(g_Config.m_UiSettingsPage, 0, SETTINGS_LENGTH - 1);
-
-	CUIRect TitleRect, HeaderRight;
-	Header.VSplitLeft(Header.w * 0.34f, &TitleRect, &HeaderRight);
-
 	SLabelProperties TitleProps;
 	TitleProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
-	Ui()->DoLabel(&TitleRect, Localize("Settings"), 21.0f, TEXTALIGN_ML, TitleProps);
+
+	CUIRect RailTitle, RailCrumb;
+	Rail.HSplitTop(28.0f, &RailTitle, &Rail);
+	Ui()->DoLabel(&RailTitle, Localize("Settings"), 18.0f, TEXTALIGN_ML, TitleProps);
+
+	Rail.HSplitTop(14.0f, &RailCrumb, &Rail);
+	Rail.HSplitTop(8.0f, nullptr, &Rail);
+
+	CUIRect BackButton, RailBody;
+	Rail.HSplitBottom(30.0f, &RailBody, &BackButton);
+	RailBody.HSplitBottom(8.0f, &RailBody, nullptr);
 
 	if(NeedRestart)
 	{
-		// The restart hint lives in the header so the settings page keeps its
-		// full height.
 		CUIRect RestartButton, WarningRect;
-		HeaderRight.VSplitRight(106.0f, &WarningRect, &RestartButton);
-		WarningRect.VSplitRight(10.0f, &WarningRect, nullptr);
-		RestartButton.HMargin(std::max(0.0f, (RestartButton.h - 24.0f) * 0.5f), &RestartButton);
-
-		// Shrink the hint on narrow windows instead of clipping it.
-		const float WarningFontSize = std::clamp(WarningRect.w / 28.0f, 7.5f, 9.0f);
+		RailBody.HSplitBottom(28.0f, &RailBody, &RestartButton);
+		RailBody.HSplitBottom(4.0f, &RailBody, nullptr);
+		RailBody.HSplitBottom(14.0f, &RailBody, &WarningRect);
+		RailBody.HSplitBottom(8.0f, nullptr, &RailBody);
 
 		SLabelProperties WarnProps;
 		if(m_NeedRestartUpdate)
 		{
 			WarnProps.SetColor(ColorRGBA(1.0f, 0.4f, 0.4f, 1.0f));
-			Ui()->DoLabel(&WarningRect, Localize("DDNet Client needs to be restarted to complete update!"), WarningFontSize, TEXTALIGN_MR, WarnProps);
+			Ui()->DoLabel(&WarningRect, Localize("Restart to update"), 8.5f, TEXTALIGN_ML, WarnProps);
 		}
 		else
 		{
-			WarnProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.7f));
-			Ui()->DoLabel(&WarningRect, Localize("You must restart the game for all settings to take effect."), WarningFontSize, TEXTALIGN_MR, WarnProps);
+			WarnProps.SetColor(ColorRGBA(1.0f, 0.72f, 0.35f, 1.0f));
+			Ui()->DoLabel(&WarningRect, Localize("Restart required"), 8.5f, TEXTALIGN_ML, WarnProps);
 		}
 
 		static CButtonContainer s_RestartButton;
@@ -162,12 +133,36 @@ void CMenus::RenderSettings(CUIRect MainView)
 				Client()->Restart();
 			}
 		}
+		GameClient()->m_Tooltips.DoToolTip(&s_RestartButton, &RestartButton, m_NeedRestartUpdate ? Localize("DDNet Client needs to be restarted to complete update!") : Localize("You must restart the game for all settings to take effect."));
 	}
-	else
+
+	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
+	for(int i = 0; i < SETTINGS_LENGTH; i++)
 	{
-		SLabelProperties CrumbProps;
-		CrumbProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f));
-		Ui()->DoLabel(&HeaderRight, apTabs[ActivePage], 11.0f, TEXTALIGN_MR, CrumbProps);
+		CUIRect Item, Rest;
+		RailBody.HSplitTop(24.0f, &Item, &Rest);
+		Rest.HSplitTop(2.0f, nullptr, &Rest);
+		RailBody = Rest;
+
+		if(Ui()->DoFeXButton(&s_aTabButtons[i], Item, apIcons[i], apTabs[i], ActivePage == i, false, false, 9.5f))
+			g_Config.m_UiSettingsPage = i;
+	}
+
+	// Drawn after the rail so a click in the same frame already shows the new
+	// category under the title.
+	ActivePage = std::clamp(g_Config.m_UiSettingsPage, 0, SETTINGS_LENGTH - 1);
+
+	SLabelProperties CrumbProps;
+	CrumbProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f));
+	Ui()->DoLabel(&RailCrumb, apTabs[ActivePage], 9.5f, TEXTALIGN_ML, CrumbProps);
+
+	static CButtonContainer s_BackButton;
+	if(Ui()->DoFeXButton(&s_BackButton, BackButton, FontIcon::CHEVRON_LEFT, Localize("Back"), false, false, false, 9.5f))
+	{
+		if(Client()->State() == IClient::STATE_OFFLINE)
+			SetShowStart(true);
+		else
+			m_GamePage = PAGE_GAME;
 	}
 
 	// The settings page itself.
