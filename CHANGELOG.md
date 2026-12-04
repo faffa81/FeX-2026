@@ -15,8 +15,8 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   panels resolve to one `SUiThemeStyle`, so the menus and a future click GUI can
   share the same surfaces.
 - Animated map scene for the main menu: the selected menu map is rendered with the
-  player's tee, eases between checkpoints, and previews the hovered quick play
-  server with a camera move and a deterministic colour grade. `ui_menu_scene=0`
+  player's tee, eases between checkpoints, and moves the scene for the hovered quick
+  play server with a camera move and a deterministic colour grade. `ui_menu_scene=0`
   restores the classic camera orbit.
 - Quick play rows on the dashboard, filled from the internet server list, which
   connect on click and drive the menu scene preview on hover.
@@ -48,6 +48,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - Quick play rows and dashboard buttons now share one surface painter, so rows
   keep a visible hover fill in the normal theme. The FeX page shortens its notes
   and warns when the glass shader is unavailable.
+- Switching from the map scene back to the classic orbit no longer jumps across
+  the rotation center, and opening the FeX page clears a quick play preview that
+  was still active when the dashboard was left.
 
 ## [2026.1-beta] - 2026-12-04
 

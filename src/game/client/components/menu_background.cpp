@@ -335,6 +335,11 @@ bool CMenuBackground::Render()
 	float DistToCenter = distance(m_Camera.m_Center, m_RotationCenter);
 	if(!m_ChangedPosition && absolute(DistToCenter - (float)g_Config.m_ClRotationRadius) <= 0.5f)
 	{
+		// Derive the orbit direction from where the camera actually is. The
+		// animation direction points the other way, so reusing it here made the
+		// first orbit frame jump across the rotation center.
+		m_CurrentDirection = DistToCenter > 0.5f ? normalize(m_Camera.m_Center - m_RotationCenter) : vec2(1.0f, 0.0f);
+
 		// do little rotation
 		float RotPerTick = 360.0f / (float)g_Config.m_ClRotationSpeed * std::clamp(Client()->RenderFrameTime(), 0.0f, 0.1f);
 		m_CurrentDirection = rotate(m_CurrentDirection, RotPerTick);
@@ -361,11 +366,6 @@ bool CMenuBackground::Render()
 		XVal = std::pow(XVal, 7.0f);
 
 		m_Camera.m_Center = TargetPos + m_CurrentDirection * (XVal * Distance);
-		if(m_CurrentPosition < 0)
-		{
-			m_AnimationStartPos = m_Camera.m_Center;
-			m_MoveTime = 0.0f;
-		}
 
 		m_ChangedPosition = false;
 	}
@@ -510,7 +510,11 @@ void CMenuBackground::ChangePosition(int PositionNumber)
 void CMenuBackground::PreviewScene(int SceneIndex, const char *pKey)
 {
 	if(!g_Config.m_UiMenuPreview || !g_Config.m_UiMenuScene)
+	{
+		// The setting can be turned off while a row is still hovered.
+		EndPreview();
 		return;
+	}
 
 	if(SceneIndex == m_PreviewScene)
 		return;

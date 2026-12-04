@@ -16,6 +16,10 @@
 
 void CMenus::RenderSettingsFeX(CUIRect MainView)
 {
+	// This page uses the start scene, so ChangePosition cannot tell that the
+	// dashboard is gone. Stop any quick play preview before drawing the page.
+	GameClient()->m_MenuBackground.EndPreview();
+
 	const SUiThemeStyle Theme = CUiTheme::Style();
 
 	CUIRect Left, Right;
@@ -90,9 +94,13 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	Left.HSplitTop(12.0f, nullptr, &Left);
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuScene, Localize("Animated map scene"), &g_Config.m_UiMenuScene, &Left, 20.0f);
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuTee, Localize("Show your tee in the scene"), &g_Config.m_UiMenuTee, &Left, 20.0f);
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuPreview, Localize("Preview the hovered quick play server"), &g_Config.m_UiMenuPreview, &Left, 20.0f);
+	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuPreview, Localize("Scene transition on quick play hover"), &g_Config.m_UiMenuPreview, &Left, 20.0f);
 
-	Left.HSplitTop(10.0f, nullptr, &Left);
+	Left.HSplitTop(6.0f, nullptr, &Left);
+	Left.HSplitTop(14.0f, &Label, &Left);
+	Ui()->DoLabel(&Label, Localize("The scene uses the menu map; real server maps are planned for the browser."), 8.5f, TEXTALIGN_ML, FaintProps);
+
+	Left.HSplitTop(6.0f, nullptr, &Left);
 	Left.HSplitTop(28.0f, &Button, &Left);
 	{
 		CUIRect MapButton, TeeButton;
