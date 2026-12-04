@@ -20,6 +20,8 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   restores the classic camera orbit.
 - Quick play rows on the dashboard, filled from the internet server list, which
   connect on click and drive the menu scene preview on hover.
+- `docs/plans/server-browser-map.md`: a plan for a DDNet-style server browser with
+  a full-window map preview and a spawn expansion on Play.
 
 ### Changed
 
