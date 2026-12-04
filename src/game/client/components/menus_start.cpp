@@ -22,7 +22,6 @@
 
 namespace
 {
-	constexpr float CARD_ROUNDING = 12.0f;
 	constexpr float CARD_GAP = 12.0f;
 
 	SLabelProperties LabelProps(ColorRGBA Color)
@@ -45,118 +44,6 @@ namespace
 	}
 } // namespace
 
-void CMenusStart::DrawCard(const CUIRect &Rect)
-{
-	// A slightly lighter surface plus a 1 px lit edge on top of it, so the cards
-	// read as panels on the glass surface of the menu.
-	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f), IGraphics::CORNER_ALL, CARD_ROUNDING);
-
-	const float EdgeWidth = std::max(0.0f, Rect.w - 2.0f * CARD_ROUNDING);
-	const float EdgeHeight = std::max(0.0f, Rect.h - 2.0f * CARD_ROUNDING);
-
-	CUIRect Top;
-	Top.x = Rect.x + CARD_ROUNDING;
-	Top.y = Rect.y;
-	Top.w = EdgeWidth;
-	Top.h = 1.0f;
-	Top.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f), IGraphics::CORNER_NONE, 0.0f);
-
-	CUIRect Bottom;
-	Bottom.x = Rect.x + CARD_ROUNDING;
-	Bottom.y = Rect.y + Rect.h - 1.0f;
-	Bottom.w = EdgeWidth;
-	Bottom.h = 1.0f;
-	Bottom.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.04f), IGraphics::CORNER_NONE, 0.0f);
-
-	CUIRect Left;
-	Left.x = Rect.x;
-	Left.y = Rect.y + CARD_ROUNDING;
-	Left.w = 1.0f;
-	Left.h = EdgeHeight;
-	Left.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_NONE, 0.0f);
-
-	CUIRect Right;
-	Right.x = Rect.x + Rect.w - 1.0f;
-	Right.y = Rect.y + CARD_ROUNDING;
-	Right.w = 1.0f;
-	Right.h = EdgeHeight;
-	Right.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_NONE, 0.0f);
-}
-
-void CMenusStart::DrawFontIcon(const CUIRect &Rect, const char *pIcon, float Size, ColorRGBA Color)
-{
-	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
-	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
-	Ui()->DoLabel(&Rect, pIcon, Size, TEXTALIGN_MC, LabelProps(Color));
-	TextRender()->SetRenderFlags(0);
-	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
-}
-
-bool CMenusStart::DoDashboardButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active, bool Accent, bool Centered, float FontSize)
-{
-	if(Rect.w < 8.0f || Rect.h < 8.0f)
-		return false;
-
-	if(Rect.w < 90.0f && pText != nullptr)
-	{
-		// Narrow tiles: drop the icon and shrink the label instead of letting it
-		// shrink to unreadable sizes or draw outside of the tile. Icon only
-		// buttons keep their icon, otherwise they would become empty boxes.
-		pIcon = nullptr;
-		FontSize = std::min(FontSize, 8.5f);
-	}
-
-	const bool Hovered = Ui()->HotItem() == pId;
-	const ColorRGBA AccentCol = AccentColor();
-	const float Luma = 0.299f * AccentCol.r + 0.587f * AccentCol.g + 0.114f * AccentCol.b;
-
-	ColorRGBA Fill;
-	ColorRGBA Text;
-	if(Accent)
-	{
-		Fill = AccentCol.WithAlpha(Hovered ? 1.0f : 0.85f);
-		Text = Luma > 0.55f ? ColorRGBA(0.04f, 0.04f, 0.05f, 1.0f) : ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
-	}
-	else if(Active)
-	{
-		Fill = AccentCol.WithAlpha(Hovered ? 0.45f : 0.30f);
-		Text = ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f);
-	}
-	else
-	{
-		Fill = ColorRGBA(0.0f, 0.0f, 0.0f, Hovered ? 0.34f : 0.22f);
-		Text = ColorRGBA(1.0f, 1.0f, 1.0f, Hovered ? 0.95f : 0.75f);
-	}
-
-	// pressed buttons get darker, hovered buttons brighter
-	Fill.a = std::clamp(Fill.a * Ui()->ButtonColorMul(pId), 0.0f, 1.0f);
-	Rect.Draw(Fill, IGraphics::CORNER_ALL, std::min(9.0f, Rect.h * 0.3f));
-
-	if(pIcon != nullptr)
-	{
-		const float Padding = std::clamp(Rect.h * 0.22f, 5.0f, 12.0f);
-		CUIRect Inner;
-		Rect.Margin(Padding, &Inner);
-
-		CUIRect IconRect, TextRect;
-		Inner.VSplitLeft(std::min(Inner.h, 26.0f), &IconRect, &TextRect);
-		TextRect.VSplitLeft(3.0f, nullptr, &TextRect);
-
-		DrawFontIcon(IconRect, pIcon, std::min(Inner.h * 1.3f, Rect.h * 0.52f), Text);
-
-		if(pText != nullptr)
-			Ui()->DoLabel(&TextRect, pText, FontSize, TEXTALIGN_ML, LabelProps(Text));
-	}
-	else if(pText != nullptr)
-	{
-		CUIRect TextRect;
-		Rect.HMargin(Rect.h * 0.12f, &TextRect);
-		Ui()->DoLabel(&TextRect, pText, FontSize, Centered ? TEXTALIGN_MC : TEXTALIGN_ML, LabelProps(Text));
-	}
-
-	return Ui()->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
-}
-
 bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 {
 	if(Rect.w < 8.0f || Rect.h < 8.0f)
@@ -177,7 +64,7 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 	Texts.VSplitLeft(8.0f, nullptr, &Texts);
 
 	Avatar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.14f), IGraphics::CORNER_ALL, 8.0f);
-	DrawFontIcon(Avatar, FontIcon::USER, std::min(Avatar.h * 0.55f, 18.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f));
+	Ui()->RenderFeXFontIcon(Avatar, FontIcon::USER, std::min(Avatar.h * 0.55f, 18.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f));
 
 	CUIRect Name, Subtitle;
 	Texts.HSplitMid(&Name, &Subtitle, 0.0f);
@@ -212,7 +99,7 @@ bool CMenusStart::DoNavItem(CButtonContainer *pId, CUIRect *pRect, const char *p
 	Rest.HSplitTop(Gap, nullptr, &Rest);
 	*pRect = Rest;
 
-	return DoDashboardButton(pId, Item, Icon(pIcon), pText, Active, false, false, Small ? 9.5f : 10.5f);
+	return Ui()->DoFeXButton(pId, Item, Icon(pIcon), pText, Active, false, false, Small ? 9.5f : 10.5f);
 }
 
 void CMenusStart::RenderStartMenu(CUIRect MainView)
@@ -284,7 +171,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Ui()->DoLabel(&VersionLabel, aVersion, 11.0f, TEXTALIGN_MR, LabelProps(TextMuted));
 
 		static CButtonContainer s_ConsoleButton;
-		if(DoDashboardButton(&s_ConsoleButton, ConsoleButton, FontIcon::TERMINAL, nullptr, false, false, true, 12.0f))
+		if(Ui()->DoFeXButton(&s_ConsoleButton, ConsoleButton, FontIcon::TERMINAL, nullptr, false, false, true, 12.0f))
 			GameClient()->m_GameConsole.Toggle(CGameConsole::CONSOLETYPE_LOCAL);
 	}
 
@@ -293,7 +180,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Body.VSplitLeft(std::clamp(Body.w * 0.19f, 138.0f, 186.0f), &RailPanel, &Content);
 	Content.VSplitLeft(14.0f, nullptr, &Content);
 
-	DrawCard(RailPanel);
+	Ui()->RenderFeXCard(RailPanel);
 
 	CUIRect Rail;
 	RailPanel.Margin(10.0f, &Rail);
@@ -364,7 +251,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Client()->ViewLink(Localize("https://ddnet.org/discord"));
 
 	static CButtonContainer s_QuitButton;
-	if(DoDashboardButton(&s_QuitButton, QuitButton, Icon(FontIcon::POWER_OFF), Localize("Quit"), false, false, false, 10.0f))
+	if(Ui()->DoFeXButton(&s_QuitButton, QuitButton, Icon(FontIcon::POWER_OFF), Localize("Quit"), false, false, false, 10.0f))
 		QuitAction = true;
 
 	// Content: status line at the bottom, cards above it.
@@ -383,7 +270,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	const CUIRect NewsCard = Cards;
 
 	// Hero card with the main call to action.
-	DrawCard(HeroCard);
+	Ui()->RenderFeXCard(HeroCard);
 
 	CUIRect Hero;
 	HeroCard.Margin(20.0f, &Hero);
@@ -408,11 +295,11 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	const float PlayFontSize = std::clamp(std::min(PlayButton.w, PlayButton.h) * 0.28f, 10.0f, 22.0f);
 	static CButtonContainer s_PlayButton;
-	if(DoDashboardButton(&s_PlayButton, PlayButton, nullptr, Localize("PLAY"), false, true, true, PlayFontSize))
+	if(Ui()->DoFeXButton(&s_PlayButton, PlayButton, nullptr, Localize("PLAY"), false, true, true, PlayFontSize))
 		PlayAction = true;
 
 	static CButtonContainer s_TutorialButton;
-	if(DoDashboardButton(&s_TutorialButton, TutorialButton, Icon(FontIcon::CIRCLE_PLAY), Localize("Tutorial"), false, false, false, 10.5f))
+	if(Ui()->DoFeXButton(&s_TutorialButton, TutorialButton, Icon(FontIcon::CIRCLE_PLAY), Localize("Tutorial"), false, false, false, 10.5f))
 		GameClient()->m_Menus.JoinTutorial();
 
 	// Quick access card.
@@ -420,7 +307,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Middle.VSplitLeft(Middle.w * 0.55f, &QuickCard, &BrowseCard);
 	BrowseCard.VSplitLeft(CARD_GAP, nullptr, &BrowseCard);
 
-	DrawCard(QuickCard);
+	Ui()->RenderFeXCard(QuickCard);
 	CUIRect Quick;
 	QuickCard.Margin(14.0f, &Quick);
 
@@ -450,25 +337,25 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	}
 
 	static CButtonContainer s_DemosTile;
-	if(DoDashboardButton(&s_DemosTile, aQuickTiles[0], Icon(FontIcon::CLAPPERBOARD), Localize("Demos"), false, false, false, 9.5f))
+	if(Ui()->DoFeXButton(&s_DemosTile, aQuickTiles[0], Icon(FontIcon::CLAPPERBOARD), Localize("Demos"), false, false, false, 9.5f))
 		DemosAction = true;
 
 	static CButtonContainer s_EditorTile;
-	if(DoDashboardButton(&s_EditorTile, aQuickTiles[1], Icon(FontIcon::PEN_TO_SQUARE), Localize("Editor"), EditorUnsaved, false, false, 9.5f))
+	if(Ui()->DoFeXButton(&s_EditorTile, aQuickTiles[1], Icon(FontIcon::PEN_TO_SQUARE), Localize("Editor"), EditorUnsaved, false, false, 9.5f))
 		EditorAction = true;
 
 	static CButtonContainer s_ServerTile;
-	if(DoDashboardButton(&s_ServerTile, aQuickTiles[2], Icon(FontIcon::NETWORK_WIRED), LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning, false, false, 9.5f))
+	if(Ui()->DoFeXButton(&s_ServerTile, aQuickTiles[2], Icon(FontIcon::NETWORK_WIRED), LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning, false, false, 9.5f))
 		ServerAction = true;
 
 	static CButtonContainer s_SettingsTile;
-	if(DoDashboardButton(&s_SettingsTile, aQuickTiles[3], Icon(FontIcon::GEAR), Localize("Settings"), false, false, false, 9.5f))
+	if(Ui()->DoFeXButton(&s_SettingsTile, aQuickTiles[3], Icon(FontIcon::GEAR), Localize("Settings"), false, false, false, 9.5f))
 		SettingsAction = true;
 
 	// Browse servers card. Shows the server browser entry points that the
 	// navigation rail does not have, so the dashboard offers something new
 	// instead of repeating the community links.
-	DrawCard(BrowseCard);
+	Ui()->RenderFeXCard(BrowseCard);
 	CUIRect Browse;
 	BrowseCard.Margin(14.0f, &Browse);
 
@@ -496,19 +383,19 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	}
 
 	static CButtonContainer s_InternetTile;
-	if(DoDashboardButton(&s_InternetTile, aBrowseTiles[0], Icon(FontIcon::EARTH_AMERICAS), Localize("Internet"), false, false, false, 9.5f))
+	if(Ui()->DoFeXButton(&s_InternetTile, aBrowseTiles[0], Icon(FontIcon::EARTH_AMERICAS), Localize("Internet"), false, false, false, 9.5f))
 		InternetAction = true;
 
 	static CButtonContainer s_LanTile;
-	if(DoDashboardButton(&s_LanTile, aBrowseTiles[1], Icon(FontIcon::NETWORK_WIRED), Localize("LAN"), false, false, false, 9.5f))
+	if(Ui()->DoFeXButton(&s_LanTile, aBrowseTiles[1], Icon(FontIcon::NETWORK_WIRED), Localize("LAN"), false, false, false, 9.5f))
 		LanAction = true;
 
 	static CButtonContainer s_FavoritesTile;
-	if(DoDashboardButton(&s_FavoritesTile, aBrowseTiles[2], Icon(FontIcon::STAR), Localize("Favorites"), false, false, false, 9.5f))
+	if(Ui()->DoFeXButton(&s_FavoritesTile, aBrowseTiles[2], Icon(FontIcon::STAR), Localize("Favorites"), false, false, false, 9.5f))
 		FavoritesAction = true;
 
 	// News strip.
-	DrawCard(NewsCard);
+	Ui()->RenderFeXCard(NewsCard);
 	CUIRect News;
 	NewsCard.Margin(14.0f, &News);
 
@@ -526,7 +413,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	NewsButtonRect.HMargin(std::max(0.0f, (NewsButtonRect.h - 36.0f) * 0.5f), &NewsButtonRect);
 	static CButtonContainer s_ReadNewsButton;
-	if(DoDashboardButton(&s_ReadNewsButton, NewsButtonRect, Icon(FontIcon::NEWSPAPER), Localize("Read news"), UnreadNews, false, false, 10.0f))
+	if(Ui()->DoFeXButton(&s_ReadNewsButton, NewsButtonRect, Icon(FontIcon::NEWSPAPER), Localize("Read news"), UnreadNews, false, false, 10.0f))
 		NewsAction = true;
 
 	// Status line: update state on the left, version on the right.
@@ -588,7 +475,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		StatusText.VSplitRight(8.0f, &StatusText, nullptr);
 
 		static CButtonContainer s_UpdateButton;
-		if(DoDashboardButton(&s_UpdateButton, UpdateButton, nullptr, pUpdateButtonLabel, false, UpdateButtonAccent, true, 9.0f))
+		if(Ui()->DoFeXButton(&s_UpdateButton, UpdateButton, nullptr, pUpdateButtonLabel, false, UpdateButtonAccent, true, 9.0f))
 		{
 			if(UpdaterState == IUpdater::NEED_RESTART)
 				Client()->Restart();

@@ -1844,3 +1844,123 @@ void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding)
 		g_Config.m_ClGlassMode == 1 ? IGraphics::GLASS_MODE_FROSTED : IGraphics::GLASS_MODE_LIQUID,
 		g_Config.m_ClGlassStrength / 100.0f, Tint);
 }
+
+namespace
+{
+	ColorRGBA FeXAccentColor()
+	{
+		return color_cast<ColorRGBA>(ColorHSLA(g_Config.m_UiColor, true)).WithAlpha(1.0f);
+	}
+} // namespace
+
+void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding) const
+{
+	// A slightly lighter surface plus a 1 px lit edge on top of it, so the cards
+	// read as panels on the glass surface of the menu.
+	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f), IGraphics::CORNER_ALL, Rounding);
+
+	const float EdgeWidth = std::max(0.0f, Rect.w - 2.0f * Rounding);
+	const float EdgeHeight = std::max(0.0f, Rect.h - 2.0f * Rounding);
+
+	CUIRect Edge;
+	Edge.x = Rect.x + Rounding;
+	Edge.y = Rect.y;
+	Edge.w = EdgeWidth;
+	Edge.h = 1.0f;
+	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f), IGraphics::CORNER_NONE, 0.0f);
+
+	Edge.y = Rect.y + Rect.h - 1.0f;
+	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.04f), IGraphics::CORNER_NONE, 0.0f);
+
+	Edge.x = Rect.x;
+	Edge.y = Rect.y + Rounding;
+	Edge.w = 1.0f;
+	Edge.h = EdgeHeight;
+	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_NONE, 0.0f);
+
+	Edge.x = Rect.x + Rect.w - 1.0f;
+	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f), IGraphics::CORNER_NONE, 0.0f);
+}
+
+void CUi::RenderFeXFontIcon(const CUIRect &Rect, const char *pIcon, float Size, ColorRGBA Color) const
+{
+	SLabelProperties Props;
+	Props.SetColor(Color);
+
+	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
+	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
+	DoLabel(&Rect, pIcon, Size, TEXTALIGN_MC, Props);
+	TextRender()->SetRenderFlags(0);
+	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+}
+
+bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active, bool Accent, bool Centered, float FontSize)
+{
+	if(Rect.w < 8.0f || Rect.h < 8.0f)
+		return false;
+
+	if(Rect.w < 90.0f && pText != nullptr)
+	{
+		// Narrow tiles: drop the icon and shrink the label instead of letting it
+		// shrink to unreadable sizes or draw outside of the tile. Icon only
+		// buttons keep their icon, otherwise they would become empty boxes.
+		pIcon = nullptr;
+		FontSize = std::min(FontSize, 8.5f);
+	}
+
+	const bool Hovered = HotItem() == pId;
+	const ColorRGBA AccentCol = FeXAccentColor();
+	const float Luma = 0.299f * AccentCol.r + 0.587f * AccentCol.g + 0.114f * AccentCol.b;
+
+	ColorRGBA Fill;
+	ColorRGBA LabelColor;
+	if(Accent)
+	{
+		Fill = AccentCol.WithAlpha(Hovered ? 1.0f : 0.85f);
+		LabelColor = Luma > 0.55f ? ColorRGBA(0.04f, 0.04f, 0.05f, 1.0f) : ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+	}
+	else if(Active)
+	{
+		Fill = AccentCol.WithAlpha(Hovered ? 0.45f : 0.30f);
+		LabelColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f);
+	}
+	else
+	{
+		Fill = ColorRGBA(0.0f, 0.0f, 0.0f, Hovered ? 0.34f : 0.22f);
+		LabelColor = ColorRGBA(1.0f, 1.0f, 1.0f, Hovered ? 0.95f : 0.75f);
+	}
+
+	// pressed buttons get darker, hovered buttons brighter
+	Fill.a = std::clamp(Fill.a * ButtonColorMul(pId), 0.0f, 1.0f);
+	Rect.Draw(Fill, IGraphics::CORNER_ALL, std::min(9.0f, Rect.h * 0.3f));
+
+	if(pIcon != nullptr)
+	{
+		const float Padding = std::clamp(Rect.h * 0.22f, 5.0f, 12.0f);
+		CUIRect Inner;
+		Rect.Margin(Padding, &Inner);
+
+		CUIRect IconRect, TextRect;
+		Inner.VSplitLeft(std::min(Inner.h, 26.0f), &IconRect, &TextRect);
+		TextRect.VSplitLeft(3.0f, nullptr, &TextRect);
+
+		RenderFeXFontIcon(IconRect, pIcon, std::min(Inner.h * 1.3f, Rect.h * 0.52f), LabelColor);
+
+		if(pText != nullptr)
+		{
+			SLabelProperties Props;
+			Props.SetColor(LabelColor);
+			DoLabel(&TextRect, pText, FontSize, TEXTALIGN_ML, Props);
+		}
+	}
+	else if(pText != nullptr)
+	{
+		CUIRect TextRect;
+		Rect.HMargin(Rect.h * 0.12f, &TextRect);
+		SLabelProperties Props;
+		Props.SetColor(LabelColor);
+		DoLabel(&TextRect, pText, FontSize, Centered ? TEXTALIGN_MC : TEXTALIGN_ML, Props);
+	}
+
+	return DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
+}

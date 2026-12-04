@@ -513,6 +513,34 @@ public:
 	 * @param Rounding Corner radius of the panel in UI pixels.
 	 */
 	void RenderFeXGlass(const CUIRect &Rect, float Rounding);
+
+	/**
+	 * FeX dashboard card: a translucent panel with a lit 1 px edge. Used by the
+	 * main menu and the settings page so both share the same surface.
+	 *
+	 * @param Rect Rectangle of the card in UI pixels.
+	 * @param Rounding Corner radius of the card in UI pixels.
+	 */
+	void RenderFeXCard(const CUIRect &Rect, float Rounding = 12.0f) const;
+
+	/**
+	 * Draws a font icon centered inside the given rectangle.
+	 */
+	void RenderFeXFontIcon(const CUIRect &Rect, const char *pIcon, float Size, ColorRGBA Color) const;
+
+	/**
+	 * FeX dashboard button with an optional icon and label, used by the main menu
+	 * navigation and the settings page.
+	 *
+	 * @param pIcon Optional font icon, drawn left of the label.
+	 * @param pText Optional label. Can be null for icon only buttons.
+	 * @param Active Whether the button represents the currently opened page.
+	 * @param Accent Whether to use the accent color instead of the neutral fill.
+	 * @param Centered Whether to center the label instead of aligning it left.
+	 * @return true when the button was clicked with the left mouse button.
+	 */
+	bool DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active = false, bool Accent = false, bool Centered = false, float FontSize = 10.0f);
+
 	IInput *Input() const { return m_pInput; }
 	ITextRender *TextRender() const { return m_pTextRender; }
 
