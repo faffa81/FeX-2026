@@ -690,6 +690,11 @@ void CMenus::Connect(const char *pAddress)
 	}
 }
 
+void CMenus::ConnectToServer(const char *pAddress)
+{
+	Connect(pAddress);
+}
+
 void CMenus::PopupConfirmSwitchServer()
 {
 	Client()->Connect(m_aNextServer);

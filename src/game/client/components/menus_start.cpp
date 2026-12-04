@@ -3,11 +3,13 @@
 #include "menus_start.h"
 
 #include <base/color.h>
+#include <base/net.h>
 
 #include <engine/client/updater.h>
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/keys.h>
+#include <engine/serverbrowser.h>
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
 
@@ -15,6 +17,7 @@
 
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
+#include <game/client/ui_theme.h>
 #include <game/localization.h>
 #include <game/version.h>
 
@@ -89,6 +92,63 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 	return Ui()->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
 }
 
+bool CMenusStart::DoQuickPlayRow(CButtonContainer *pId, const CUIRect &Rect, const CServerInfo *pInfo, bool &Hovered)
+{
+	Hovered = false;
+	if(Rect.w < 20.0f || Rect.h < 12.0f)
+		return false;
+
+	const SUiThemeStyle Theme = CUiTheme::Style();
+	Hovered = Ui()->HotItem() == pId;
+	const float Rounding = std::min(8.0f, Rect.h * 0.35f);
+
+	if(Hovered)
+		Ui()->RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, false);
+	else
+		Rect.Draw(Theme.m_ButtonFill, IGraphics::CORNER_ALL, Rounding);
+	Ui()->RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
+
+	CUIRect Inner;
+	Rect.Margin(6.0f, &Inner);
+
+	CUIRect Icon, Body, Meta;
+	Inner.VSplitLeft(std::min(Inner.h, 20.0f), &Icon, &Body);
+	Body.VSplitLeft(4.0f, nullptr, &Body);
+	Body.VSplitRight(std::min(62.0f, Body.w * 0.32f), &Body, &Meta);
+
+	Ui()->RenderFeXFontIcon(Icon, FontIcon::NETWORK_WIRED, std::min(Inner.h * 0.9f, 12.0f), Hovered ? Theme.m_Text : Theme.m_TextMuted);
+
+	CUIRect Name, Map;
+	Body.HSplitMid(&Name, &Map, 0.0f);
+
+	SLabelProperties NameProps = LabelProps(Hovered ? Theme.m_Text : ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f));
+	NameProps.m_MaxWidth = Name.w;
+	NameProps.m_EllipsisAtEnd = true;
+	NameProps.m_EnableWidthCheck = false;
+
+	SLabelProperties MapProps = LabelProps(Theme.m_TextFaint);
+	MapProps.m_MaxWidth = Map.w;
+	MapProps.m_EllipsisAtEnd = true;
+	MapProps.m_EnableWidthCheck = false;
+
+	if(pInfo != nullptr)
+	{
+		Ui()->DoLabel(&Name, pInfo->m_aName, 9.5f, TEXTALIGN_ML, NameProps);
+		Ui()->DoLabel(&Map, pInfo->m_aMap, 8.0f, TEXTALIGN_ML, MapProps);
+
+		char aPlayers[32];
+		str_format(aPlayers, sizeof(aPlayers), "%d/%d", ServerBrowser()->Players(*pInfo), ServerBrowser()->Max(*pInfo));
+		Ui()->DoLabel(&Meta, aPlayers, 8.5f, TEXTALIGN_MR, LabelProps(Theme.m_TextMuted));
+	}
+	else
+	{
+		Ui()->DoLabel(&Name, Localize("Finding servers…"), 9.5f, TEXTALIGN_ML, NameProps);
+		Ui()->DoLabel(&Map, Localize("Quick play fills in when the server list arrives"), 8.0f, TEXTALIGN_ML, MapProps);
+	}
+
+	return Ui()->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
+}
+
 bool CMenusStart::DoNavItem(CButtonContainer *pId, CUIRect *pRect, const char *pIcon, const char *pText, bool Active, bool Small)
 {
 	const float Height = Small ? 24.0f : 32.0f;
@@ -105,6 +165,18 @@ bool CMenusStart::DoNavItem(CButtonContainer *pId, CUIRect *pRect, const char *p
 void CMenusStart::RenderStartMenu(CUIRect MainView)
 {
 	GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
+
+	// The dashboard is the first screen, so warm the internet list here. Without
+	// it quick play would stay empty until the browser was opened once.
+	static bool s_RequestedQuickPlay = false;
+	if(!s_RequestedQuickPlay)
+	{
+		// Same warm-up the internet tab does, including the community info that
+		// the server browser headers use.
+		Client()->RequestDDNetInfo();
+		ServerBrowser()->Refresh(IServerBrowser::TYPE_INTERNET);
+		s_RequestedQuickPlay = true;
+	}
 
 	const ColorRGBA TextPrimary(1.0f, 1.0f, 1.0f, 0.95f);
 	const ColorRGBA TextMuted(1.0f, 1.0f, 1.0f, 0.55f);
@@ -127,6 +199,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	bool SettingsAction = HotkeySettings;
 	bool NewsAction = HotkeyNews;
 	bool QuitAction = HotkeyQuit;
+	bool FeXAction = false;
 	bool PlayerSettingsAction = false;
 	bool InternetAction = false;
 	bool LanAction = false;
@@ -230,6 +303,10 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	const bool UnreadNews = g_Config.m_UiUnreadNews != 0;
 
+	static CButtonContainer s_FeXNav;
+	if(DoNavItem(&s_FeXNav, &RailMain, FontIcon::HEART, Localize("FeX"), false, true))
+		FeXAction = true;
+
 	static CButtonContainer s_NewsNav;
 	if(DoNavItem(&s_NewsNav, &RailMain, FontIcon::NEWSPAPER, Localize("News"), UnreadNews, true))
 		NewsAction = true;
@@ -302,7 +379,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	if(Ui()->DoFeXButton(&s_TutorialButton, TutorialButton, Icon(FontIcon::CIRCLE_PLAY), Localize("Tutorial"), false, false, false, 10.5f))
 		GameClient()->m_Menus.JoinTutorial();
 
-	// Quick access card.
+	// Quick play card. The list is filled from the internet server browser and
+	// hovering an entry eases the menu scene to that server, so the dashboard
+	// previews a server before it is joined.
 	CUIRect QuickCard, BrowseCard;
 	Middle.VSplitLeft(Middle.w * 0.55f, &QuickCard, &BrowseCard);
 	BrowseCard.VSplitLeft(CARD_GAP, nullptr, &BrowseCard);
@@ -311,46 +390,50 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	CUIRect Quick;
 	QuickCard.Margin(14.0f, &Quick);
 
-	CUIRect QuickTitle, QuickGrid;
-	Quick.HSplitTop(16.0f, &QuickTitle, &QuickGrid);
-	QuickGrid.HSplitTop(8.0f, nullptr, &QuickGrid);
-	Ui()->DoLabel(&QuickTitle, Localize("Quick access"), 10.5f, TEXTALIGN_ML, LabelProps(TextMuted));
+	CUIRect QuickTitle, QuickList;
+	Quick.HSplitTop(16.0f, &QuickTitle, &QuickList);
+	QuickList.HSplitTop(6.0f, nullptr, &QuickList);
+	Ui()->DoLabel(&QuickTitle, Localize("Quick play"), 10.5f, TEXTALIGN_ML, LabelProps(TextMuted));
 
-	CUIRect aQuickTiles[4];
-	if(QuickCard.w < 300.0f)
+	const CServerInfo *apQuickServers[3] = {};
+	int NumQuickServers = 0;
+	for(int i = 0; i < ServerBrowser()->NumSortedServers() && NumQuickServers < 3; ++i)
 	{
-		// One column instead of a grid, so the labels stay readable on narrow
-		// windows instead of shrinking to a few pixels of clickable area.
-		CUIRect Column = QuickGrid;
-		for(CUIRect &Tile : aQuickTiles)
+		const CServerInfo *pInfo = ServerBrowser()->SortedGet(i);
+		if(pInfo != nullptr)
+			apQuickServers[NumQuickServers++] = pInfo;
+	}
+
+	int HoveredQuickServer = -1;
+	static CButtonContainer s_aQuickButtons[3];
+	const float QuickRowHeight = std::max(0.0f, (QuickList.h - 2.0f * 4.0f) / 3.0f);
+	for(int i = 0; i < 3; ++i)
+	{
+		CUIRect Row;
+		QuickList.HSplitTop(QuickRowHeight, &Row, &QuickList);
+		QuickList.HSplitTop(4.0f, nullptr, &QuickList);
+
+		bool RowHovered = false;
+		const bool Pressed = DoQuickPlayRow(&s_aQuickButtons[i], Row, apQuickServers[i], RowHovered);
+		if(RowHovered && apQuickServers[i] != nullptr)
+			HoveredQuickServer = i;
+		if(Pressed && apQuickServers[i] != nullptr && apQuickServers[i]->m_NumAddresses > 0)
 		{
-			Column.HSplitTop((QuickGrid.h - 3.0f * 4.0f) / 4.0f, &Tile, &Column);
-			Column.HSplitTop(4.0f, nullptr, &Column);
+			char aAddress[128];
+			net_addr_str(&apQuickServers[i]->m_aAddresses[0], aAddress, sizeof(aAddress), true);
+			GameClient()->m_Menus.ConnectToServer(aAddress);
 		}
+	}
+
+	if(HoveredQuickServer >= 0)
+	{
+		const CServerInfo *pInfo = apQuickServers[HoveredQuickServer];
+		GameClient()->m_MenuBackground.PreviewScene((int)(str_quickhash(pInfo->m_aMap) % 32), pInfo->m_aMap);
 	}
 	else
 	{
-		CUIRect QuickRowTop, QuickRowBottom;
-		QuickGrid.HSplitMid(&QuickRowTop, &QuickRowBottom, 8.0f);
-		QuickRowTop.VSplitMid(&aQuickTiles[0], &aQuickTiles[1], 8.0f);
-		QuickRowBottom.VSplitMid(&aQuickTiles[2], &aQuickTiles[3], 8.0f);
+		GameClient()->m_MenuBackground.EndPreview();
 	}
-
-	static CButtonContainer s_DemosTile;
-	if(Ui()->DoFeXButton(&s_DemosTile, aQuickTiles[0], Icon(FontIcon::CLAPPERBOARD), Localize("Demos"), false, false, false, 9.5f))
-		DemosAction = true;
-
-	static CButtonContainer s_EditorTile;
-	if(Ui()->DoFeXButton(&s_EditorTile, aQuickTiles[1], Icon(FontIcon::PEN_TO_SQUARE), Localize("Editor"), EditorUnsaved, false, false, 9.5f))
-		EditorAction = true;
-
-	static CButtonContainer s_ServerTile;
-	if(Ui()->DoFeXButton(&s_ServerTile, aQuickTiles[2], Icon(FontIcon::NETWORK_WIRED), LocalServerRunning ? Localize("Stop server") : Localize("Run server"), LocalServerRunning, false, false, 9.5f))
-		ServerAction = true;
-
-	static CButtonContainer s_SettingsTile;
-	if(Ui()->DoFeXButton(&s_SettingsTile, aQuickTiles[3], Icon(FontIcon::GEAR), Localize("Settings"), false, false, false, 9.5f))
-		SettingsAction = true;
 
 	// Browse servers card. Shows the server browser entry points that the
 	// navigation rail does not have, so the dashboard offers something new
@@ -407,7 +490,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	NewsText.HSplitMid(&NewsTitle, &NewsSubtitle, 0.0f);
 
 	char aNewsTitle[128];
-	str_format(aNewsTitle, sizeof(aNewsTitle), Localize("FeX %s is out"), CLIENT_RELEASE_VERSION);
+	str_format(aNewsTitle, sizeof(aNewsTitle), Localize("TClient %s is out"), CLIENT_RELEASE_VERSION);
 	Ui()->DoLabel(&NewsTitle, aNewsTitle, 13.0f, TEXTALIGN_ML, LabelProps(TextPrimary));
 	Ui()->DoLabel(&NewsSubtitle, Localize("Read the latest client and community news."), 9.0f, TEXTALIGN_ML, LabelProps(TextMuted));
 
@@ -507,6 +590,11 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		NewPage = CMenus::PAGE_SETTINGS;
 	if(NewsAction)
 		NewPage = CMenus::PAGE_NEWS;
+	if(FeXAction)
+	{
+		g_Config.m_UiSettingsPage = CMenus::SETTINGS_FEX;
+		NewPage = CMenus::PAGE_SETTINGS;
+	}
 	if(InternetAction)
 		NewPage = CMenus::PAGE_INTERNET;
 	if(LanAction)

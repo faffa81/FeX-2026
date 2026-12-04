@@ -14,6 +14,12 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - Reusable `ui_theme` module behind the UI: liquid glass, frosted glass and normal
   panels resolve to one `SUiThemeStyle`, so the menus and a future click GUI can
   share the same surfaces.
+- Animated map scene for the main menu: the selected menu map is rendered with the
+  player's tee, eases between checkpoints, and previews the hovered quick play
+  server with a camera move and a deterministic colour grade. `ui_menu_scene=0`
+  restores the classic camera orbit.
+- Quick play rows on the dashboard, filled from the internet server list, which
+  connect on click and drive the menu scene preview on hover.
 
 ### Changed
 
@@ -27,6 +33,13 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   (`0` liquid, `1` frosted, `2` normal), `ui_glass_strength` and `ui_shine`.
 - The glass panel is themed and can fall back to a flat surface when the shader is
   unavailable; hovered buttons keep a visible hover fill in that case.
+
+### Fixed
+
+- The quick play server list is warmed up on the start page even when scene
+  previews are disabled, and quick play guards against servers without an address.
+- Leaving the start page while a quick play row is hovered now ends the scene
+  preview instead of leaving the background stuck on the server preview.
 
 ## [2026.1-beta] - 2026-12-04
 

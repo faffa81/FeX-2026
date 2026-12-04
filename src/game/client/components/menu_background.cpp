@@ -1,5 +1,6 @@
 #include "menu_background.h"
 
+#include <base/color.h>
 #include <base/dbg.h>
 #include <base/log.h>
 #include <base/str.h>
@@ -9,16 +10,21 @@
 #include <engine/map.h>
 #include <engine/shared/config.h>
 
+#include <game/client/animstate.h>
 #include <game/client/components/camera.h>
 #include <game/client/components/mapimages.h>
 #include <game/client/components/maplayers.h>
+#include <game/client/components/skins.h>
 #include <game/client/gameclient.h>
+#include <game/client/render.h>
 #include <game/layers.h>
 #include <game/localization.h>
 #include <game/mapitems.h>
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 
 using namespace std::chrono_literals;
 
@@ -66,6 +72,9 @@ CMenuBackground::CMenuBackground() :
 
 	m_CurrentPosition = -1;
 	m_MoveTime = 0.0f;
+
+	m_SceneFocus = m_aPositions[POS_START];
+	m_SceneTarget = m_SceneFocus;
 
 	m_IsInit = false;
 	m_Loading = false;
@@ -179,6 +188,13 @@ void CMenuBackground::LoadMenuBackground(bool HasDayHint, bool HasNightHint)
 	m_pImages = m_pBackgroundImages;
 
 	ResetPositions();
+	m_vCheckpoints.clear();
+	m_SceneFocus = m_aPositions[POS_START];
+	m_SceneTarget = m_SceneFocus;
+	m_SceneZoom = 0.7f;
+	m_SceneZoomTarget = 0.7f;
+	m_PreviewScene = -1;
+	m_PreviewFade = 0.0f;
 
 	str_copy(m_aMapName, g_Config.m_ClMenuMap);
 
@@ -275,13 +291,20 @@ void CMenuBackground::LoadMenuBackground(bool HasDayHint, bool HasNightHint)
 					unsigned char Index = pTiles[y * pGameLayer->m_Width + x].m_Index;
 					if(Index >= TILE_TIME_CHECKPOINT_FIRST && Index <= TILE_TIME_CHECKPOINT_LAST)
 					{
+						const vec2 Checkpoint(x * 32.0f + 16.0f, y * 32.0f + 16.0f);
 						int ArrayIndex = std::clamp<int>((Index - TILE_TIME_CHECKPOINT_FIRST), 0, NUM_POS);
-						m_aPositions[ArrayIndex] = vec2(x * 32.0f + 16.0f, y * 32.0f + 16.0f);
+						m_aPositions[ArrayIndex] = Checkpoint;
+						m_vCheckpoints.push_back(Checkpoint);
 					}
 
 					x += pTiles[y * pGameLayer->m_Width + x].m_Skip;
 				}
 			}
+
+			// Start the scene on the first checkpoint once the custom positions are known.
+			m_ScenePosition = POS_START;
+			m_SceneFocus = m_aPositions[POS_START];
+			m_SceneTarget = m_SceneFocus;
 		}
 		m_Loading = false;
 	}
@@ -299,6 +322,12 @@ bool CMenuBackground::Render()
 {
 	if(!m_Loaded)
 		return false;
+
+	if(g_Config.m_UiMenuScene)
+	{
+		RenderScene();
+		return true;
+	}
 
 	m_Camera.m_Zoom = 0.7f;
 
@@ -347,6 +376,79 @@ bool CMenuBackground::Render()
 	return true;
 }
 
+void CMenuBackground::RenderScene()
+{
+	// Exponential smoothing keeps the camera frame rate independent: a page or
+	// server change eases in instead of snapping, and the same code drives the
+	// zoom so the preview can move closer to the tee.
+	const float Dt = std::clamp(Client()->RenderFrameTime(), 0.0f, 0.1f);
+	const float Ease = 1.0f - std::exp(-Dt * 3.2f);
+	m_SceneFocus += (m_SceneTarget - m_SceneFocus) * Ease;
+	m_SceneZoom += (m_SceneZoomTarget - m_SceneZoom) * Ease;
+	m_PreviewFade += ((m_PreviewScene >= 0 ? 1.0f : 0.0f) - m_PreviewFade) * Ease;
+
+	const float Time = (float)((double)time_get() / (double)time_freq());
+	const vec2 Drift = vec2(std::sin(Time * 0.13f), std::cos(Time * 0.11f)) * 26.0f * (1.0f - 0.6f * m_PreviewFade);
+	m_Camera.m_Center = m_SceneFocus + Drift;
+	m_Camera.m_Zoom = m_SceneZoom;
+
+	CMapLayers::OnRender();
+
+	if(g_Config.m_UiMenuTee)
+		RenderSceneTee();
+
+	// The UI draws with its own mapping, which the map renderer and the tee pass
+	// both replace while they render.
+	Graphics()->MapScreenToSize(Graphics()->ScreenAspect() * 600.0f, 600.0f);
+
+	// A soft colour grade per hovered server, drawn after the tee so the whole
+	// scene sits in the same light.
+	if(m_PreviewFade > 0.001f)
+	{
+		const float Width = Graphics()->ScreenAspect() * 600.0f;
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(m_PreviewTint.r, m_PreviewTint.g, m_PreviewTint.b, m_PreviewTint.a * m_PreviewFade);
+		IGraphics::CQuadItem QuadItem(0.0f, 0.0f, Width, 600.0f);
+		Graphics()->QuadsDrawTL(&QuadItem, 1);
+		Graphics()->QuadsEnd();
+	}
+}
+
+void CMenuBackground::RenderSceneTee()
+{
+	const CSkin *pSkin = GameClient()->m_Skins.Find(g_Config.m_ClPlayerSkin);
+	if(pSkin == nullptr)
+		return;
+
+	CTeeRenderInfo TeeInfo;
+	TeeInfo.Apply(pSkin);
+	TeeInfo.ApplyColors(g_Config.m_ClPlayerUseCustomColor, g_Config.m_ClPlayerColorBody, g_Config.m_ClPlayerColorFeet);
+	TeeInfo.m_Size = 64.0f;
+
+	// Checkpoints are tile centers. A tee is 64 units tall, so standing it a
+	// little below the marker puts its feet on the tile instead of hovering.
+	const vec2 TeePos = m_SceneFocus + vec2(0.0f, 18.0f);
+
+	Graphics()->MapScreenToInterface(m_Camera.m_Center.x, m_Camera.m_Center.y, m_Camera.m_Zoom);
+
+	{
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.22f);
+		IGraphics::CQuadItem Shadow(TeePos.x - 22.0f, TeePos.y + 6.0f, 44.0f, 10.0f);
+		Graphics()->QuadsDrawTL(&Shadow, 1);
+		Graphics()->QuadsEnd();
+	}
+
+	const float Time = (float)((double)time_get() / (double)time_freq());
+	const vec2 Direction(std::sin(Time * 0.32f) >= 0.0f ? 1.0f : -1.0f, 0.0f);
+	RenderTools()->RenderTee(CAnimState::GetIdle(), &TeeInfo, EMOTE_NORMAL, Direction, TeePos);
+
+	// Restore the interface mapping so the caller can keep drawing UI pixels.
+	Graphics()->MapScreenToSize(Graphics()->ScreenAspect() * 600.0f, 600.0f);
+}
+
 CCamera *CMenuBackground::GetCurCamera()
 {
 	return &m_Camera;
@@ -366,10 +468,60 @@ void CMenuBackground::ChangePosition(int PositionNumber)
 		}
 
 		m_ChangedPosition = true;
+		m_ScenePosition = m_CurrentPosition;
 	}
 	m_AnimationStartPos = m_Camera.m_Center;
 	m_RotationCenter = m_aPositions[m_CurrentPosition];
 	m_MoveTime = 0.0f;
+
+	// Only the start page previews servers. Any other page ends the preview, even
+	// if the cursor was still on a quick play row when it navigated away.
+	if(m_PreviewScene >= 0 && m_CurrentPosition != POS_START)
+		EndPreview();
+
+	if(m_PreviewScene < 0)
+	{
+		m_SceneTarget = m_aPositions[m_CurrentPosition];
+		m_SceneZoomTarget = 0.7f;
+	}
+}
+
+void CMenuBackground::PreviewScene(int SceneIndex, const char *pKey)
+{
+	if(!g_Config.m_UiMenuPreview || !g_Config.m_UiMenuScene)
+		return;
+
+	if(SceneIndex == m_PreviewScene)
+		return;
+
+	m_PreviewScene = SceneIndex;
+
+	// Prefer a real checkpoint of the menu map. Falling back to the page
+	// positions keeps the transition working on maps without checkpoint tiles.
+	if(!m_vCheckpoints.empty())
+		m_SceneTarget = m_vCheckpoints[(size_t)std::max(SceneIndex, 0) % m_vCheckpoints.size()];
+	else
+		m_SceneTarget = m_aPositions[(size_t)std::max(SceneIndex, 0) % NUM_POS];
+
+	m_SceneZoomTarget = 0.82f + 0.06f * (float)((uint32_t)SceneIndex % 3u);
+
+	// Deterministic colour grade from the server map name, so every server has
+	// its own atmosphere without loading the server's map.
+	uint32_t Hash = 2166136261u;
+	for(const char *p = pKey; p != nullptr && *p != '\0'; ++p)
+		Hash = (Hash ^ (uint8_t)*p) * 16777619u;
+	const float Hue = (float)(Hash % 360u) / 360.0f;
+	m_PreviewTint = color_cast<ColorRGBA>(ColorHSLA(Hue, 0.55f, 0.45f, 0.14f));
+}
+
+void CMenuBackground::EndPreview()
+{
+	if(m_PreviewScene < 0)
+		return;
+
+	m_PreviewScene = -1;
+	m_SceneTarget = m_aPositions[std::clamp(m_ScenePosition, 0, NUM_POS - 1)];
+	m_SceneZoomTarget = 0.7f;
 }
 
 std::vector<CTheme> &CMenuBackground::GetThemes()

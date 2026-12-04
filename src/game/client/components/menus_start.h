@@ -7,6 +7,7 @@
 #include <game/client/ui_rect.h>
 
 class CButtonContainer;
+struct CServerInfo;
 
 class CMenusStart : public CComponentInterfaces
 {
@@ -19,6 +20,7 @@ private:
 	// FeX: dashboard widgets, drawn on top of the glass surface of the main menu
 	bool DoNavItem(CButtonContainer *pId, CUIRect *pRect, const char *pIcon, const char *pText, bool Active = false, bool Small = false);
 	bool DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect);
+	bool DoQuickPlayRow(CButtonContainer *pId, const CUIRect &Rect, const CServerInfo *pInfo, bool &Hovered);
 };
 
 #endif

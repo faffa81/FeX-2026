@@ -77,16 +77,30 @@ private:
 
 	vec2 m_RotationCenter;
 	std::array<vec2, NUM_POS> m_aPositions;
+	std::vector<vec2> m_vCheckpoints;
 	int m_CurrentPosition;
+	int m_ScenePosition = POS_START;
 	vec2 m_CurrentDirection = vec2(1.0f, 0.0f);
 	vec2 m_AnimationStartPos;
 	bool m_ChangedPosition;
 	float m_MoveTime;
 
+	// Scene mode state: the menu shows a checkpoint of the menu map with the
+	// player's tee and eases between focus points instead of orbiting forever.
+	vec2 m_SceneFocus = vec2(0.0f, 0.0f);
+	vec2 m_SceneTarget = vec2(0.0f, 0.0f);
+	float m_SceneZoom = 0.7f;
+	float m_SceneZoomTarget = 0.7f;
+	int m_PreviewScene = -1;
+	float m_PreviewFade = 0.0f;
+	ColorRGBA m_PreviewTint = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+
 	bool m_IsInit;
 	bool m_Loading;
 
 	void ResetPositions();
+	void RenderScene();
+	void RenderSceneTee();
 
 	void LoadThemeIcon(CTheme &Theme);
 	static int ThemeScan(const char *pName, int IsDir, int DirType, void *pUser);
@@ -110,6 +124,21 @@ public:
 	class CCamera *GetCurCamera() override;
 
 	void ChangePosition(int PositionNumber);
+
+	/**
+	 * Eases the menu scene to a checkpoint that represents the given server.
+	 * The map itself stays the menu map; the scene, zoom and colour grade are
+	 * what transition. Returns silently when `ui_menu_preview` is disabled.
+	 *
+	 * @param SceneIndex Stable index derived from the server, wrapped to the
+	 *        checkpoints of the current menu map.
+	 * @param pKey Server map name, used for the deterministic colour grade.
+	 */
+	void PreviewScene(int SceneIndex, const char *pKey);
+
+	/** Returns the scene to the position of the current menu page. */
+	void EndPreview();
+	bool IsPreviewing() const { return m_PreviewScene >= 0; }
 
 	std::vector<CTheme> &GetThemes();
 };
