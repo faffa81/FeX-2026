@@ -100,6 +100,7 @@ private:
 
 	void ResetPositions();
 	void RenderScene();
+	void ClampSceneCamera();
 	void RenderSceneTee();
 
 	void LoadThemeIcon(CTheme &Theme);

@@ -292,7 +292,7 @@ void CMenuBackground::LoadMenuBackground(bool HasDayHint, bool HasNightHint)
 					if(Index >= TILE_TIME_CHECKPOINT_FIRST && Index <= TILE_TIME_CHECKPOINT_LAST)
 					{
 						const vec2 Checkpoint(x * 32.0f + 16.0f, y * 32.0f + 16.0f);
-						int ArrayIndex = std::clamp<int>((Index - TILE_TIME_CHECKPOINT_FIRST), 0, NUM_POS);
+						int ArrayIndex = std::clamp<int>((Index - TILE_TIME_CHECKPOINT_FIRST), 0, NUM_POS - 1);
 						m_aPositions[ArrayIndex] = Checkpoint;
 						m_vCheckpoints.push_back(Checkpoint);
 					}
@@ -302,6 +302,7 @@ void CMenuBackground::LoadMenuBackground(bool HasDayHint, bool HasNightHint)
 			}
 
 			// Start the scene on the first checkpoint once the custom positions are known.
+			m_CurrentPosition = -1;
 			m_ScenePosition = POS_START;
 			m_SceneFocus = m_aPositions[POS_START];
 			m_SceneTarget = m_SceneFocus;
@@ -371,8 +372,6 @@ bool CMenuBackground::Render()
 
 	CMapLayers::OnRender();
 
-	m_CurrentPosition = -1;
-
 	return true;
 }
 
@@ -391,6 +390,7 @@ void CMenuBackground::RenderScene()
 	const vec2 Drift = vec2(std::sin(Time * 0.13f), std::cos(Time * 0.11f)) * 26.0f * (1.0f - 0.6f * m_PreviewFade);
 	m_Camera.m_Center = m_SceneFocus + Drift;
 	m_Camera.m_Zoom = m_SceneZoom;
+	ClampSceneCamera();
 
 	CMapLayers::OnRender();
 
@@ -413,6 +413,31 @@ void CMenuBackground::RenderScene()
 		Graphics()->QuadsDrawTL(&QuadItem, 1);
 		Graphics()->QuadsEnd();
 	}
+}
+
+void CMenuBackground::ClampSceneCamera()
+{
+	if(m_pLayers == nullptr)
+		return;
+
+	const CMapItemLayerTilemap *pGameLayer = m_pLayers->GameLayer();
+	if(pGameLayer == nullptr || pGameLayer->m_Width <= 0 || pGameLayer->m_Height <= 0)
+		return;
+
+	const vec2 MapSize(pGameLayer->m_Width * 32.0f, pGameLayer->m_Height * 32.0f);
+	const float Zoom = std::max(m_Camera.m_Zoom, 0.05f);
+	const float HalfWidth = Graphics()->ScreenAspect() * 300.0f / Zoom;
+	const float HalfHeight = 300.0f / Zoom;
+
+	if(MapSize.x <= HalfWidth * 2.0f)
+		m_Camera.m_Center.x = MapSize.x * 0.5f;
+	else
+		m_Camera.m_Center.x = std::clamp(m_Camera.m_Center.x, HalfWidth, MapSize.x - HalfWidth);
+
+	if(MapSize.y <= HalfHeight * 2.0f)
+		m_Camera.m_Center.y = MapSize.y * 0.5f;
+	else
+		m_Camera.m_Center.y = std::clamp(m_Camera.m_Center.y, HalfHeight, MapSize.y - HalfHeight);
 }
 
 void CMenuBackground::RenderSceneTee()
@@ -456,23 +481,19 @@ CCamera *CMenuBackground::GetCurCamera()
 
 void CMenuBackground::ChangePosition(int PositionNumber)
 {
-	if(PositionNumber != m_CurrentPosition)
+	const int Target = PositionNumber >= POS_START && PositionNumber < NUM_POS ? PositionNumber : POS_START;
+	if(Target != m_CurrentPosition)
 	{
-		if(PositionNumber >= POS_START && PositionNumber < NUM_POS)
-		{
-			m_CurrentPosition = PositionNumber;
-		}
-		else
-		{
-			m_CurrentPosition = POS_START;
-		}
-
+		m_CurrentPosition = Target;
 		m_ChangedPosition = true;
-		m_ScenePosition = m_CurrentPosition;
+		m_ScenePosition = Target;
+		m_AnimationStartPos = m_Camera.m_Center;
+		m_MoveTime = 0.0f;
 	}
-	m_AnimationStartPos = m_Camera.m_Center;
+	// Pages call this every frame, so the rotation center is refreshed without
+	// restarting the classic camera animation. Restarting it every frame was why
+	// ui_menu_scene=0 never reached its orbit.
 	m_RotationCenter = m_aPositions[m_CurrentPosition];
-	m_MoveTime = 0.0f;
 
 	// Only the start page previews servers. Any other page ends the preview, even
 	// if the cursor was still on a quick play row when it navigated away.
@@ -496,12 +517,12 @@ void CMenuBackground::PreviewScene(int SceneIndex, const char *pKey)
 
 	m_PreviewScene = SceneIndex;
 
-	// Prefer a real checkpoint of the menu map. Falling back to the page
-	// positions keeps the transition working on maps without checkpoint tiles.
+	// Prefer a real checkpoint of the menu map. Maps without checkpoint tiles
+	// fall back to the start position instead of a reserved (0, 0) slot.
 	if(!m_vCheckpoints.empty())
 		m_SceneTarget = m_vCheckpoints[(size_t)std::max(SceneIndex, 0) % m_vCheckpoints.size()];
 	else
-		m_SceneTarget = m_aPositions[(size_t)std::max(SceneIndex, 0) % NUM_POS];
+		m_SceneTarget = m_aPositions[POS_START];
 
 	m_SceneZoomTarget = 0.82f + 0.06f * (float)((uint32_t)SceneIndex % 3u);
 

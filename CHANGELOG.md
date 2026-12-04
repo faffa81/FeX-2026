@@ -42,6 +42,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   previews are disabled, and quick play guards against servers without an address.
 - Leaving the start page while a quick play row is hovered now ends the scene
   preview instead of leaving the background stuck on the server preview.
+- The classic menu camera orbit behind `ui_menu_scene=0` advances again. Page
+  changes no longer restart its animation every frame, and the scene preview
+  stays inside the menu map instead of showing the void past its edges.
 
 ## [2026.1-beta] - 2026-12-04
 
