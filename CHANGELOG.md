@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to FeX are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
+
+## [Unreleased]
+
+## [2026.1] - 2026-12-04
+
+### Added
+
+- FeX identity: the client is now FeX, forked from Tater Client 10.9.0
+  (DDNet 20.1 base).
+- `VERSION` file plus `cmake/FeXVersion.cmake` as the single source of truth for
+  the FeX version.
+- New FeX application icon for Windows (`FeX.ico`), macOS (`FeX.icns`) and Linux.
+- `AGENTS.md` (agent and contributor rules) and `ROADMAP.md` (planned features).
+
+### Changed
+
+- The client executable is now `FeX.exe` instead of `DDNet.exe`.
+- The client reports itself as `FeX 2026.1` instead of `TClient 10.9.0`.
+- Windows version information now carries the FeX version.
+- CPack packages are named `FeX-2026.1-<platform>` and bundle `FeX.exe`.
+- The Linux desktop entry now launches FeX.
+
+### Notes
+
+- The DDNet protocol version (20.1) is unchanged for server compatibility.
