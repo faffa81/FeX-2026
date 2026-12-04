@@ -20,9 +20,12 @@ extern const char *GIT_SHORTREV_HASH;
 #define GAME_NETVERSION "0.6 626fce9a778df4d4"
 #define GAME_NETVERSION7 "0.7 802f1be60a05665f"
 
-// FeX: year-based versioning YEAR.RELEASE[.PATCH]; the root VERSION file is the source of truth (CMake overrides this fallback)
+// FeX: year-based versioning YEAR.RELEASE[.PATCH].
+// The root VERSION file is the single source of truth: CMake reads it and
+// passes it as FEX_VERSION. There is deliberately no fallback here so the
+// version cannot silently drift from VERSION.
 #ifndef FEX_VERSION
-#define FEX_VERSION "2026.1"
+#error "FEX_VERSION is not defined; configure with CMake so cmake/FeXVersion.cmake supplies it"
 #endif
 
 // custom

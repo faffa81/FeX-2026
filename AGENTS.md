@@ -27,8 +27,7 @@ git merge upstream/master
 
 Resolve conflicts, keep the FeX branding and versioning intact, add a
 `CHANGELOG.md` entry if behaviour changes, and commit the result. If the update
-is a release, bump `VERSION` (and the fallback in `src/game/version.h`) in the
-same commit.
+is a release, bump `VERSION` in the same commit.
 
 ### 2. Commit after every feature
 
@@ -63,8 +62,8 @@ FeX uses `YEAR.RELEASE[.PATCH]` (calendar year plus a release counter): the curr
 version is **2026.1** (first release of 2026), not `1.0.0`.
 The single source of truth is the root [`VERSION`](VERSION) file. CMake reads it
 through `cmake/FeXVersion.cmake` and passes it to C++ as `FEX_VERSION`;
-`src/game/version.h` keeps a fallback for builds that do not use CMake. Bump both
-files and add a changelog entry in the same commit.
+`src/game/version.h` has no fallback, so the two cannot drift. Bump `VERSION` and
+add a changelog entry in the same commit.
 
 Check the version without configuring the whole project:
 
@@ -91,10 +90,24 @@ released in [`CHANGELOG.md`](CHANGELOG.md), following Keep a Changelog.
 
 ```sh
 git submodule update --init --recursive
+```
+
+Windows (the bundled `ddnet-libs` are MSVC-built, so use the MSVC Rust
+toolchain too):
+
+```sh
+cmake -B build -G "Visual Studio 18 2026" -A x64
+cmake --build build --target game-client --config Release
+```
+
+Linux and macOS:
+
+```sh
 cmake -B build -GNinja
 cmake --build build
 ```
 
+Use `cmake --help` if your Visual Studio version has a different generator name.
 The client target produces `FeX.exe` on Windows and `FeX` elsewhere.
 
 ## Package
