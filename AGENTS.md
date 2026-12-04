@@ -95,12 +95,27 @@ git submodule update --init --recursive
 ```
 
 Windows (the bundled `ddnet-libs` are MSVC-built, so use the MSVC Rust
-toolchain too):
+toolchain too). Every configure and build step has to run inside an MSVC
+developer environment, because `cl.exe`, `INCLUDE` and `LIB` come from
+`vcvars64.bat`; a plain `cmake --build` outside it fails on missing system
+libraries and can leave the tree without `FeX.exe`.
+
+Open "x64 Native Tools Command Prompt for VS", configure once, then build:
 
 ```sh
-cmake -B build -G "Visual Studio 18 2026" -A x64
-cmake --build build --target game-client --config Release
+cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target game-client
 ```
+
+From Git Bash, find `vcvars64.bat` with
+`"/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -find "VC/Auxiliary/Build/vcvars64.bat"`,
+then put the same two commands in a `.cmd` file that starts with
+`call "<path>/vcvars64.bat"` and run it with `cmd //c`, so configure and build
+share one developer environment.
+
+`build/` is the only build directory. Do not create `build-msvc`,
+`build-ninja` or similar trees next to it; wipe and reconfigure `build/` when
+the toolchain or build type changes.
 
 Linux and macOS:
 
@@ -109,8 +124,7 @@ cmake -B build -GNinja
 cmake --build build
 ```
 
-Use `cmake --help` if your Visual Studio version has a different generator name.
-The client target produces `FeX.exe` on Windows and `FeX` elsewhere.
+The client target produces `FeX.exe` on Windows and `FeX` elsewhere, in `build/`.
 
 ## Package
 
