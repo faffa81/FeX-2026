@@ -26,7 +26,7 @@ Thanks to tela for the logo design, and solly for svg <3
 
 ### Installation
 
-* FeX releases are not published yet; [build from source](#installation) for now
+* FeX releases are not published yet; build from source for now
 * Upstream Tater Client [releases](https://github.com/TaterClient/TClient/releases) and [nightly builds](https://github.com/TaterClient/TClient/actions/workflows/fast-build.yml?query=branch%3Amaster)
 * [Clone](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) this repo and build using the [guide from DDNet](https://github.com/ddnet/ddnet?tab=readme-ov-file#cloning)
 
@@ -56,7 +56,7 @@ You can then set `tc_translate_backend libretranslate`, the port is automaticall
 
 ### Scripting
 
-TClient supports the [ChaiScript](https://chaiscript.com/) language for simple tasks
+FeX supports the [ChaiScript](https://chaiscript.com/) language for simple tasks
 
 Add scripts to your config dir then run them with `chai [scriptname] [args]`
 
