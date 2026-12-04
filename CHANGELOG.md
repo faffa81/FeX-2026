@@ -51,6 +51,8 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - Switching from the map scene back to the classic orbit no longer jumps across
   the rotation center, and opening the FeX page clears a quick play preview that
   was still active when the dashboard was left.
+- Toggling `ui_menu_scene` in either direction now eases from the current camera
+  instead of snapping between the scene and the classic orbit.
 
 ## [2026.1-beta] - 2026-12-04
 

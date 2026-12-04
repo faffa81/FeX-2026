@@ -93,6 +93,7 @@ void CMenuBackground::OnInit()
 	m_pMap = m_pBackgroundMap.get();
 
 	m_IsInit = true;
+	m_WasSceneMode = g_Config.m_UiMenuScene != 0;
 
 	if(g_Config.m_ClMenuMap[0] != '\0')
 		LoadMenuBackground();
@@ -283,21 +284,27 @@ void CMenuBackground::LoadMenuBackground(bool HasDayHint, bool HasNightHint)
 
 			// look for custom positions
 			CMapItemLayerTilemap *pGameLayer = m_pLayers->GameLayer();
-			const CTile *pTiles = static_cast<const CTile *>(m_pLayers->Map()->GetData(pGameLayer->m_Data));
-			for(int y = 0; y < pGameLayer->m_Height; ++y)
+			if(pGameLayer != nullptr && pGameLayer->m_Data != 0)
 			{
-				for(int x = 0; x < pGameLayer->m_Width; ++x)
+				const CTile *pTiles = static_cast<const CTile *>(m_pLayers->Map()->GetData(pGameLayer->m_Data));
+				if(pTiles != nullptr)
 				{
-					unsigned char Index = pTiles[y * pGameLayer->m_Width + x].m_Index;
-					if(Index >= TILE_TIME_CHECKPOINT_FIRST && Index <= TILE_TIME_CHECKPOINT_LAST)
+					for(int y = 0; y < pGameLayer->m_Height; ++y)
 					{
-						const vec2 Checkpoint(x * 32.0f + 16.0f, y * 32.0f + 16.0f);
-						int ArrayIndex = std::clamp<int>((Index - TILE_TIME_CHECKPOINT_FIRST), 0, NUM_POS - 1);
-						m_aPositions[ArrayIndex] = Checkpoint;
-						m_vCheckpoints.push_back(Checkpoint);
-					}
+						for(int x = 0; x < pGameLayer->m_Width; ++x)
+						{
+							unsigned char Index = pTiles[y * pGameLayer->m_Width + x].m_Index;
+							if(Index >= TILE_TIME_CHECKPOINT_FIRST && Index <= TILE_TIME_CHECKPOINT_LAST)
+							{
+								const vec2 Checkpoint(x * 32.0f + 16.0f, y * 32.0f + 16.0f);
+								int ArrayIndex = std::clamp<int>((Index - TILE_TIME_CHECKPOINT_FIRST), 0, NUM_POS - 1);
+								m_aPositions[ArrayIndex] = Checkpoint;
+								m_vCheckpoints.push_back(Checkpoint);
+							}
 
-					x += pTiles[y * pGameLayer->m_Width + x].m_Skip;
+							x += pTiles[y * pGameLayer->m_Width + x].m_Skip;
+						}
+					}
 				}
 			}
 
@@ -324,7 +331,31 @@ bool CMenuBackground::Render()
 	if(!m_Loaded)
 		return false;
 
-	if(g_Config.m_UiMenuScene)
+	// Seed the destination mode from the current camera, so toggling the scene
+	// on or off eases from where the menu already is instead of snapping.
+	const bool SceneMode = g_Config.m_UiMenuScene != 0;
+	if(SceneMode != m_WasSceneMode)
+	{
+		const int Position = std::clamp(m_CurrentPosition, 0, NUM_POS - 1);
+		EndPreview();
+		if(SceneMode)
+		{
+			m_SceneFocus = m_Camera.m_Center;
+			m_SceneTarget = m_aPositions[Position];
+			m_SceneZoom = m_Camera.m_Zoom;
+			m_SceneZoomTarget = 0.7f;
+			m_ScenePosition = Position;
+		}
+		else
+		{
+			m_AnimationStartPos = m_Camera.m_Center;
+			m_MoveTime = 0.0f;
+			m_ChangedPosition = true;
+		}
+		m_WasSceneMode = SceneMode;
+	}
+
+	if(SceneMode)
 	{
 		RenderScene();
 		return true;

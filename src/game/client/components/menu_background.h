@@ -93,6 +93,7 @@ private:
 	float m_SceneZoomTarget = 0.7f;
 	int m_PreviewScene = -1;
 	float m_PreviewFade = 0.0f;
+	bool m_WasSceneMode = false;
 	ColorRGBA m_PreviewTint = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
 
 	bool m_IsInit;
