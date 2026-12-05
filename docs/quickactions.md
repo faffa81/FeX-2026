@@ -78,7 +78,7 @@ clock. Pending steps are cancelled on disconnect or map change. `quickaction_ste
 - Hotbar: toggle with `fex_qa_hotbar_key`; 1-0 run the first ten actions.
 - Palette: open with `fex_qa_palette_key`, type to filter labels and steps, up/down and
   Enter, Escape closes.
-- Editor: the Quick Actions tab in TClient settings lists the actions with Run, Dry run
+- Editor: the Quick Actions page under FeX settings lists the actions with Run, Dry run
   and Remove.
 
 None of the launchers fire while chat, the console or the settings menu has focus.

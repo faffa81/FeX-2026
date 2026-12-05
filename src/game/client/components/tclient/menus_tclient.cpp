@@ -44,8 +44,6 @@ enum
 	TCLIENT_TAB_BINDCHAT,
 	TCLIENT_TAB_STATUSBAR,
 	TCLIENT_TAB_INFO,
-	TCLIENT_TAB_QUICKACTIONS,
-	TCLIENT_TAB_PASSWORDS,
 	NUMBER_OF_TCLIENT_TABS
 };
 
@@ -343,9 +341,7 @@ void CMenus::RenderSettingsTClient(CUIRect MainView)
 		TCLocalize("War List"),
 		TCLocalize("Chat Binds"),
 		TCLocalize("Status Bar"),
-		TCLocalize("Info"),
-		TCLocalize("Quick Actions"),
-		TCLocalize("Passwords")};
+		TCLocalize("Info")};
 
 	for(int Tab = 0; Tab < NUMBER_OF_TCLIENT_TABS; ++Tab)
 	{
@@ -367,10 +363,6 @@ void CMenus::RenderSettingsTClient(CUIRect MainView)
 		RenderSettingsTClientChatBinds(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_BINDWHEEL)
 		RenderSettingsTClientBindWheel(MainView);
-	if(s_CurCustomTab == TCLIENT_TAB_QUICKACTIONS)
-		RenderSettingsTClientQuickActions(MainView);
-	if(s_CurCustomTab == TCLIENT_TAB_PASSWORDS)
-		RenderSettingsTClientPasswords(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_WARLIST)
 		RenderSettingsTClientWarList(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_STATUSBAR)
@@ -2294,9 +2286,7 @@ void CMenus::RenderSettingsTClientInfo(CUIRect MainView)
 		TCLocalize("War List"),
 		TCLocalize("Chat Binds"),
 		TCLocalize("Status Bar"),
-		TCLocalize("Info"),
-		TCLocalize("Quick Actions"),
-		TCLocalize("Passwords")};
+		TCLocalize("Info")};
 	static int s_aShowTabs[NUMBER_OF_TCLIENT_TABS] = {};
 	for(int i = 0; i < NUMBER_OF_TCLIENT_TABS - 1; ++i)
 	{

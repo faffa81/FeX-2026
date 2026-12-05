@@ -739,6 +739,8 @@ public:
 		SETTINGS_FEX, // FeX layer: main menu and motion
 		SETTINGS_FEX_THEME, // FeX layer: surfaces, glass and button style
 		SETTINGS_FEX_INFO, // FeX layer: version, links and credits
+		SETTINGS_FEX_QUICKACTIONS,
+		SETTINGS_FEX_PASSWORDS,
 		SETTINGS_CREDITS,
 		SETTINGS_LENGTH,
 	};

@@ -60,6 +60,8 @@ namespace
 		CMenus::SETTINGS_FEX,
 		CMenus::SETTINGS_FEX_THEME,
 		CMenus::SETTINGS_FEX_INFO,
+		CMenus::SETTINGS_FEX_QUICKACTIONS,
+		CMenus::SETTINGS_FEX_PASSWORDS,
 		CMenus::SETTINGS_CREDITS,
 	};
 
@@ -139,6 +141,8 @@ namespace
 		case CMenus::SETTINGS_FEX: return Localize("FeX");
 		case CMenus::SETTINGS_FEX_THEME: return Localize("Theme");
 		case CMenus::SETTINGS_FEX_INFO: return Localize("Info");
+		case CMenus::SETTINGS_FEX_QUICKACTIONS: return Localize("Quick Actions");
+		case CMenus::SETTINGS_FEX_PASSWORDS: return Localize("Passwords");
 		case CMenus::SETTINGS_CREDITS: return Localize("Credits");
 		default: return "";
 		}
@@ -164,6 +168,8 @@ namespace
 		case CMenus::SETTINGS_FEX: return FontIcon::HEART;
 		case CMenus::SETTINGS_FEX_THEME: return FontIcon::EYE_DROPPER;
 		case CMenus::SETTINGS_FEX_INFO: return FontIcon::INFO;
+		case CMenus::SETTINGS_FEX_QUICKACTIONS: return FontIcon::LAYER_GROUP;
+		case CMenus::SETTINGS_FEX_PASSWORDS: return FontIcon::FILE;
 		case CMenus::SETTINGS_CREDITS: return FontIcon::BOOKMARK;
 		default: return FontIcon::CIRCLE;
 		}
@@ -189,6 +195,8 @@ namespace
 		case CMenus::SETTINGS_FEX: return "fex menu background motion animations widgets tee";
 		case CMenus::SETTINGS_FEX_THEME: return "theme glass liquid frosted button style shine opacity color";
 		case CMenus::SETTINGS_FEX_INFO: return "info about version github discord credits links";
+		case CMenus::SETTINGS_FEX_QUICKACTIONS: return "quick actions wheel hotbar palette sequences binds";
+		case CMenus::SETTINGS_FEX_PASSWORDS: return "passwords login register account server";
 		case CMenus::SETTINGS_CREDITS: return "credits contributors thanks";
 		default: return "";
 		}
@@ -626,6 +634,16 @@ void CMenus::RenderSettings(CUIRect MainView)
 	{
 		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
 		RenderSettingsFeXInfo(Page);
+	}
+	else if(ActivePage == SETTINGS_FEX_QUICKACTIONS)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
+		RenderSettingsTClientQuickActions(Page);
+	}
+	else if(ActivePage == SETTINGS_FEX_PASSWORDS)
+	{
+		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
+		RenderSettingsTClientPasswords(Page);
 	}
 	else if(ActivePage == SETTINGS_CREDITS)
 	{

@@ -9,11 +9,11 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
-- Saved server logins live in a new Passwords tab: each entry stores a name and
+- Saved server logins live in a new Passwords page under FeX settings: each entry stores a name and
   password, suggests a password, and sends the server's /register or /login
   chat command (with or without the name).
 - Quick actions open from a radial wheel, a ten-slot hotbar or a searchable palette,
-  and a Quick Actions tab lists them with Run, Dry run and Remove. Risky actions ask
+  and a Quick Actions page under FeX settings lists them with Run, Dry run and Remove. Risky actions ask
   for a second press before they run.
 - TClient Quick Actions run named sequences of local console lines: any number
   of steps in order, quoted arguments, `$name`/`$clan`/`$team`/`$map` values,
