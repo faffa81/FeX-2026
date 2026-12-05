@@ -172,6 +172,7 @@ void CGameClient::OnConsoleInit()
 					      &m_BindChat, // TClient
 					      &m_BindWheel, // TClient
 					      &m_QuickActions, // TClient
+					      &m_Passwords, // TClient
 					      &m_WarList, // TClient
 					      &m_StatusBar, // TClient
 					      &m_InfoMessages,
@@ -200,6 +201,7 @@ void CGameClient::OnConsoleInit()
 						  &m_Spectator,
 						  &m_BindWheel, // TClient
 						  &m_QuickActions, // TClient
+						  &m_Passwords, // TClient
 						  &m_Emoticon,
 						  &m_ImportantAlert,
 						  &m_Menus,

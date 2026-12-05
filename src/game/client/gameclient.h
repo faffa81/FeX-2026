@@ -70,6 +70,7 @@
 #include "components/tclient/bg_draw.h"
 #include "components/tclient/bindchat.h"
 #include "components/tclient/bindwheel.h"
+#include "components/tclient/passwords.h"
 #include "components/tclient/quickactions.h"
 #include "components/tclient/custom_communities.h"
 #include "components/tclient/mod.h"
@@ -231,6 +232,7 @@ public:
 	CBindChat m_BindChat;
 	CBindWheel m_BindWheel;
 	CQuickActions m_QuickActions;
+	CPasswords m_Passwords;
 	CBgDraw m_BgDraw;
 	CTClient m_TClient;
 	CTrails m_Trails;

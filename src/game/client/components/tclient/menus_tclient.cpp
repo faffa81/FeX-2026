@@ -45,6 +45,7 @@ enum
 	TCLIENT_TAB_STATUSBAR,
 	TCLIENT_TAB_INFO,
 	TCLIENT_TAB_QUICKACTIONS,
+	TCLIENT_TAB_PASSWORDS,
 	NUMBER_OF_TCLIENT_TABS
 };
 
@@ -343,7 +344,8 @@ void CMenus::RenderSettingsTClient(CUIRect MainView)
 		TCLocalize("Chat Binds"),
 		TCLocalize("Status Bar"),
 		TCLocalize("Info"),
-		TCLocalize("Quick Actions")};
+		TCLocalize("Quick Actions"),
+		TCLocalize("Passwords")};
 
 	for(int Tab = 0; Tab < NUMBER_OF_TCLIENT_TABS; ++Tab)
 	{
@@ -367,6 +369,8 @@ void CMenus::RenderSettingsTClient(CUIRect MainView)
 		RenderSettingsTClientBindWheel(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_QUICKACTIONS)
 		RenderSettingsTClientQuickActions(MainView);
+	if(s_CurCustomTab == TCLIENT_TAB_PASSWORDS)
+		RenderSettingsTClientPasswords(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_WARLIST)
 		RenderSettingsTClientWarList(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_STATUSBAR)
@@ -2291,7 +2295,8 @@ void CMenus::RenderSettingsTClientInfo(CUIRect MainView)
 		TCLocalize("Chat Binds"),
 		TCLocalize("Status Bar"),
 		TCLocalize("Info"),
-		TCLocalize("Quick Actions")};
+		TCLocalize("Quick Actions"),
+		TCLocalize("Passwords")};
 	static int s_aShowTabs[NUMBER_OF_TCLIENT_TABS] = {};
 	for(int i = 0; i < NUMBER_OF_TCLIENT_TABS - 1; ++i)
 	{
@@ -3130,5 +3135,84 @@ void CMenus::RenderSettingsTClientQuickActions(CUIRect MainView)
 		}
 		Ui()->DoLabel(&Line, aLine, 10.0f, TEXTALIGN_ML);
 		Line.y += 16.0f;
+	}
+}
+
+void CMenus::RenderSettingsTClientPasswords(CUIRect MainView)
+{
+	CUIRect Left, Right;
+	MainView.VSplitLeft(MainView.w * 0.38f, &Left, &Right);
+	static int s_Selected = 0;
+	static CButtonContainer s_aList[CPasswords::MAX_ENTRIES];
+	static CButtonContainer s_aRegister, s_aLogin, s_aLoginOnly, s_aCopy, s_aRemove, s_aGenerate;
+	static char s_aSuggested[CPasswords::MAX_PASSWORD] = "";
+
+	const auto &vEntries = GameClient()->m_Passwords.Entries();
+	for(int i = 0; i < (int)vEntries.size(); i++)
+	{
+		CUIRect Row = {Left.x, Left.y + i * 24.0f, Left.w - 8.0f, 22.0f};
+		if(Ui()->DoButtonLogic(&s_aList[i], s_Selected == i, &Row, BUTTONFLAG_LEFT))
+			s_Selected = i;
+		Ui()->DoLabel(&Row, vEntries[i].m_aLabel, 12.0f, TEXTALIGN_ML);
+	}
+	if(vEntries.empty())
+	{
+		CUIRect Empty = {Left.x, Left.y + 8.0f, Left.w, 40.0f};
+		Ui()->DoLabel(&Empty, TCLocalize("No saved logins yet. Add one with password_add \"label\" \"name\" \"password\"."), 11.0f, TEXTALIGN_TL);
+		return;
+	}
+	s_Selected = std::clamp(s_Selected, 0, (int)vEntries.size() - 1);
+	const CPasswords::SEntry &Entry = vEntries[s_Selected];
+
+	char aBuf[CPasswords::MAX_NAME + CPasswords::MAX_PASSWORD + 64];
+	CUIRect Head = {Right.x, Right.y, Right.w, 22.0f};
+	str_format(aBuf, sizeof(aBuf), "%s  (%s)", Entry.m_aName, Entry.m_aLabel);
+	Ui()->DoLabel(&Head, aBuf, 14.0f, TEXTALIGN_ML);
+	CUIRect Pass = {Right.x, Right.y + 26.0f, Right.w, 20.0f};
+	str_format(aBuf, sizeof(aBuf), "password: %s", Entry.m_aPassword);
+	Ui()->DoLabel(&Pass, aBuf, 11.0f, TEXTALIGN_ML);
+
+	CUIRect Buttons = {Right.x, Right.y + 56.0f, Right.w, 24.0f};
+	CUIRect Register, Login, LoginOnly;
+	Buttons.VSplitLeft(130.0f, &Register, &Buttons);
+	Buttons.VSplitLeft(8.0f, nullptr, &Buttons);
+	Buttons.VSplitLeft(130.0f, &Login, &Buttons);
+	Buttons.VSplitLeft(8.0f, nullptr, &Buttons);
+	Buttons.VSplitLeft(170.0f, &LoginOnly, &Buttons);
+	if(Ui()->DoButtonLogic(&s_aRegister, 0, &Register, BUTTONFLAG_LEFT))
+		GameClient()->m_Passwords.Send(s_Selected, CPasswords::MODE_REGISTER);
+	Ui()->DoLabel(&Register, TCLocalize("Send /register"), 10.0f, TEXTALIGN_MC);
+	if(Ui()->DoButtonLogic(&s_aLogin, 0, &Login, BUTTONFLAG_LEFT))
+		GameClient()->m_Passwords.Send(s_Selected, CPasswords::MODE_LOGIN);
+	Ui()->DoLabel(&Login, TCLocalize("Send /login"), 10.0f, TEXTALIGN_MC);
+	if(Ui()->DoButtonLogic(&s_aLoginOnly, 0, &LoginOnly, BUTTONFLAG_LEFT))
+		GameClient()->m_Passwords.Send(s_Selected, CPasswords::MODE_LOGIN_ONLY);
+	Ui()->DoLabel(&LoginOnly, TCLocalize("Send /login password only"), 10.0f, TEXTALIGN_MC);
+
+	CUIRect Buttons2 = {Right.x, Buttons.y + 34.0f, Right.w, 24.0f};
+	CUIRect Copy, Remove, Generate;
+	Buttons2.VSplitLeft(110.0f, &Copy, &Buttons2);
+	Buttons2.VSplitLeft(8.0f, nullptr, &Buttons2);
+	Buttons2.VSplitLeft(110.0f, &Remove, &Buttons2);
+	Buttons2.VSplitLeft(8.0f, nullptr, &Buttons2);
+	Buttons2.VSplitLeft(140.0f, &Generate, &Buttons2);
+	if(Ui()->DoButtonLogic(&s_aCopy, 0, &Copy, BUTTONFLAG_LEFT))
+		Input()->SetClipboardText(Entry.m_aPassword);
+	Ui()->DoLabel(&Copy, TCLocalize("Copy password"), 10.0f, TEXTALIGN_MC);
+	if(Ui()->DoButtonLogic(&s_aRemove, 0, &Remove, BUTTONFLAG_LEFT))
+		GameClient()->m_Passwords.Remove(s_Selected);
+	Ui()->DoLabel(&Remove, TCLocalize("Remove"), 10.0f, TEXTALIGN_MC);
+	if(Ui()->DoButtonLogic(&s_aGenerate, 0, &Generate, BUTTONFLAG_LEFT))
+	{
+		CPasswords::SuggestPassword(s_aSuggested, sizeof(s_aSuggested));
+		Input()->SetClipboardText(s_aSuggested);
+	}
+	Ui()->DoLabel(&Generate, TCLocalize("Generate new password"), 10.0f, TEXTALIGN_MC);
+
+	if(s_aSuggested[0])
+	{
+		CUIRect Sug = {Right.x, Buttons2.y + 34.0f, Right.w, 20.0f};
+		str_format(aBuf, sizeof(aBuf), "suggested (copied): %s", s_aSuggested);
+		Ui()->DoLabel(&Sug, aBuf, 10.0f, TEXTALIGN_ML);
 	}
 }

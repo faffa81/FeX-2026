@@ -2873,6 +2873,8 @@ if(CLIENT)
     components/tclient/bindwheel.cpp
     components/tclient/bindwheel.h
     components/tclient/colored_parts.h
+    components/tclient/passwords.cpp
+    components/tclient/passwords.h
     components/tclient/quickactions.cpp
     components/tclient/quickactions.h
     components/tclient/custom_communities.cpp

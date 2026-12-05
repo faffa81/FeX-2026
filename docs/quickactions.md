@@ -45,13 +45,13 @@ runs. Use `\$` for a literal dollar sign.
 
 `quickaction_when` accepts `ingame`, `team`, `spec_team`, `spectate` and `always`.
 `quickaction_min_players` requires that many players. `quickaction_toggle` flips a named
-state each run (persisted when `tc_qa_state_persist` is on) and `quickaction_step_if` only
+state each run (persisted when `fex_qa_state_persist` is on) and `quickaction_step_if` only
 runs while that state is on. `quickaction_cooldown` sets the per-action cooldown.
 
 ## Safety
 
-`tc_qa_safe_mode` (default on) blocks `rcon`, `quit`, `exit`, `restart` and `exec`.
-`tc_qa_confirm` additionally refuses actions marked `destructive` unless the launcher has
+`fex_qa_safe_mode` (default on) blocks `rcon`, `quit`, `exit`, `restart` and `exec`.
+`fex_qa_confirm` additionally refuses actions marked `destructive` unless the launcher has
 confirmed them.
 
 ## Scheduling
@@ -74,13 +74,13 @@ clock. Pending steps are cancelled on disconnect or map change. `quickaction_ste
 
 ## Launchers
 
-- Wheel: open with `tc_qa_wheel_key`, 8 slices per page, left/right switch pages, 1-8 run.
-- Hotbar: toggle with `tc_qa_hotbar_key`; 1-0 run the first ten actions.
-- Palette: open with `tc_qa_palette_key`, type to filter labels and steps, up/down and
+- Wheel: open with `fex_qa_wheel_key`, 8 slices per page, left/right switch pages, 1-8 run.
+- Hotbar: toggle with `fex_qa_hotbar_key`; 1-0 run the first ten actions.
+- Palette: open with `fex_qa_palette_key`, type to filter labels and steps, up/down and
   Enter, Escape closes.
 - Editor: the Quick Actions tab in TClient settings lists the actions with Run, Dry run
   and Remove.
 
 None of the launchers fire while chat, the console or the settings menu has focus.
 Destructive actions need a second activation within two seconds when
-`tc_qa_confirm` is on.
+`fex_qa_confirm` is on.

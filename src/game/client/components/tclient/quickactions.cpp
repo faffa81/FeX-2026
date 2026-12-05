@@ -115,7 +115,7 @@ void CQuickActions::ConBegin(IConsole::IResult *pResult, void *pUserData)
 	pThis->m_Building = true;
 	pThis->m_BuildAction = SAction();
 	str_copy(pThis->m_BuildAction.m_aLabel, pLabel);
-	pThis->m_BuildAction.m_CooldownMs = g_Config.m_TcQaCooldownMs;
+	pThis->m_BuildAction.m_CooldownMs = g_Config.m_FexQaCooldownMs;
 }
 
 void CQuickActions::ConColor(IConsole::IResult *pResult, void *pUserData)
@@ -327,7 +327,7 @@ void CQuickActions::ConOneLiner(IConsole::IResult *pResult, void *pUserData)
 	SAction Action;
 	str_copy(Action.m_aLabel, pLabel);
 	str_copy(Action.m_aColor, "00C8FF");
-	Action.m_CooldownMs = g_Config.m_TcQaCooldownMs;
+	Action.m_CooldownMs = g_Config.m_FexQaCooldownMs;
 	SStep Step;
 	str_copy(Step.m_aLine, pCommand);
 	Action.m_vSteps.push_back(Step);
@@ -520,9 +520,9 @@ void CQuickActions::OnRelease()
 
 bool CQuickActions::CanRun(const SAction &Action) const
 {
-	if(!g_Config.m_TcQaEnable)
+	if(!g_Config.m_FexQaEnable)
 		return false;
-	const int64_t Cooldown = (int64_t)(Action.m_CooldownMs > 0 ? Action.m_CooldownMs : g_Config.m_TcQaCooldownMs) * time_freq() / 1000;
+	const int64_t Cooldown = (int64_t)(Action.m_CooldownMs > 0 ? Action.m_CooldownMs : g_Config.m_FexQaCooldownMs) * time_freq() / 1000;
 	if(Action.m_LastRun != 0 && time_get() - Action.m_LastRun < Cooldown)
 		return false;
 
@@ -555,7 +555,7 @@ bool CQuickActions::RunAction(int Index, bool Simulate, std::string *pOut)
 			Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", "conditions not met or cooldown active");
 		return false;
 	}
-	if(!Simulate && g_Config.m_TcQaConfirm && Action.m_Confirm)
+	if(!Simulate && g_Config.m_FexQaConfirm && Action.m_Confirm)
 	{
 		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", "action requires confirmation");
 		return false;
@@ -598,7 +598,7 @@ bool CQuickActions::RunAction(int Index, bool Simulate, std::string *pOut)
 	};
 	std::vector<QuickActionsPlan::SPlannedStep> vPlanned;
 	std::string Error;
-	const bool Ok = QuickActionsPlan::Plan(PlanAction, Context, State, g_Config.m_TcQaSafeMode != 0, IsCommand, vPlanned, &Error);
+	const bool Ok = QuickActionsPlan::Plan(PlanAction, Context, State, g_Config.m_FexQaSafeMode != 0, IsCommand, vPlanned, &Error);
 	if(!Error.empty())
 		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", Error.c_str());
 
@@ -646,7 +646,7 @@ bool CQuickActions::ExecuteStep(const std::string &Line, bool Hold, bool Simulat
 		}
 		return true;
 	}
-	if(g_Config.m_TcQaFeedback != 0)
+	if(g_Config.m_FexQaFeedback != 0)
 		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", Line.c_str());
 	if(Hold && Line[0] == '+')
 		m_vHeld.push_back(Line);
@@ -677,7 +677,7 @@ void CQuickActions::ImportBindwheel()
 			continue;
 		SAction Action;
 		str_copy(Action.m_aLabel, Bind.m_aName);
-		Action.m_CooldownMs = g_Config.m_TcQaCooldownMs;
+		Action.m_CooldownMs = g_Config.m_FexQaCooldownMs;
 		SStep Step;
 		str_copy(Step.m_aLine, Bind.m_aCommand);
 		Action.m_vSteps.push_back(Step);
@@ -740,7 +740,7 @@ void CQuickActions::ConfigSaveCallback(IConfigManager *pConfigManager, void *pUs
 		}
 		pConfigManager->WriteLine("quickaction_end", ConfigDomain::TCLIENT);
 	}
-	if(g_Config.m_TcQaStatePersist)
+	if(g_Config.m_FexQaStatePersist)
 	{
 		for(const SToggle &Toggle : pThis->m_vToggles)
 		{
@@ -784,7 +784,7 @@ void CQuickActions::Activate(int Index)
 	if(Index < 0 || Index >= (int)m_vActions.size())
 		return;
 	const SAction &Action = m_vActions[Index];
-	if(g_Config.m_TcQaConfirm && Action.m_Confirm)
+	if(g_Config.m_FexQaConfirm && Action.m_Confirm)
 	{
 		if(m_ConfirmIndex == Index && time_get() < m_ConfirmUntil)
 		{
@@ -815,7 +815,7 @@ void CQuickActions::FillRect(const CUIRect &Rect, const ColorRGBA &Color)
 
 bool CQuickActions::OnInput(const IInput::CEvent &Event)
 {
-	if(!g_Config.m_TcQaEnable || HasTextFocus())
+	if(!g_Config.m_FexQaEnable || HasTextFocus())
 		return false;
 	if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE)
 	{
@@ -865,9 +865,9 @@ bool CQuickActions::OnInput(const IInput::CEvent &Event)
 		return true;
 	}
 
-	const int WheelKey = Input()->FindKeyByName(g_Config.m_TcQaWheelKey);
-	const int PaletteKey = Input()->FindKeyByName(g_Config.m_TcQaPaletteKey);
-	const int HotbarKey = Input()->FindKeyByName(g_Config.m_TcQaHotbarKey);
+	const int WheelKey = Input()->FindKeyByName(g_Config.m_FexQaWheelKey);
+	const int PaletteKey = Input()->FindKeyByName(g_Config.m_FexQaPaletteKey);
+	const int HotbarKey = Input()->FindKeyByName(g_Config.m_FexQaHotbarKey);
 	if(!(Event.m_Flags & IInput::FLAG_PRESS) || (Event.m_Flags & IInput::FLAG_REPEAT))
 		return false;
 
@@ -1029,7 +1029,7 @@ void CQuickActions::RenderHotbar()
 
 void CQuickActions::OnRender()
 {
-	if(!g_Config.m_TcQaEnable)
+	if(!g_Config.m_FexQaEnable)
 		return;
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;

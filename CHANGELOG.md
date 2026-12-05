@@ -9,6 +9,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
+- Saved server logins live in a new Passwords tab: each entry stores a name and
+  password, suggests a password, and sends the server's /register or /login
+  chat command (with or without the name).
 - Quick actions open from a radial wheel, a ten-slot hotbar or a searchable palette,
   and a Quick Actions tab lists them with Run, Dry run and Remove. Risky actions ask
   for a second press before they run.
@@ -20,7 +23,7 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   prints the resolved lines without running them, and
   `quickaction_import_bindwheel` turns existing bindwheel entries into
   one-liners. A safety gate blocks `rcon`, `quit`, `exit`, `restart` and
-  `exec` while `tc_qa_safe_mode` is on.
+  `exec` while `fex_qa_safe_mode` is on.
 - Discord rich presence shows the FeX logo, the client version, the map, your
   name and clan, the tee you play with and how full the server is. The text is
   built from format strings (`fex_rpc_details`, `fex_rpc_state`,
