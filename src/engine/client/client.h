@@ -127,6 +127,7 @@ class CClient : public IClient, public CDemoPlayer::IListener
 
 	// version-checking
 	char m_aVersionStr[10] = "0";
+	int64_t m_LastUpdaterCheck = 0;
 
 	// pinging
 	int64_t m_PingStartTime = 0;

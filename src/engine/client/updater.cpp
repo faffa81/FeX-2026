@@ -8,6 +8,7 @@
 #include <engine/engine.h>
 #include <engine/external/json-parser/json.h>
 #include <engine/http.h>
+#include <engine/shared/config.h>
 #include <engine/shared/json.h>
 #include <engine/storage.h>
 
@@ -19,6 +20,56 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #endif
+
+/**
+ * Where the updater downloads from. Empty means the legacy TClient update host;
+ * otherwise it is the asset folder of the newest FeX GitHub release, so the
+ * manifest and every file it names come from the release itself.
+ */
+static char gs_aUpdaterBaseUrl[256] = "";
+
+static void NormalizeVersion(const char *pTag, char *pBuf, int BufSize)
+{
+	if(pTag[0] == 'v' || pTag[0] == 'V')
+		pTag++;
+	str_copy(pBuf, pTag, BufSize);
+}
+
+/**
+ * Fetches https://api.github.com/repos/<owner>/<repo>/releases/latest once and
+ * hands the tag to the updater. The tag is what tells us whether this build is
+ * behind, and which release folder the files live in.
+ */
+class CUpdaterVersionTask : public IHttpRequest::IProgressCallback
+{
+	CUpdater *m_pUpdater;
+	std::shared_ptr<IHttpRequest> m_pHttpRequest;
+
+protected:
+	void OnProgress() override {}
+	void OnCompletion(EHttpState State) override;
+
+public:
+	CUpdaterVersionTask(CUpdater *pUpdater);
+	std::shared_ptr<IHttpRequest> HttpRequest() { return m_pHttpRequest; }
+};
+
+void CUpdaterVersionTask::OnCompletion(EHttpState State)
+{
+	m_pUpdater->OnVersionResponse(State);
+}
+
+CUpdaterVersionTask::CUpdaterVersionTask(CUpdater *pUpdater) :
+	m_pUpdater(pUpdater)
+{
+	char aUrl[256];
+	str_format(aUrl, sizeof(aUrl), "https://api.github.com/repos/%s/releases/latest", g_Config.m_FexUpdaterRepo);
+	m_pHttpRequest = CreateHttpRequest(aUrl);
+	m_pHttpRequest->WriteToMemory();
+	m_pHttpRequest->HeaderString("Accept", "application/vnd.github+json");
+	m_pHttpRequest->Timeout(CTimeout{4000, 0, 500, 5});
+	m_pHttpRequest->SetProgressCallback(this);
+}
 
 class CUpdaterFetchTask : public IHttpRequest::IProgressCallback
 {
@@ -81,7 +132,10 @@ static const char *GetUpdaterUrl(char *pBuf, int BufSize, const char *pFile)
 {
 	char aBuf[1024];
 	UrlEncodePath(pFile, aBuf, sizeof(aBuf));
-	str_format(pBuf, BufSize, "https://update.tclient.app/%s", aBuf);
+	if(gs_aUpdaterBaseUrl[0] != '\0')
+		str_format(pBuf, BufSize, "%s%s", gs_aUpdaterBaseUrl, aBuf);
+	else
+		str_format(pBuf, BufSize, "https://update.tclient.app/%s", aBuf);
 	return pBuf;
 }
 
@@ -154,6 +208,11 @@ CUpdater::CUpdater()
 	m_State = CLEAN;
 	m_Percent = 0;
 	m_pCurrentTask = nullptr;
+
+	m_VersionTaskRunning = false;
+	m_PendingUpdate = false;
+	m_aLatestVersion[0] = '\0';
+	m_aReleaseTag[0] = '\0';
 
 	m_ClientUpdate = m_ServerUpdate = m_ClientFetched = m_ServerFetched = false;
 
@@ -375,7 +434,79 @@ void CUpdater::ParseUpdate()
 void CUpdater::InitiateUpdate()
 {
 	SetCurrentState(IUpdater::GETTING_MANIFEST);
+	if(g_Config.m_FexUpdaterRepo[0] != '\0' && gs_aUpdaterBaseUrl[0] == '\0')
+	{
+		// An update must come from the release the tag names, so the tag is looked
+		// up first and the manifest is fetched from that release's files.
+		m_PendingUpdate = true;
+		CheckForUpdates();
+		return;
+	}
 	FetchFile("update.json");
+}
+
+void CUpdater::CheckForUpdates()
+{
+	if(g_Config.m_FexUpdaterRepo[0] == '\0' || m_VersionTaskRunning)
+		return;
+
+	m_VersionTaskRunning = true;
+	m_pVersionTask = std::make_shared<CUpdaterVersionTask>(this);
+	m_pHttp->Run(m_pVersionTask->HttpRequest());
+}
+
+void CUpdater::OnVersionResponse(EHttpState State)
+{
+	m_VersionTaskRunning = false;
+	std::shared_ptr<CUpdaterVersionTask> pTask = m_pVersionTask;
+	m_pVersionTask = nullptr;
+
+	char aTag[64] = "";
+	char aVersion[64] = "";
+	if(State == EHttpState::DONE && pTask)
+	{
+		const json_value *pJson = pTask->HttpRequest()->ResultJson();
+		const json_value *pTag = pJson && pJson->type == json_object ? json_object_get(pJson, "tag_name") : nullptr;
+		if(pTag && pTag->type == json_string)
+		{
+			str_copy(aTag, json_string_get(pTag), sizeof(aTag));
+			NormalizeVersion(aTag, aVersion, sizeof(aVersion));
+		}
+	}
+
+	if(aTag[0] == '\0')
+	{
+		log_error("updater", "Could not read the newest release of '%s'", g_Config.m_FexUpdaterRepo);
+		if(m_PendingUpdate)
+		{
+			m_PendingUpdate = false;
+			SetCurrentState(IUpdater::FAIL);
+		}
+		return;
+	}
+
+	str_copy(m_aReleaseTag, aTag, sizeof(m_aReleaseTag));
+	str_format(gs_aUpdaterBaseUrl, sizeof(gs_aUpdaterBaseUrl), "https://github.com/%s/releases/download/%s/", g_Config.m_FexUpdaterRepo, aTag);
+
+	// The tag of this build's own release means there is nothing newer to get.
+	if(str_comp_nocase(aVersion, FEX_VERSION) == 0)
+	{
+		m_aLatestVersion[0] = '\0';
+		if(m_PendingUpdate)
+		{
+			m_PendingUpdate = false;
+			SetCurrentState(IUpdater::CLEAN);
+		}
+		return;
+	}
+
+	str_copy(m_aLatestVersion, aVersion, sizeof(m_aLatestVersion));
+	if(m_PendingUpdate)
+	{
+		m_PendingUpdate = false;
+		SetCurrentState(IUpdater::GETTING_MANIFEST);
+		FetchFile("update.json");
+	}
 }
 
 void CUpdater::PerformUpdate()

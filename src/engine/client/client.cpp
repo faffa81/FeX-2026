@@ -425,6 +425,11 @@ void CClient::SendInput()
 
 const char *CClient::LatestVersion() const
 {
+	// The release the updater found, when it is newer than this build; otherwise
+	// whatever the server browser's info reported.
+	const char *pReleasedVersion = m_Updater.GetLatestVersion();
+	if(pReleasedVersion && pReleasedVersion[0] != '\0')
+		return pReleasedVersion;
 	return m_aVersionStr;
 }
 
@@ -3457,6 +3462,16 @@ void CClient::Run()
 
 #if defined(CONF_AUTOUPDATE)
 		Updater()->Update();
+#if defined(CONF_AUTOUPDATE)
+		// Releases are checked on startup and every few hours; the check is one
+		// small request and only reports an update when the tag differs from this
+		// build's version.
+		if(m_LastUpdaterCheck == 0 || time_get() > m_LastUpdaterCheck + time_freq() * 60 * 60 * 4)
+		{
+			m_LastUpdaterCheck = time_get();
+			Updater()->CheckForUpdates();
+		}
+#endif
 #endif
 
 		// update sound

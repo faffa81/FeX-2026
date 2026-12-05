@@ -12,3 +12,7 @@ MACRO_CONFIG_STR(FexRpcLargeImage, fex_rpc_large_image, 128, "fex", CFGFLAG_CLIE
 MACRO_CONFIG_STR(FexRpcLargeText, fex_rpc_large_text, 96, "%name% (%clan%)", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Text shown when hovering the rich presence picture, same placeholders as fex_rpc_details")
 MACRO_CONFIG_INT(FexRpcShowPlayers, fex_rpc_show_players, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the server player count next to the rich presence")
 MACRO_CONFIG_INT(FexRpcShowTime, fex_rpc_show_time, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show how long you have been playing in the rich presence")
+
+// Updates. The updater compares the newest release tag with this build's version
+// and only offers an update when they differ.
+MACRO_CONFIG_STR(FexUpdaterRepo, fex_updater_repo, 64, "faffa81/FeX", CFGFLAG_CLIENT | CFGFLAG_SAVE, "GitHub repository (owner/name) the updater reads releases from")

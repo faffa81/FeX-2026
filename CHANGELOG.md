@@ -15,6 +15,10 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   `fex_rpc_large_text`) with `%map%`, `%players%`, `%name%`, `%skin%` and
   friends, so you decide what your profile shows; `fex_rpc_large_image` picks
   the picture.
+- The in-game updater reads releases from GitHub. It compares the newest
+  release tag with the version you run and only then offers an update, which it
+  downloads from that release, so a new release reaches players without a new
+  build having to be installed by hand.
 - Settings use a four-button category accordion: Player, DDNet, TClient and FeX
   each carry a chevron that turns from right to down while that category's page
   buttons unfold beneath it. The rail still has a search field that matches

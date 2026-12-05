@@ -10,8 +10,8 @@
 #include <memory>
 #include <string>
 
-#define CLIENT_EXEC "DDNet"
-#define SERVER_EXEC "DDNet-Server"
+#define CLIENT_EXEC "FeX"
+#define SERVER_EXEC "FeX-Server"
 
 #if defined(CONF_FAMILY_WINDOWS)
 #define PLAT_EXT ".exe"
@@ -39,11 +39,15 @@
 #define PLAT_CLIENT_EXEC CLIENT_EXEC PLAT_EXT
 #define PLAT_SERVER_EXEC SERVER_EXEC PLAT_EXT
 
+enum class EHttpState;
+
 class CUpdaterFetchTask;
+class CUpdaterVersionTask;
 
 class CUpdater : public IUpdater
 {
 	friend class CUpdaterFetchTask;
+	friend class CUpdaterVersionTask;
 
 	class IClient *m_pClient;
 	class IStorage *m_pStorage;
@@ -60,6 +64,14 @@ class CUpdater : public IUpdater
 
 	std::forward_list<std::pair<std::string, bool>> m_FileJobs;
 	std::shared_ptr<CUpdaterFetchTask> m_pCurrentTask;
+	std::shared_ptr<CUpdaterVersionTask> m_pVersionTask;
+
+	// Release lookup: the newest tag, and whether a started update is waiting for
+	// that tag before it can ask for the manifest of that release.
+	bool m_VersionTaskRunning;
+	bool m_PendingUpdate;
+	char m_aLatestVersion[32];
+	char m_aReleaseTag[64];
 	decltype(m_FileJobs)::iterator m_CurrentJob;
 
 	bool m_ClientUpdate;
@@ -81,6 +93,7 @@ class CUpdater : public IUpdater
 	bool ReplaceServer();
 
 	void SetCurrentState(EUpdaterState NewState) REQUIRES(!m_Lock);
+	void OnVersionResponse(EHttpState State) REQUIRES(!m_Lock);
 
 public:
 	CUpdater();
@@ -90,6 +103,8 @@ public:
 	int GetCurrentPercent() override REQUIRES(!m_Lock);
 
 	void InitiateUpdate() REQUIRES(!m_Lock) override;
+	void CheckForUpdates() REQUIRES(!m_Lock) override;
+	const char *GetLatestVersion() const override { return m_aLatestVersion; }
 	void Init();
 	void Update() REQUIRES(!m_Lock) override;
 };
