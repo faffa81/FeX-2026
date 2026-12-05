@@ -44,6 +44,7 @@ enum
 	TCLIENT_TAB_BINDCHAT,
 	TCLIENT_TAB_STATUSBAR,
 	TCLIENT_TAB_INFO,
+	TCLIENT_TAB_QUICKACTIONS,
 	NUMBER_OF_TCLIENT_TABS
 };
 
@@ -341,7 +342,8 @@ void CMenus::RenderSettingsTClient(CUIRect MainView)
 		TCLocalize("War List"),
 		TCLocalize("Chat Binds"),
 		TCLocalize("Status Bar"),
-		TCLocalize("Info")};
+		TCLocalize("Info"),
+		TCLocalize("Quick Actions")};
 
 	for(int Tab = 0; Tab < NUMBER_OF_TCLIENT_TABS; ++Tab)
 	{
@@ -363,6 +365,8 @@ void CMenus::RenderSettingsTClient(CUIRect MainView)
 		RenderSettingsTClientChatBinds(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_BINDWHEEL)
 		RenderSettingsTClientBindWheel(MainView);
+	if(s_CurCustomTab == TCLIENT_TAB_QUICKACTIONS)
+		RenderSettingsTClientQuickActions(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_WARLIST)
 		RenderSettingsTClientWarList(MainView);
 	if(s_CurCustomTab == TCLIENT_TAB_STATUSBAR)
@@ -2286,7 +2290,8 @@ void CMenus::RenderSettingsTClientInfo(CUIRect MainView)
 		TCLocalize("War List"),
 		TCLocalize("Chat Binds"),
 		TCLocalize("Status Bar"),
-		TCLocalize("Info")};
+		TCLocalize("Info"),
+		TCLocalize("Quick Actions")};
 	static int s_aShowTabs[NUMBER_OF_TCLIENT_TABS] = {};
 	for(int i = 0; i < NUMBER_OF_TCLIENT_TABS - 1; ++i)
 	{
@@ -3048,4 +3053,82 @@ void CMenus::RenderSettingsTClientConfigs(CUIRect MainView)
 	CUIRect EndPad{Content.x, Content.y, Content.w, 5.0f};
 	s_ScrollRegion.AddRect(EndPad);
 	s_ScrollRegion.End();
+}
+void CMenus::RenderSettingsTClientQuickActions(CUIRect MainView)
+{
+	CUIRect Left, Right;
+	MainView.VSplitLeft(MainView.w * 0.42f, &Left, &Right);
+	static int s_Selected = 0;
+	static CButtonContainer s_aList[CQuickActions::MAX_ACTIONS];
+	static CButtonContainer s_aRun, s_aDry, s_aRemove;
+	static std::string s_DryOut;
+
+	const auto &vActions = GameClient()->m_QuickActions.Actions();
+	for(int i = 0; i < (int)vActions.size(); i++)
+	{
+		CUIRect Row = {Left.x, Left.y + i * 24.0f, Left.w - 8.0f, 22.0f};
+		if(Ui()->DoButtonLogic(&s_aList[i], s_Selected == i, &Row, BUTTONFLAG_LEFT))
+			s_Selected = i;
+		Ui()->DoLabel(&Row, vActions[i].m_aLabel, 12.0f, TEXTALIGN_ML);
+	}
+	if(vActions.empty())
+	{
+		CUIRect Empty = {Left.x, Left.y + 8.0f, Left.w, 40.0f};
+		Ui()->DoLabel(&Empty, TCLocalize("No quick actions yet. Add them with quickaction_begin ... quickaction_end, or import your bindwheel."), 11.0f, TEXTALIGN_TL);
+		return;
+	}
+	s_Selected = std::clamp(s_Selected, 0, (int)vActions.size() - 1);
+	const CQuickActions::SAction &Action = vActions[s_Selected];
+
+	char aBuf[CQuickActions::MAX_STEP + 128];
+	CUIRect Head = {Right.x, Right.y, Right.w, 24.0f};
+	str_format(aBuf, sizeof(aBuf), "%s  -  %d steps", Action.m_aLabel, (int)Action.m_vSteps.size());
+	Ui()->DoLabel(&Head, aBuf, 14.0f, TEXTALIGN_ML);
+
+	for(int i = 0; i < (int)Action.m_vSteps.size() && i < 10; i++)
+	{
+		CUIRect Row = {Right.x, Right.y + 28.0f + i * 20.0f, Right.w, 18.0f};
+		str_format(aBuf, sizeof(aBuf), "%d. %s", i + 1, Action.m_vSteps[i].m_aLine);
+		Ui()->DoLabel(&Row, aBuf, 11.0f, TEXTALIGN_ML);
+	}
+
+	CUIRect Buttons = {Right.x, Right.y + 28.0f + std::min(10, (int)Action.m_vSteps.size()) * 20.0f + 8.0f, Right.w, 24.0f};
+	CUIRect Run, Dry, Remove;
+	Buttons.VSplitLeft(110.0f, &Run, &Buttons);
+	Buttons.VSplitLeft(8.0f, nullptr, &Buttons);
+	Buttons.VSplitLeft(110.0f, &Dry, &Buttons);
+	Buttons.VSplitLeft(8.0f, nullptr, &Buttons);
+	Buttons.VSplitLeft(110.0f, &Remove, &Buttons);
+	if(Ui()->DoButtonLogic(&s_aRun, 0, &Run, BUTTONFLAG_LEFT))
+		GameClient()->m_QuickActions.RunAction(s_Selected, false);
+	Ui()->DoLabel(&Run, TCLocalize("Run"), 11.0f, TEXTALIGN_MC);
+	if(Ui()->DoButtonLogic(&s_aDry, 0, &Dry, BUTTONFLAG_LEFT))
+	{
+		s_DryOut.clear();
+		GameClient()->m_QuickActions.RunAction(s_Selected, true, &s_DryOut);
+	}
+	Ui()->DoLabel(&Dry, TCLocalize("Dry run"), 11.0f, TEXTALIGN_MC);
+	if(Ui()->DoButtonLogic(&s_aRemove, 0, &Remove, BUTTONFLAG_LEFT))
+		GameClient()->m_QuickActions.RemoveAction(s_Selected);
+	Ui()->DoLabel(&Remove, TCLocalize("Remove"), 11.0f, TEXTALIGN_MC);
+
+	CUIRect Line = {Right.x, Buttons.y + 32.0f, Right.w, 18.0f};
+	const char *p = s_DryOut.c_str();
+	for(int i = 0; i < 6 && p && *p; i++)
+	{
+		const char *pEnd = str_find(p, "\n");
+		char aLine[CQuickActions::MAX_STEP];
+		if(pEnd)
+		{
+			str_truncate(aLine, sizeof(aLine), p, (int)(pEnd - p));
+			p = pEnd + 1;
+		}
+		else
+		{
+			str_copy(aLine, p);
+			p = nullptr;
+		}
+		Ui()->DoLabel(&Line, aLine, 10.0f, TEXTALIGN_ML);
+		Line.y += 16.0f;
+	}
 }

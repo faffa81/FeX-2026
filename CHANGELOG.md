@@ -9,6 +9,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
+- Quick actions open from a radial wheel, a ten-slot hotbar or a searchable palette,
+  and a Quick Actions tab lists them with Run, Dry run and Remove. Risky actions ask
+  for a second press before they run.
 - TClient Quick Actions run named sequences of local console lines: any number
   of steps in order, quoted arguments, `$name`/`$clan`/`$team`/`$map` values,
   conditions, persistent toggles, cooldowns, delayed steps and paired
@@ -87,8 +90,10 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   1.00 tick is the normal lead and every extra tick removes another tick of
   visible delay, up to five ticks, with a smoothing slider, an automatic safety
   margin and an option to apply the same lead to other players. The lead you set
-  is the lead you see, and turning it on turns the TClient fast input off, so the
-  two predictions never run against each other.
+  is the lead you see, turning it on applies it at once instead of easing up from
+  zero, and it turns the TClient fast input off, so the two predictions never run
+  against each other. The toggle and the lead have their own section in
+  Settings → FeX, next to the menus, so the ClickGUI is optional.
 - Liquid and frosted glass text. Labels can be drawn with a glossy liquid fill
   or a frosted halo from the text renderer itself, so the treatment follows the
   glyphs instead of a plate behind them.

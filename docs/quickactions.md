@@ -72,8 +72,15 @@ clock. Pending steps are cancelled on disconnect or map change. `quickaction_ste
 | `quickaction_remove_all` | delete all actions |
 | `quickaction_release` | release held `+` commands |
 
-## Status
+## Launchers
 
-The engine, persistence, safety gate, simulator and bindwheel import are implemented and
-built. The wheel page, hotbar, palette and in-client editor are not part of this change yet;
-`tc_qa_wheel_key`, `tc_qa_hotbar_key` and `tc_qa_palette_key` are reserved.
+- Wheel: open with `tc_qa_wheel_key`, 8 slices per page, left/right switch pages, 1-8 run.
+- Hotbar: toggle with `tc_qa_hotbar_key`; 1-0 run the first ten actions.
+- Palette: open with `tc_qa_palette_key`, type to filter labels and steps, up/down and
+  Enter, Escape closes.
+- Editor: the Quick Actions tab in TClient settings lists the actions with Run, Dry run
+  and Remove.
+
+None of the launchers fire while chat, the console or the settings menu has focus.
+Destructive actions need a second activation within two seconds when
+`tc_qa_confirm` is on.

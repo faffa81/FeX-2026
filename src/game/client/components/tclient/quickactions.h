@@ -1,11 +1,13 @@
 #ifndef GAME_CLIENT_COMPONENTS_TCLIENT_QUICKACTIONS_H
 #define GAME_CLIENT_COMPONENTS_TCLIENT_QUICKACTIONS_H
 
+#include <base/color.h>
 #include <base/str.h>
 
 #include <engine/console.h>
 
 #include <game/client/component.h>
+#include <game/client/ui.h>
 
 #include <string>
 #include <vector>
@@ -86,6 +88,24 @@ private:
 	std::vector<SPending> m_vPending;
 	std::vector<std::string> m_vHeld;
 
+	bool m_WheelActive = false;
+	bool m_HotbarVisible = false;
+	bool m_PaletteActive = false;
+	int m_WheelPage = 0;
+	int m_WheelSelected = -1;
+	int m_ConfirmIndex = -1;
+	int64_t m_ConfirmUntil = 0;
+	char m_aPaletteSearch[64] = "";
+	int m_PaletteSelected = 0;
+
+	bool HasTextFocus() const;
+	void Activate(int Index);
+	void FillRect(const CUIRect &Rect, const ColorRGBA &Color);
+	void RenderWheel();
+	void RenderPalette();
+	void RenderHotbar();
+	std::vector<int> FilteredPalette() const;
+
 	// Authoring state for the block form.
 	bool m_Building = false;
 	SAction m_BuildAction;
@@ -133,12 +153,15 @@ public:
 
 	void OnConsoleInit() override;
 	void OnUpdate() override;
+	bool OnInput(const IInput::CEvent &Event) override;
+	void OnRender() override;
 	void OnReset() override;
 	void OnRelease() override;
 
 	/** Runs one action. With Simulate only the resolved lines are collected. */
 	bool RunAction(int Index, bool Simulate, std::string *pOut = nullptr);
 	bool RunAction(const char *pLabel, bool Simulate, std::string *pOut = nullptr);
+	void RemoveAction(int Index);
 	void ImportBindwheel();
 
 	const std::vector<SAction> &Actions() const { return m_vActions; }

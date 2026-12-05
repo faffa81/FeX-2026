@@ -5,9 +5,12 @@
 #include <base/str.h>
 #include <base/time.h>
 
+#include <engine/graphics.h>
 #include <engine/shared/config.h>
+#include <engine/textrender.h>
 
 #include <game/client/gameclient.h>
+#include <game/client/ui.h>
 
 #include <algorithm>
 
@@ -745,4 +748,303 @@ void CQuickActions::ConfigSaveCallback(IConfigManager *pConfigManager, void *pUs
 			pConfigManager->WriteLine(aBuf, ConfigDomain::TCLIENT);
 		}
 	}
+}
+bool CQuickActions::HasTextFocus() const
+{
+	return GameClient()->m_Chat.IsActive() || GameClient()->m_GameConsole.IsActive() || GameClient()->m_Menus.IsActive();
+}
+
+std::vector<int> CQuickActions::FilteredPalette() const
+{
+	std::vector<int> vOut;
+	char aNeedle[64];
+	str_copy(aNeedle, m_aPaletteSearch);
+	for(char &c : aNeedle)
+		c = (char)tolower((unsigned char)c);
+	for(int i = 0; i < (int)m_vActions.size(); i++)
+	{
+		const SAction &Action = m_vActions[i];
+		char aHaystack[MAX_STEP + MAX_LABEL] = "";
+		str_append(aHaystack, Action.m_aLabel);
+		for(const SStep &Step : Action.m_vSteps)
+		{
+			str_append(aHaystack, " ");
+			str_append(aHaystack, Step.m_aLine);
+		}
+		for(char &c : aHaystack)
+			c = (char)tolower((unsigned char)c);
+		if(aNeedle[0] == 0 || str_find_nocase(aHaystack, aNeedle) != nullptr)
+			vOut.push_back(i);
+	}
+	return vOut;
+}
+
+void CQuickActions::Activate(int Index)
+{
+	if(Index < 0 || Index >= (int)m_vActions.size())
+		return;
+	const SAction &Action = m_vActions[Index];
+	if(g_Config.m_TcQaConfirm && Action.m_Confirm)
+	{
+		if(m_ConfirmIndex == Index && time_get() < m_ConfirmUntil)
+		{
+			m_ConfirmIndex = -1;
+			RunAction(Index, false);
+			m_WheelActive = false;
+			m_PaletteActive = false;
+			return;
+		}
+		m_ConfirmIndex = Index;
+		m_ConfirmUntil = time_get() + 2 * time_freq();
+		return;
+	}
+	RunAction(Index, false);
+	m_WheelActive = false;
+	m_PaletteActive = false;
+}
+
+void CQuickActions::FillRect(const CUIRect &Rect, const ColorRGBA &Color)
+{
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(Color);
+	IGraphics::CQuadItem Item(Rect.x, Rect.y, Rect.w, Rect.h);
+	Graphics()->QuadsDrawTL(&Item, 1);
+	Graphics()->QuadsEnd();
+}
+
+bool CQuickActions::OnInput(const IInput::CEvent &Event)
+{
+	if(!g_Config.m_TcQaEnable || HasTextFocus())
+		return false;
+	if(Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE)
+	{
+		if(m_WheelActive || m_PaletteActive)
+		{
+			m_WheelActive = false;
+			m_PaletteActive = false;
+			return true;
+		}
+		return false;
+	}
+
+	if(m_PaletteActive)
+	{
+		if(Event.m_Flags & IInput::FLAG_TEXT)
+		{
+			str_append(m_aPaletteSearch, Event.m_aText, sizeof(m_aPaletteSearch));
+			m_PaletteSelected = 0;
+			return true;
+		}
+		if(Event.m_Flags & IInput::FLAG_PRESS)
+		{
+			const std::vector<int> vFiltered = FilteredPalette();
+			if(Event.m_Key == KEY_BACKSPACE)
+			{
+				const int Len = str_length(m_aPaletteSearch);
+				if(Len > 0)
+					m_aPaletteSearch[Len - 1] = 0;
+				return true;
+			}
+			if(Event.m_Key == KEY_DOWN && !vFiltered.empty())
+			{
+				m_PaletteSelected = (m_PaletteSelected + 1) % (int)vFiltered.size();
+				return true;
+			}
+			if(Event.m_Key == KEY_UP && !vFiltered.empty())
+			{
+				m_PaletteSelected = (m_PaletteSelected + (int)vFiltered.size() - 1) % (int)vFiltered.size();
+				return true;
+			}
+			if(Event.m_Key == KEY_RETURN && !vFiltered.empty())
+			{
+				Activate(vFiltered[std::clamp(m_PaletteSelected, 0, (int)vFiltered.size() - 1)]);
+				return true;
+			}
+		}
+		return true;
+	}
+
+	const int WheelKey = Input()->FindKeyByName(g_Config.m_TcQaWheelKey);
+	const int PaletteKey = Input()->FindKeyByName(g_Config.m_TcQaPaletteKey);
+	const int HotbarKey = Input()->FindKeyByName(g_Config.m_TcQaHotbarKey);
+	if(!(Event.m_Flags & IInput::FLAG_PRESS) || (Event.m_Flags & IInput::FLAG_REPEAT))
+		return false;
+
+	if(WheelKey > 0 && Event.m_Key == WheelKey)
+	{
+		m_WheelActive = !m_WheelActive;
+		m_PaletteActive = false;
+		m_WheelPage = 0;
+		m_WheelSelected = -1;
+		return true;
+	}
+	if(PaletteKey > 0 && Event.m_Key == PaletteKey)
+	{
+		m_PaletteActive = !m_PaletteActive;
+		m_WheelActive = false;
+		m_aPaletteSearch[0] = '\0';
+		m_PaletteSelected = 0;
+		return true;
+	}
+	if(HotbarKey > 0 && Event.m_Key == HotbarKey)
+	{
+		m_HotbarVisible = !m_HotbarVisible;
+		return true;
+	}
+	if(m_WheelActive)
+	{
+		if(Event.m_Key == KEY_LEFT && m_WheelPage > 0)
+		{
+			m_WheelPage--;
+			return true;
+		}
+		if(Event.m_Key == KEY_RIGHT && (m_WheelPage + 1) * 8 < (int)m_vActions.size())
+		{
+			m_WheelPage++;
+			return true;
+		}
+	}
+	if(m_WheelActive || m_HotbarVisible)
+	{
+		int Slot = -1;
+		if(Event.m_Key >= KEY_1 && Event.m_Key <= KEY_9)
+			Slot = Event.m_Key - KEY_1;
+		else if(Event.m_Key == KEY_0)
+			Slot = 9;
+		if(Slot >= 0)
+		{
+			const int Index = m_WheelActive ? m_WheelPage * 8 + Slot : Slot;
+			if(Index < (int)m_vActions.size())
+			{
+				Activate(Index);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void CQuickActions::RenderWheel()
+{
+	const CUIRect Screen = *Ui()->Screen();
+	const vec2 Center = Screen.Center();
+	const float Radius = 140.0f;
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.45f);
+	Graphics()->DrawCircle(Center.x, Center.y, Radius + 30.0f, 64);
+	Graphics()->QuadsEnd();
+
+	const int Count = (int)m_vActions.size();
+	int Pages = (Count + 7) / 8;
+	if(Pages < 1)
+		Pages = 1;
+	m_WheelPage = std::clamp(m_WheelPage, 0, Pages - 1);
+	const int First = m_WheelPage * 8;
+	const int Visible = std::min(8, Count - First);
+	const float Step = 2.0f * pi / 8.0f;
+
+	const vec2 Mouse = Ui()->MousePos() - Center;
+	if(length(Mouse) > Radius * 0.3f && Visible > 0)
+	{
+		float MouseAngle = angle(Mouse) + pi / 2.0f;
+		if(MouseAngle < 0.0f)
+			MouseAngle += 2.0f * pi;
+		const int Hover = std::clamp((int)(MouseAngle / Step + 0.5f), 0, Visible - 1);
+		m_WheelSelected = First + Hover;
+		if(Ui()->MouseButtonClicked(0))
+			Activate(First + Hover);
+	}
+
+	char aBuf[128];
+	for(int i = 0; i < Visible; i++)
+	{
+		const float Angle = -pi / 2.0f + i * Step;
+		const vec2 Pos = Center + direction(Angle) * Radius;
+		CUIRect Label = {Pos.x - 70.0f, Pos.y - 10.0f, 140.0f, 20.0f};
+		if(i == m_WheelSelected)
+			TextRender()->TextColor(0.0f, 1.0f, 1.0f, 1.0f);
+		Ui()->DoLabel(&Label, m_vActions[First + i].m_aLabel, 13.0f, TEXTALIGN_MC);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+	}
+	str_format(aBuf, sizeof(aBuf), "%d / %d   (1-8, wheel key closes)", m_WheelPage + 1, Pages);
+	CUIRect Hint = {Center.x - 150.0f, Center.y + Radius + 36.0f, 300.0f, 18.0f};
+	Ui()->DoLabel(&Hint, aBuf, 11.0f, TEXTALIGN_MC);
+
+	if(m_ConfirmIndex >= 0 && time_get() < m_ConfirmUntil)
+	{
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(1.0f, 0.2f, 0.2f, 0.35f);
+		Graphics()->DrawCircle(Center.x, Center.y, Radius + 12.0f, 64);
+		Graphics()->QuadsEnd();
+		Ui()->DoLabel(&Hint, "press again to confirm", 11.0f, TEXTALIGN_MC);
+	}
+}
+
+void CQuickActions::RenderPalette()
+{
+	const CUIRect Screen = *Ui()->Screen();
+	CUIRect Panel = {Screen.Center().x - 230.0f, Screen.Center().y - 170.0f, 460.0f, 340.0f};
+	FillRect(Panel, ColorRGBA(0.08f, 0.09f, 0.11f, 0.96f));
+	CUIRect Search = {Panel.x + 10.0f, Panel.y + 10.0f, Panel.w - 20.0f, 28.0f};
+	FillRect(Search, ColorRGBA(0.15f, 0.16f, 0.19f, 1.0f));
+	char aBuf[MAX_LABEL + 8];
+	str_format(aBuf, sizeof(aBuf), "> %s", m_aPaletteSearch);
+	Ui()->DoLabel(&Search, aBuf, 13.0f, TEXTALIGN_ML);
+	const std::vector<int> vFiltered = FilteredPalette();
+	m_PaletteSelected = std::clamp(m_PaletteSelected, 0, std::max(0, (int)vFiltered.size() - 1));
+	for(int i = 0; i < (int)vFiltered.size() && i < 10; i++)
+	{
+		CUIRect Row = {Panel.x + 10.0f, Panel.y + 46.0f + i * 28.0f, Panel.w - 20.0f, 26.0f};
+		if(i == m_PaletteSelected)
+			FillRect(Row, ColorRGBA(0.0f, 0.6f, 0.8f, 0.5f));
+		Ui()->DoLabel(&Row, m_vActions[vFiltered[i]].m_aLabel, 12.0f, TEXTALIGN_ML);
+	}
+	if(vFiltered.empty())
+	{
+		CUIRect Empty = {Panel.x + 10.0f, Panel.y + 60.0f, Panel.w - 20.0f, 20.0f};
+		Ui()->DoLabel(&Empty, "no match", 12.0f, TEXTALIGN_ML);
+	}
+}
+
+void CQuickActions::RenderHotbar()
+{
+	const CUIRect Screen = *Ui()->Screen();
+	const int Count = std::min(10, (int)m_vActions.size());
+	if(Count == 0)
+		return;
+	const float Width = 96.0f;
+	const float Total = Width * Count;
+	for(int i = 0; i < Count; i++)
+	{
+		CUIRect Slot = {Screen.Center().x - Total / 2.0f + i * Width, Screen.h - 76.0f, Width - 6.0f, 30.0f};
+		FillRect(Slot, ColorRGBA(0.08f, 0.09f, 0.11f, 0.85f));
+		char aBuf[MAX_LABEL + 8];
+		str_format(aBuf, sizeof(aBuf), "%d %s", (i + 1) % 10, m_vActions[i].m_aLabel);
+		Ui()->DoLabel(&Slot, aBuf, 10.0f, TEXTALIGN_MC);
+	}
+}
+
+void CQuickActions::OnRender()
+{
+	if(!g_Config.m_TcQaEnable)
+		return;
+	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
+		return;
+	if(m_WheelActive)
+		RenderWheel();
+	if(m_PaletteActive)
+		RenderPalette();
+	if(m_HotbarVisible && !m_WheelActive && !m_PaletteActive)
+		RenderHotbar();
+}
+
+void CQuickActions::RemoveAction(int Index)
+{
+	if(Index < 0 || Index >= (int)m_vActions.size())
+		return;
+	m_vActions.erase(m_vActions.begin() + Index);
+	m_vPending.clear();
 }
