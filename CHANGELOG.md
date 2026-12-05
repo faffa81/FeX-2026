@@ -35,7 +35,10 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   renders the actual skin, with its eyes following the cursor, and Join Discord
   opens the FeX invite.
 - The dashboard cards fade out and back in while they drop, instead of being
-  cropped away by a shrinking clip, and the editor keeps a real slide-in.
+  cropped away by a shrinking clip.
+- The edit panel fades in and out on the same curve as the cards, so opening and
+  closing it reads as one motion instead of a panel that pops in and vanishes at
+  the end of its slide.
 - The editor now slides in from the right and the dashboard cards drop in from
   above instead   of unfolding; the PLAY card no longer gets pushed out of the rail by the
   editor's height.

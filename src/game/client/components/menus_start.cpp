@@ -281,7 +281,7 @@ bool CMenusStart::DoLogo(CButtonContainer *pId, const CUIRect &HeaderRect)
 	return Ui()->DoButtonLogic(pId, 0, &Logo, BUTTONFLAG_LEFT) != 0;
 }
 
-bool CMenusStart::DoEditToggle(const void *pId, const CUIRect &Rect, const char *pLabel, bool &Value)
+bool CMenusStart::DoEditToggle(const void *pId, const CUIRect &Rect, const char *pLabel, bool &Value, float Alpha)
 {
 	if(Rect.w < 20.0f || Rect.h < 8.0f)
 		return false;
@@ -292,7 +292,7 @@ bool CMenusStart::DoEditToggle(const void *pId, const CUIRect &Rect, const char 
 	Animator.Hover(Hovered);
 	const float Hover = CAnimations::ReducedMotion() ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
 	const float Selected = CAnimations::ReducedMotion() ? (Value ? 1.0f : 0.0f) : Animator.SelectValue();
-	Ui()->RenderFeXButtonShine(Rect, 6.0f, pId, Hovered);
+	Ui()->RenderFeXButtonShine(Rect, 6.0f, pId, Hovered, Alpha);
 
 	CUIRect Text = Rect;
 	CUIRect Track;
@@ -302,18 +302,18 @@ bool CMenusStart::DoEditToggle(const void *pId, const CUIRect &Rect, const char 
 	Track.x = Rect.x + Rect.w - Track.w;
 	Track.y = Rect.y + (Rect.h - Track.h) * 0.5f;
 
-	Track.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f + 0.05f * Hover), IGraphics::CORNER_ALL, 7.0f);
+	Track.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, (0.10f + 0.05f * Hover) * Alpha), IGraphics::CORNER_ALL, 7.0f);
 	if(Selected > 0.01f)
-		Track.Draw(AccentColor().WithAlpha(0.72f * Selected), IGraphics::CORNER_ALL, 7.0f);
+		Track.Draw(AccentColor().WithAlpha(0.72f * Selected * Alpha), IGraphics::CORNER_ALL, 7.0f);
 
 	CUIRect Knob;
 	Knob.w = 9.0f;
 	Knob.h = 9.0f;
 	Knob.x = Track.x + 2.0f + (Track.w - Knob.w - 4.0f) * Selected;
 	Knob.y = Track.y + 2.0f;
-	Knob.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f), IGraphics::CORNER_ALL, 4.0f);
+	Knob.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Alpha), IGraphics::CORNER_ALL, 4.0f);
 
-	Ui()->DoLabel(&Text, pLabel, 9.0f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.76f)));
+	Ui()->DoLabel(&Text, pLabel, 9.0f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.76f * Alpha)));
 	return Ui()->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
 }
 
@@ -367,18 +367,21 @@ namespace
 	}
 } // namespace
 
-void CMenusStart::RenderMenuEditor(CUIRect Rect)
+void CMenusStart::RenderMenuEditor(CUIRect Rect, float Alpha)
 {
-	Ui()->RenderFeXCard(Rect);
+	// The editor fades on the same curve as the dashboard cards it replaces, so the
+	// handover reads as one motion in both directions instead of a panel that pops
+	// in and then vanishes at the end of its slide.
+	Ui()->RenderFeXCard(Rect, 12.0f, Alpha);
 	CUIRect Inner;
 	Rect.Margin(12.0f, &Inner);
 
 	CUIRect Title, Subtitle, Rows, Footer;
 	Inner.HSplitTop(18.0f, &Title, &Inner);
-	Ui()->DoLabel(&Title, Localize("Edit main menu"), 12.0f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.94f)));
+	Ui()->DoLabel(&Title, Localize("Edit main menu"), 12.0f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.94f * Alpha)));
 	Inner.HSplitTop(3.0f, nullptr, &Inner);
 	Inner.HSplitTop(14.0f, &Subtitle, &Inner);
-	SLabelProperties SubProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.48f));
+	SLabelProperties SubProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.48f * Alpha));
 	SubProps.m_MaxWidth = Subtitle.w;
 	SubProps.m_EllipsisAtEnd = true;
 	SubProps.m_EnableWidthCheck = false;
@@ -396,20 +399,20 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 
 	CUIRect Toggle;
 	Rows.HSplitTop(22.0f, &Toggle, &Rows);
-	if(DoEditToggle(&s_aToggles[0], Toggle, Localize("Clock widget"), Clock))
+	if(DoEditToggle(&s_aToggles[0], Toggle, Localize("Clock widget"), Clock, Alpha))
 		g_Config.m_UiMenuWidgets ^= WIDGET_CLOCK;
 	Rows.HSplitTop(3.0f, nullptr, &Rows);
 	Rows.HSplitTop(22.0f, &Toggle, &Rows);
-	if(DoEditToggle(&s_aToggles[1], Toggle, Localize("Play card"), Play))
+	if(DoEditToggle(&s_aToggles[1], Toggle, Localize("Play card"), Play, Alpha))
 		g_Config.m_UiMenuWidgets ^= WIDGET_PLAY;
 	Rows.HSplitTop(3.0f, nullptr, &Rows);
 	Rows.HSplitTop(22.0f, &Toggle, &Rows);
-	if(DoEditToggle(&s_aToggles[2], Toggle, Localize("News card"), News))
+	if(DoEditToggle(&s_aToggles[2], Toggle, Localize("News card"), News, Alpha))
 		g_Config.m_UiMenuWidgets ^= WIDGET_NEWS;
 
 	Rows.HSplitTop(5.0f, nullptr, &Rows);
 	Rows.HSplitTop(12.0f, &Title, &Rows);
-	Ui()->DoLabel(&Title, Localize("BACKGROUND"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
+	Ui()->DoLabel(&Title, Localize("BACKGROUND"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Alpha)));
 	Rows.HSplitTop(2.0f, nullptr, &Rows);
 	static CButtonContainer s_aBackgroundButtons[5];
 	for(int Row = 0; Row < 2; ++Row)
@@ -424,7 +427,7 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 				Buttons.VSplitLeft((Buttons.w - 8.0f) / 3.0f, &Button, &Buttons);
 				if(i < 2)
 					Buttons.VSplitLeft(4.0f, nullptr, &Buttons);
-				if(Ui()->DoFeXButton(&s_aBackgroundButtons[i], Button, nullptr, BackgroundName(i), g_Config.m_UiMenuBackground == i, false, true, 7.6f))
+				if(Ui()->DoFeXButton(&s_aBackgroundButtons[i], Button, nullptr, BackgroundName(i), g_Config.m_UiMenuBackground == i, false, true, 7.6f, Alpha))
 					g_Config.m_UiMenuBackground = i;
 			}
 		}
@@ -436,7 +439,7 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 				Buttons.VSplitLeft((Buttons.w - 4.0f) / 2.0f, &Button, &Buttons);
 				if(i == 3)
 					Buttons.VSplitLeft(4.0f, nullptr, &Buttons);
-				if(Ui()->DoFeXButton(&s_aBackgroundButtons[i], Button, nullptr, BackgroundName(i), g_Config.m_UiMenuBackground == i, false, true, 7.6f))
+				if(Ui()->DoFeXButton(&s_aBackgroundButtons[i], Button, nullptr, BackgroundName(i), g_Config.m_UiMenuBackground == i, false, true, 7.6f, Alpha))
 					g_Config.m_UiMenuBackground = i;
 			}
 		}
@@ -445,11 +448,11 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 
 	CUIRect Dim;
 	Rows.HSplitTop(18.0f, &Dim, &Rows);
-	Ui()->DoScrollbarOption(&g_Config.m_UiMenuBackgroundDim, &g_Config.m_UiMenuBackgroundDim, &Dim, Localize("Background dim"), 0, 80, &CUi::ms_LinearScrollbarScale, 0, "%");
+	Ui()->DoScrollbarOption(&g_Config.m_UiMenuBackgroundDim, &g_Config.m_UiMenuBackgroundDim, &Dim, Localize("Background dim"), 0, 80, &CUi::ms_LinearScrollbarScale, 0, "%", Alpha);
 
 	Rows.HSplitTop(3.0f, nullptr, &Rows);
 	Rows.HSplitTop(12.0f, &Title, &Rows);
-	Ui()->DoLabel(&Title, Localize("CLOCK SURFACE"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
+	Ui()->DoLabel(&Title, Localize("CLOCK SURFACE"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Alpha)));
 	Rows.HSplitTop(2.0f, nullptr, &Rows);
 	Rows.HSplitTop(21.0f, &Title, &Rows);
 	static CButtonContainer s_aClockButtons[4];
@@ -460,13 +463,13 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 		Title.VSplitLeft((Title.w - 12.0f) / 4.0f, &Button, &Title);
 		if(i < 3)
 			Title.VSplitLeft(4.0f, nullptr, &Title);
-		if(Ui()->DoFeXButton(&s_aClockButtons[i], Button, nullptr, apClockLabels[i], g_Config.m_UiWidgetClockTheme == i, false, true, 7.4f))
+		if(Ui()->DoFeXButton(&s_aClockButtons[i], Button, nullptr, apClockLabels[i], g_Config.m_UiWidgetClockTheme == i, false, true, 7.4f, Alpha))
 			g_Config.m_UiWidgetClockTheme = i;
 	}
 
 	Rows.HSplitTop(3.0f, nullptr, &Rows);
 	Rows.HSplitTop(12.0f, &Title, &Rows);
-	Ui()->DoLabel(&Title, Localize("BUTTON STYLE"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
+	Ui()->DoLabel(&Title, Localize("BUTTON STYLE"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Alpha)));
 	Rows.HSplitTop(2.0f, nullptr, &Rows);
 	Rows.HSplitTop(21.0f, &Title, &Rows);
 	{
@@ -478,7 +481,7 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 			Title.VSplitLeft((Title.w - 8.0f) / 3.0f, &Button, &Title);
 			if(i < 2)
 				Title.VSplitLeft(4.0f, nullptr, &Title);
-			if(Ui()->DoFeXButton(&s_aStyleButtons[i], Button, nullptr, apStyleLabels[i], g_Config.m_UiButtonStyle == i, false, true, 7.6f))
+			if(Ui()->DoFeXButton(&s_aStyleButtons[i], Button, nullptr, apStyleLabels[i], g_Config.m_UiButtonStyle == i, false, true, 7.6f, Alpha))
 				g_Config.m_UiButtonStyle = i;
 		}
 	}
@@ -487,7 +490,7 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 	Footer.VSplitMid(&Reset, &Done, 8.0f);
 	static CButtonContainer s_ResetButton;
 	static CButtonContainer s_DoneButton;
-	if(Ui()->DoFeXButton(&s_ResetButton, Reset, nullptr, Localize("Reset"), false, false, true, 8.5f))
+	if(Ui()->DoFeXButton(&s_ResetButton, Reset, nullptr, Localize("Reset"), false, false, true, 8.5f, Alpha))
 	{
 		g_Config.m_UiMenuWidgets = 11;
 		g_Config.m_UiMenuBackground = 0;
@@ -495,7 +498,7 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 		g_Config.m_UiWidgetClockTheme = 0;
 		g_Config.m_UiButtonStyle = 0;
 	}
-	if(Ui()->DoFeXButton(&s_DoneButton, Done, nullptr, Localize("Done"), true, false, true, 8.5f))
+	if(Ui()->DoFeXButton(&s_DoneButton, Done, nullptr, Localize("Done"), true, false, true, 8.5f, Alpha))
 		m_EditMenu = false;
 }
 
@@ -737,7 +740,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		CUIRect Editor = RevealArea;
 		Editor.x += EditorSlide;
 		Ui()->ClipEnable(&RevealArea);
-		RenderMenuEditor(Editor);
+		RenderMenuEditor(Editor, EditorPosition);
 		Ui()->ClipDisable();
 	}
 

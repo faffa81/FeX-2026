@@ -20,8 +20,8 @@ private:
 	bool DoNavItem(CButtonContainer *pId, CUIRect *pRect, const char *pIcon, const char *pText, bool Active = false, bool Small = false);
 	bool DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect);
 	bool DoLogo(CButtonContainer *pId, const CUIRect &HeaderRect);
-	bool DoEditToggle(const void *pId, const CUIRect &Rect, const char *pLabel, bool &Value);
-	void RenderMenuEditor(CUIRect Rect);
+	bool DoEditToggle(const void *pId, const CUIRect &Rect, const char *pLabel, bool &Value, float Alpha = 1.0f);
+	void RenderMenuEditor(CUIRect Rect, float Alpha = 1.0f);
 
 	bool m_EditMenu = false;
 };
