@@ -1,4 +1,4 @@
-#include "menus.h"
+#include <game/client/components/menus.h>
 
 #include <base/str.h>
 

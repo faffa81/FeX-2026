@@ -2790,6 +2790,7 @@ if(CLIENT)
     components/fex/clickgui/fex_modules.h
     components/fex/fastinput/fex_fastinput.cpp
     components/fex/fastinput/fex_fastinput.h
+    components/fex/settings/settings_fex.cpp
     components/flow.cpp
     components/flow.h
     components/freezebars.cpp
@@ -2830,7 +2831,6 @@ if(CLIENT)
     components/menus_settings_controls.h
     components/menus_settings_credits.cpp
     components/menus_settings_ddnet.cpp
-    components/menus_settings_fex.cpp
     components/menus_settings_general.cpp
     components/menus_settings_graphics.cpp
     components/menus_settings_language.cpp
