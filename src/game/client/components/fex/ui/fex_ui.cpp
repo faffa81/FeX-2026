@@ -194,8 +194,11 @@ SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
 	// bottom, with a white dot as the handle.
 	Params.m_GradientRail = true;
 	Params.m_DotSlider = true;
-	Params.m_RailColorTop = ColorRGBA(0.42f, 0.05f, 0.10f, 0.30f);
-	Params.m_RailColorBottom = ColorRGBA(0.95f, 0.16f, 0.22f, 0.92f);
+	Params.m_DirectInput = true;
+	// Lit at the top and fading down to the handle; the part below the handle is
+	// drawn unlit.
+	Params.m_RailColorTop = ColorRGBA(0.95f, 0.16f, 0.22f, 0.95f);
+	Params.m_RailColorBottom = ColorRGBA(0.55f, 0.06f, 0.12f, 0.55f);
 	Params.m_SliderColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f);
 	Params.m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
 	Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);

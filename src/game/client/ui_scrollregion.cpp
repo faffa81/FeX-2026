@@ -6,6 +6,7 @@
 
 #include <engine/client.h>
 #include <engine/graphics.h>
+#include <engine/input.h>
 #include <engine/keys.h>
 #include <engine/shared/config.h>
 
@@ -29,6 +30,8 @@ void CScrollRegion::Reset()
 
 	m_ContentAreaRect = m_RailRect = m_ScrollbarRect = m_LastAddedRect = CUIRect{0.0f, 0.0f, 0.0f, 0.0f};
 	m_SliderGrabPos = 0.0f;
+	m_RenderScrollPos = 0.0f;
+	m_Dragging = false;
 	m_ContentScrollOffset = 0.0f;
 	m_Params = CScrollRegionParams();
 }
@@ -63,7 +66,8 @@ void CScrollRegion::End()
 	if(!ContentOverflows() && !m_Params.m_ForceShowScrollbar)
 		return;
 
-	DoScrollInput();
+	if(!m_Params.m_DirectInput)
+		DoScrollInput();
 	UpdateHotScrollRegion();
 	AdvanceAnimation();
 	DoSlider();
@@ -323,11 +327,17 @@ void CScrollRegion::AdvanceAnimation()
 
 void CScrollRegion::DoSlider()
 {
+	if(m_Params.m_DirectInput)
+	{
+		DoFeXSlider();
+		return;
+	}
+
 	const bool Overflows = ContentOverflows();
 	const float RailSize = m_Params.m_ScrollHorizontal ? m_RailRect.w : m_RailRect.h;
-	// The FeX track uses a dot instead of a proportional grip, so the handle has
-	// a fixed size and only its position follows the scroll.
-	const float SliderSize = m_Params.m_DotSlider ? m_Params.m_SliderMinSize : (Overflows ? std::max(m_Params.m_SliderMinSize, ContentAreaSize() / m_ContentSize * RailSize) : std::min(m_Params.m_SliderMinSize, RailSize));
+	// A forced rail on a short list keeps a small grip at the top instead of
+	// leaving an empty track, so it still reads as a scrollbar.
+	const float SliderSize = Overflows ? std::max(m_Params.m_SliderMinSize, ContentAreaSize() / m_ContentSize * RailSize) : std::min(m_Params.m_SliderMinSize, RailSize);
 
 	CUIRect Slider = m_RailRect;
 	float &SliderPos = m_Params.m_ScrollHorizontal ? Slider.x : Slider.y;
@@ -343,9 +353,6 @@ void CScrollRegion::DoSlider()
 	const void *pId = &m_ScrollPos;
 	const float MousePos = m_Params.m_ScrollHorizontal ? Ui()->MouseX() : Ui()->MouseY();
 	const bool WasActive = Ui()->ActiveItem() == pId;
-	// The whole scrollbar column is the grab area, not only the few pixels of
-	// the hairline: a track that has to be hit exactly reads as broken even when
-	// it works.
 	Ui()->DoButtonLogic(pId, 0, &m_ScrollbarRect, BUTTONFLAG_LEFT);
 	if(Ui()->CheckActiveItem(pId))
 	{
@@ -365,81 +372,175 @@ void CScrollRegion::DoSlider()
 	m_ScrollPos = std::clamp(m_ScrollPos, 0.0f, MaxScroll());
 	m_ContentScrollOffset = -m_ScrollPos;
 
+	const float Rounding = m_Params.m_ScrollHorizontal ? Slider.h / 2.0f : Slider.w / 2.0f;
 	ColorRGBA SliderColor = m_Params.SliderColor(Ui()->CheckActiveItem(pId), Ui()->HotItem() == pId);
 	if(!Overflows)
 		SliderColor.a *= 0.35f;
-
-	if(m_Params.m_GradientRail)
-	{
-		DrawRail(m_RailRect);
-
-		// A bead on the wire: the dot sits at the top of the rail while the list
-		// is at the top and slides down as the content scrolls.
-		CUIRect Dot;
-		Dot.w = SliderSize;
-		Dot.h = SliderSize;
-		if(m_Params.m_ScrollHorizontal)
-		{
-			Dot.x = SliderPos;
-			Dot.y = m_RailRect.y + (m_RailRect.h - SliderSize) * 0.5f;
-		}
-		else
-		{
-			Dot.x = m_RailRect.x + (m_RailRect.w - SliderSize) * 0.5f;
-			Dot.y = SliderPos;
-		}
-		Dot.Draw(SliderColor, IGraphics::CORNER_ALL, SliderSize * 0.5f);
-		return;
-	}
-
-	const float Rounding = m_Params.m_ScrollHorizontal ? Slider.h / 2.0f : Slider.w / 2.0f;
 	Slider.Draw(SliderColor, IGraphics::CORNER_ALL, Rounding);
 }
 
-void CScrollRegion::DrawRail(const CUIRect &Rail)
+void CScrollRegion::DoFeXSlider()
+{
+	const bool Overflows = ContentOverflows();
+	const float Max = std::max(0.0f, MaxScroll());
+	const bool Horizontal = m_Params.m_ScrollHorizontal;
+	const float RailSize = Horizontal ? m_RailRect.w : m_RailRect.h;
+	const float DotSize = m_Params.m_SliderMinSize;
+	const float Travel = std::max(0.0f, RailSize - DotSize);
+	const float RailStart = Horizontal ? m_RailRect.x : m_RailRect.y;
+
+	// The whole scrollbar column reacts, and the wheel also works while the
+	// pointer is anywhere over the list, which is what people expect from a
+	// scrollbar that sits at the edge of the content.
+	const bool OverBar = Ui()->Enabled() && Ui()->MouseInside(&m_ScrollbarRect);
+	const bool OverContent = Ui()->Enabled() && Ui()->MouseInside(&m_ContentAreaRect);
+
+	if(Overflows && Max > 0.0f && (OverBar || OverContent))
+	{
+		// Engine input instead of the UI hotkey: the ClickGUI is drawn after the
+		// menu, so it never reliably receives the scroll hotkey of the frame.
+		const bool WheelUp = Input()->KeyPress(KEY_MOUSE_WHEEL_UP);
+		const bool WheelDown = Input()->KeyPress(KEY_MOUSE_WHEEL_DOWN);
+		if(WheelUp || WheelDown)
+		{
+			Ui()->ConsumeHotkey(WheelUp ? CUi::HOTKEY_SCROLL_UP : CUi::HOTKEY_SCROLL_DOWN);
+			const float Step = std::max(m_Params.m_ScrollUnit, 1.0f);
+			m_AnimTargetScrollPos = std::clamp((m_AnimTime > 0.0f ? m_AnimTargetScrollPos : m_ScrollPos) + (WheelUp ? -Step : Step), 0.0f, Max);
+			m_AnimInitScrollPos = m_ScrollPos;
+			m_AnimTimeMax = g_Config.m_UiSmoothScrollTime / 1000.0f;
+			m_AnimTime = m_AnimTimeMax;
+		}
+	}
+
+	// Dragging: press anywhere on the column and the dot jumps to it, then
+	// follows the pointer until the button is released.
+	if(Overflows && Travel > 0.0f && OverBar && Ui()->MouseButton(0))
+	{
+		const float Mouse = Horizontal ? Ui()->MouseX() : Ui()->MouseY();
+		const float Fraction = std::clamp((Mouse - RailStart - DotSize * 0.5f) / Travel, 0.0f, 1.0f);
+		m_ScrollPos = Fraction * Max;
+		m_AnimTargetScrollPos = m_ScrollPos;
+		m_AnimInitScrollPos = m_ScrollPos;
+		m_AnimTime = 0.0f;
+		m_RenderScrollPos = m_ScrollPos;
+		m_Dragging = true;
+	}
+	else if(!Ui()->MouseButton(0))
+	{
+		m_Dragging = false;
+	}
+
+	m_ScrollPos = std::clamp(m_ScrollPos, 0.0f, Max);
+	m_ContentScrollOffset = -m_ScrollPos;
+
+	// The dot eases toward the scroll position, so a wheel tick or a drag reads
+	// as a movement instead of a jump.
+	const float Dt = std::clamp(Client()->RenderFrameTime(), 0.0f, 0.1f);
+	if(m_Dragging)
+		m_RenderScrollPos = m_ScrollPos;
+	else
+		m_RenderScrollPos += (m_ScrollPos - m_RenderScrollPos) * std::min(1.0f, Dt * 18.0f);
+	if(absolute(m_ScrollPos - m_RenderScrollPos) < 0.05f)
+		m_RenderScrollPos = m_ScrollPos;
+
+	const float Fraction = (Overflows && Max > 0.0f) ? std::clamp(m_RenderScrollPos / Max, 0.0f, 1.0f) : 0.0f;
+	const float DotPos = RailStart + Fraction * Travel;
+
+	CUIRect Dot;
+	Dot.w = DotSize;
+	Dot.h = DotSize;
+	if(Horizontal)
+	{
+		Dot.x = DotPos;
+		Dot.y = m_RailRect.y + (m_RailRect.h - DotSize) * 0.5f;
+	}
+	else
+	{
+		Dot.x = m_RailRect.x + (m_RailRect.w - DotSize) * 0.5f;
+		Dot.y = DotPos;
+	}
+
+	const float Split = Horizontal ? Dot.x + DotSize * 0.5f : Dot.y + DotSize * 0.5f;
+	DrawRail(m_RailRect, Split);
+
+	// A soft halo while hovered or dragged, so the handle reads as interactive.
+	if(OverBar || m_Dragging)
+	{
+		CUIRect Glow = Dot;
+		Glow.w += 8.0f;
+		Glow.h += 8.0f;
+		Glow.x -= 4.0f;
+		Glow.y -= 4.0f;
+		Glow.Draw(m_Params.m_SliderColor.WithAlpha(0.20f), IGraphics::CORNER_ALL, Glow.w * 0.5f);
+	}
+
+	const ColorRGBA DotColor = m_Params.SliderColor(m_Dragging, OverBar || m_Dragging).WithAlpha(Overflows ? 1.0f : 0.45f);
+	Dot.Draw(DotColor, IGraphics::CORNER_ALL, DotSize * 0.5f);
+}
+
+void CScrollRegion::DrawRail(const CUIRect &Rail, float Split)
 {
 	IGraphics *pGraphics = Ui()->Graphics();
 	if(pGraphics == nullptr)
 		return;
 
 	const bool Horizontal = m_Params.m_ScrollHorizontal;
-	const float Length = Horizontal ? Rail.w : Rail.h;
 	const float Thickness = Horizontal ? Rail.h : Rail.w;
-	if(Length < 1.0f || Thickness < 1.0f)
+	const float Start = Horizontal ? Rail.x : Rail.y;
+	const float Length = Horizontal ? Rail.w : Rail.h;
+	if(Length < 1.0f || Thickness < 0.5f)
 		return;
+
+	const float End = Start + Length;
+	Split = std::clamp(Split, Start, End);
 
 	const ColorRGBA Top = m_Params.m_RailColorTop;
 	const ColorRGBA Bottom = m_Params.m_RailColorBottom;
 	if(Top.a <= 0.0f && Bottom.a <= 0.0f)
 		return;
 
-	// Bands of quads instead of a texture: the track fades from its unlit top to
-	// the glowing bottom and still costs a single draw pass.
-	constexpr int Slices = 24;
 	pGraphics->TextureClear();
 	pGraphics->QuadsBegin();
-	for(int i = 0; i < Slices; i++)
-	{
-		const float T = (float)i / (float)(Slices - 1);
-		pGraphics->SetColor(
-			Top.r + (Bottom.r - Top.r) * T,
-			Top.g + (Bottom.g - Top.g) * T,
-			Top.b + (Bottom.b - Top.b) * T,
-			Top.a + (Bottom.a - Top.a) * T);
 
+	auto DrawBand = [&](float From, float To, const ColorRGBA &Color) {
+		if(To - From < 0.05f)
+			return;
+		pGraphics->SetColor(Color.r, Color.g, Color.b, Color.a);
 		CUIRect Band = Rail;
 		if(Horizontal)
 		{
-			Band.x = Rail.x + Length * (float)i / (float)Slices;
-			Band.w = Length / (float)Slices + 0.5f;
+			Band.x = From;
+			Band.w = To - From;
 		}
 		else
 		{
-			Band.y = Rail.y + Length * (float)i / (float)Slices;
-			Band.h = Length / (float)Slices + 0.5f;
+			Band.y = From;
+			Band.h = To - From;
 		}
 		const IGraphics::CFreeformItem Item(Band.x, Band.y, Band.x + Band.w, Band.y, Band.x, Band.y + Band.h, Band.x + Band.w, Band.y + Band.h);
 		pGraphics->QuadsDrawFreeform(&Item, 1);
+	};
+
+	// Only the part the list has already passed is lit, fading from the bright
+	// top down to the handle. Everything below the handle stays unlit, so the
+	// rail reads as progress along the list instead of one full-height fill.
+	constexpr int Slices = 20;
+	const float LitLength = Split - Start;
+	for(int i = 0; i < Slices; i++)
+	{
+		const float T0 = (float)i / (float)Slices;
+		const float T1 = (float)(i + 1) / (float)Slices;
+		const ColorRGBA Color(
+			Top.r + (Bottom.r - Top.r) * T1,
+			Top.g + (Bottom.g - Top.g) * T1,
+			Top.b + (Bottom.b - Top.b) * T1,
+			Top.a + (Bottom.a - Top.a) * T1);
+		DrawBand(Start + LitLength * T0, Start + LitLength * T1, Color);
 	}
+
+	ColorRGBA Unlit = Bottom;
+	Unlit.a *= 0.28f;
+	DrawBand(Split, End, Unlit);
+
 	pGraphics->QuadsEnd();
 }

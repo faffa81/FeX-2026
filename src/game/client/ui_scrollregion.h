@@ -23,6 +23,10 @@ struct CScrollRegionParams
 	// with a dot marking the scroll position instead of a proportional grip.
 	bool m_GradientRail;
 	bool m_DotSlider;
+	// FeX bars read the wheel and the mouse directly instead of relying on the
+	// scroll hotkey hand-off, which an overlay that draws after the menu never
+	// reliably receives.
+	bool m_DirectInput;
 	ColorRGBA m_RailColorTop;
 	ColorRGBA m_RailColorBottom;
 	bool m_ScrollHorizontal;
@@ -43,6 +47,7 @@ struct CScrollRegionParams
 		m_ForceShowScrollbar = false;
 		m_GradientRail = false;
 		m_DotSlider = false;
+		m_DirectInput = false;
 		m_RailColorTop = ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f);
 		m_RailColorBottom = ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f);
 		m_ScrollHorizontal = false;
@@ -134,6 +139,8 @@ private:
 	CUIRect m_ScrollbarRect; // whole column, used as the grab area
 	CUIRect m_LastAddedRect; // saved for ScrollHere()
 	float m_SliderGrabPos; // where did user grab the slider
+	float m_RenderScrollPos; // eased position the FeX dot is drawn at
+	bool m_Dragging;
 	float m_ContentScrollOffset;
 	CScrollRegionParams m_Params;
 
@@ -171,7 +178,8 @@ private:
 	void UpdateHotScrollRegion();
 	void AdvanceAnimation();
 	void DoSlider();
-	void DrawRail(const CUIRect &Rail);
+	void DrawRail(const CUIRect &Rail, float Split);
+	void DoFeXSlider();
 };
 
 #endif
