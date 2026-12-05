@@ -37,6 +37,14 @@ class CPlayers : public CComponent
 		const CNetObj_Character *pPlayerChar,
 		int ClientId);
 	bool IsPlayerInfoAvailable(int ClientId) const;
+	/**
+	 * Resolves the skin, flags and colors used to draw one player.
+	 *
+	 * This used to run for all MAX_CLIENTS slots on every frame, including empty
+	 * ones. It is now called only for players that are actually drawn, which is
+	 * a handful even on a full server.
+	 */
+	void BuildRenderInfo(int ClientId, bool IsTeamPlay, CTeeRenderInfo &Out);
 
 	int m_WeaponEmoteQuadContainerIndex;
 	int m_aWeaponSpriteMuzzleQuadContainerIndex[NUM_WEAPONS];
