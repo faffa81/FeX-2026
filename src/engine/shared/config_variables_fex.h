@@ -62,3 +62,15 @@ MACRO_CONFIG_INT(FexFastInputSmoothing, fex_fastinput_smoothing, 65, 0, 100, CFG
 MACRO_CONFIG_INT(FexFastInputAutoMargin, fex_fastinput_auto_margin, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Reserve one extra predicted tick so the lead stays inside the prediction window")
 MACRO_CONFIG_INT(FexFastInputOthers, fex_fastinput_others, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Apply the FeX fast input lead to other players too")
 MACRO_CONFIG_INT(FexFastInputRepredictHook, fex_fastinput_repredict_hook, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Repredict a hook when its direction changes inside the same tick")
+
+// 1v1. A local score keeper for duels: one or two names per side, the points
+// needed to win and whether a side that is frozen in a team loses the point.
+MACRO_CONFIG_INT(FexDuelEnable, fex_duel_enable, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: keep score")
+MACRO_CONFIG_STR(FexDuelKey, fex_duel_key, 32, "f7", CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: key that opens the duel panel (empty = unbound)")
+MACRO_CONFIG_STR(FexDuelOwnName, fex_duel_own_name, 32, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: your name, empty for your local player")
+MACRO_CONFIG_STR(FexDuelMateName, fex_duel_mate_name, 32, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: your teammate's name (optional)")
+MACRO_CONFIG_STR(FexDuelEnemyName, fex_duel_enemy_name, 32, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: the enemy's name")
+MACRO_CONFIG_STR(FexDuelEnemyMateName, fex_duel_enemy_mate_name, 32, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: the second enemy's name (optional)")
+MACRO_CONFIG_INT(FexDuelMaxScore, fex_duel_max_score, 5, 1, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: points needed to win the match")
+MACRO_CONFIG_INT(FexDuelFreezeMode, fex_duel_freeze_mode, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: give a side the point when the other side is frozen in a team")
+MACRO_CONFIG_INT(FexDuelHud, fex_duel_hud, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: show the score on screen")

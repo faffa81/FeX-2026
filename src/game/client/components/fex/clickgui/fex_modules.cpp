@@ -39,10 +39,20 @@ namespace
 	};
 	const SFeXModule s_aMotionModule = {"UI motion", "The spring animations shared by the menu, the HUD and this panel.", EFeXCategory::VISUALS, s_aMotionSettings, (int)std::size(s_aMotionSettings), false};
 
+	// ----------------------------------------------------------------- 1v1
+	const SFeXSetting s_aDuelSettings[] = {
+		{"Keep score", "Track a local duel score while you are on a server.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelEnable, 0, 1, nullptr, nullptr, 0},
+		{"Points to win", "How many points win the match.", EFeXSettingType::SLIDER, &g_Config.m_FexDuelMaxScore, 1, 100, nullptr, nullptr, 0},
+		{"Freeze scoring", "Give a side the point when the other side is frozen in a team.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelFreezeMode, 0, 1, nullptr, nullptr, 0},
+		{"Score overlay", "Show the score on screen while the match runs.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelHud, 0, 1, nullptr, nullptr, 0},
+	};
+	const SFeXModule s_aDuelModule = {"1v1", "Your own and the other player's name, with a win target and freeze detection. Press F7 for the panel.", EFeXCategory::GAMEPLAY, s_aDuelSettings, (int)std::size(s_aDuelSettings), false};
+
 	const SFeXModule s_aModules[] = {
 		s_aFastInputModule,
 		s_aPresenceModule,
 		s_aMotionModule,
+		s_aDuelModule,
 	};
 	static_assert((int)std::size(s_aModules) <= FeXModules::MAX_MODULES, "FeX module registry is full");
 

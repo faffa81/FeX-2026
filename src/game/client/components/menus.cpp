@@ -2360,9 +2360,9 @@ void CMenus::OnShutdown()
 
 bool CMenus::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 {
-	// While the ClickGUI is open in game it needs the mouse movement for its own
-	// cursor and hit-testing, not for aiming.
-	if(!m_MenuActive && !IsClickGuiOpen())
+	// While the ClickGUI or a FeX panel is open in game it needs the mouse
+	// movement for its own cursor and hit-testing, not for aiming.
+	if(!m_MenuActive && !IsClickGuiOpen() && !GameClient()->m_Duel.IsPanelOpen())
 		return false;
 
 	Ui()->ConvertMouseMove(&x, &y, CursorType);
@@ -2381,7 +2381,7 @@ bool CMenus::OnInput(const IInput::CEvent &Event)
 	// Escape key is always handled to activate/deactivate menu. While the FeX
 	// ClickGUI is open it owns every event, so a click on a module cannot also
 	// fire a weapon or start a movement bind behind the panel.
-	if((Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE) || IsActive() || IsClickGuiOpen())
+	if((Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE) || IsActive() || IsClickGuiOpen() || GameClient()->m_Duel.IsPanelOpen())
 	{
 		Ui()->OnInput(Event);
 		return true;
@@ -2460,6 +2460,14 @@ void CMenus::OnRender()
 	if(Input()->KeyPress(KEY_RSHIFT) && !m_ClickGui.SearchActive() && !GameClient()->m_GameConsole.IsActive() && !GameClient()->m_Chat.IsActive() && !Ui()->IsPopupOpen())
 		m_ClickGui.Toggle();
 	const bool ClickGuiOpen = m_ClickGui.IsOpen();
+	if(ClickGuiOpen && GameClient()->m_Duel.IsPanelOpen())
+		GameClient()->m_Duel.ClosePanel();
+
+	// FeX 1v1: the duel panel is the second in-game overlay and owns its own
+	// events, so opening the menu closes it instead of drawing both at once.
+	if(GameClient()->m_Duel.IsPanelOpen() && IsActive())
+		GameClient()->m_Duel.ClosePanel();
+	const bool DuelOpen = GameClient()->m_Duel.IsPanelOpen();
 
 	// Opening the panel in game takes the mouse away from the aim, where it has
 	// no visible position. Start it in the middle so the cursor is always seen.
@@ -2475,7 +2483,7 @@ void CMenus::OnRender()
 
 	const bool WasActive = IsActive();
 
-	if(!WasActive && !ClickGuiVisible)
+	if(!WasActive && !ClickGuiVisible && !DuelOpen)
 	{
 		// The hotkey is consumed here, so the close branch below cannot see the
 		// same press and close the menu again in the frame it opened. Only the
@@ -2509,17 +2517,20 @@ void CMenus::OnRender()
 	if(ClickGuiVisible)
 		m_ClickGui.Render(Ui(), SFeXRect(*Ui()->Screen()), Client());
 
+	if(DuelOpen)
+		GameClient()->m_Duel.RenderPanel(Ui());
+
 	if(m_ClickGui.ConsumeOpenSettingsRequest())
 	{
 		SetActive(true);
 		SetSettingsPage(SETTINGS_FEX);
 	}
 
-	if(IsActive() || ClickGuiOpen)
+	if(IsActive() || ClickGuiOpen || DuelOpen)
 	{
 		if(IsActive() && !ClickGuiOpen)
 			Ui()->RenderBackButton();
-		if(ClickGuiOpen && g_Config.m_FexCursor != 0)
+		if((ClickGuiOpen || DuelOpen) && g_Config.m_FexCursor != 0)
 			FeXDrawCursor(Ui());
 		else
 			RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);

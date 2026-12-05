@@ -9,6 +9,11 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
+- A FeX 1v1 mode keeps a duel score with one or two names on each side: your own
+  name and an optional teammate, the enemy and an optional mate. The panel opens
+  with F7, sets the points needed to win, and freeze scoring gives a side the
+  point once the other side is frozen in a team. The score shows on screen, and
+  the names can be typed or picked from the players on the server.
 - FeX settings have a language switch for English and German, and the FeX
   pages, the ClickGUI, the dashboard and the TClient feature pages are
   translated into German. Other languages still show the English text on
