@@ -2361,45 +2361,45 @@ public:
 		Graphics()->MapScreen(ScreenRect);
 	}
 
-			void RenderTextContainerGlass(STextContainerIndex TextContainerIndex, const ColorRGBA &TextColor, const ColorRGBA &TextOutlineColor, ETextGlassStyle Style, float Strength = 1.0f) override
+	void RenderTextContainerGlass(STextContainerIndex TextContainerIndex, const ColorRGBA &TextColor, const ColorRGBA &TextOutlineColor, ETextGlassStyle Style, float Strength = 1.0f) override
+	{
+		if(Style == ETextGlassStyle::NONE)
 		{
-			if(Style == ETextGlassStyle::NONE)
-			{
-				RenderTextContainer(TextContainerIndex, TextColor, TextOutlineColor, 0.0f, 0.0f);
-				return;
-			}
-
-			Strength = std::clamp(Strength, 0.0f, 1.0f);
-			if(Strength <= 0.001f)
-			{
-				RenderTextContainer(TextContainerIndex, TextColor, TextOutlineColor);
-				return;
-			}
-
-			if(Style == ETextGlassStyle::LIQUID_GLASS)
-			{
-				// A lit top edge and a shaded bottom edge. The two passes reuse the
-				// same glyph atlas, so a glass label costs two more text draws and no
-				// extra GPU memory.
-				RenderTextContainer(TextContainerIndex, ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f * Strength * TextColor.a), ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), 0.0f, -1.0f);
-				RenderTextContainer(TextContainerIndex, ColorRGBA(0.0f, 0.0f, 0.0f, 0.22f * Strength * TextColor.a), ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), 0.0f, 1.0f);
-				RenderTextContainer(TextContainerIndex, TextColor, TextOutlineColor);
-				return;
-			}
-
-			// Frosted: a faint halo in eight directions, then the crisp core. The
-			// halo is what makes the letters look etched into the surface instead of
-			// painted on top of it.
-			const ColorRGBA Halo(1.0f, 1.0f, 1.0f, 0.055f * Strength * TextColor.a);
-			static const float s_aOffsets[8][2] = {
-				{-1.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, -1.0f}, {0.0f, 1.0f},
-				{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
-			for(const auto &Offset : s_aOffsets)
-				RenderTextContainer(TextContainerIndex, Halo, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), Offset[0], Offset[1]);
-			RenderTextContainer(TextContainerIndex, ColorRGBA(TextColor.r, TextColor.g, TextColor.b, TextColor.a * 0.94f), TextOutlineColor);
+			RenderTextContainer(TextContainerIndex, TextColor, TextOutlineColor, 0.0f, 0.0f);
+			return;
 		}
 
-		STextBoundingBox GetBoundingBoxTextContainer(STextContainerIndex TextContainerIndex) override
+		Strength = std::clamp(Strength, 0.0f, 1.0f);
+		if(Strength <= 0.001f)
+		{
+			RenderTextContainer(TextContainerIndex, TextColor, TextOutlineColor);
+			return;
+		}
+
+		if(Style == ETextGlassStyle::LIQUID_GLASS)
+		{
+			// A lit top edge and a shaded bottom edge. The two passes reuse the
+			// same glyph atlas, so a glass label costs two more text draws and no
+			// extra GPU memory.
+			RenderTextContainer(TextContainerIndex, ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f * Strength * TextColor.a), ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), 0.0f, -1.0f);
+			RenderTextContainer(TextContainerIndex, ColorRGBA(0.0f, 0.0f, 0.0f, 0.22f * Strength * TextColor.a), ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), 0.0f, 1.0f);
+			RenderTextContainer(TextContainerIndex, TextColor, TextOutlineColor);
+			return;
+		}
+
+		// Frosted: a faint halo in eight directions, then the crisp core. The
+		// halo is what makes the letters look etched into the surface instead of
+		// painted on top of it.
+		const ColorRGBA Halo(1.0f, 1.0f, 1.0f, 0.055f * Strength * TextColor.a);
+		static const float s_aOffsets[8][2] = {
+			{-1.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, -1.0f}, {0.0f, 1.0f},
+			{-1.0f, -1.0f}, {1.0f, -1.0f}, {-1.0f, 1.0f}, {1.0f, 1.0f}};
+		for(const auto &Offset : s_aOffsets)
+			RenderTextContainer(TextContainerIndex, Halo, ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), Offset[0], Offset[1]);
+		RenderTextContainer(TextContainerIndex, ColorRGBA(TextColor.r, TextColor.g, TextColor.b, TextColor.a * 0.94f), TextOutlineColor);
+	}
+
+	STextBoundingBox GetBoundingBoxTextContainer(STextContainerIndex TextContainerIndex) override
 	{
 		const STextContainer &TextContainer = GetTextContainer(TextContainerIndex);
 		return TextContainer.m_BoundingBox;
