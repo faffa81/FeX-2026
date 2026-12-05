@@ -46,9 +46,12 @@ int CFeXFastInput::PredictionTicks() const
 {
 	if(!Enabled())
 		return 0;
-	// Round to the nearest whole tick. 1.75 ticks of total lead means one whole
-	// extra tick of prediction; the remaining 0.75 only moves the camera.
-	return (int)std::lround(TargetExtraTicks());
+	// The window has to cover both the whole part of the lead and the carry of
+	// the fractional part (camera interpolation can cross a tick), so it rounds
+	// up. While the lead is still easing down to a lowered setting it keeps the
+	// window it currently needs, otherwise the camera would have to snap.
+	const float Needed = std::max(TargetExtraTicks(), m_ExtraLead);
+	return (int)std::min(2.0f, std::ceil(Needed - 1e-4f));
 }
 
 int CFeXFastInput::ExtraLeadWholeTicks() const
@@ -94,5 +97,8 @@ void CFeXFastInput::Update(float Dt)
 	// overshoots, so the camera cannot wobble past the target and back.
 	const float Rate = 2.0f + (1.0f - Smoothing) * 22.0f;
 	m_ExtraLead += (Target - m_ExtraLead) * (1.0f - std::exp(-Rate * Dt));
-	m_ExtraLead = std::clamp(m_ExtraLead, 0.0f, TargetExtraTicks());
+	// Ease in both directions: clamping to the target would turn every lowered
+	// setting into a visible snap. The prediction window follows the decaying
+	// lead, so it stays valid on the way down.
+	m_ExtraLead = std::clamp(m_ExtraLead, 0.0f, 2.0f);
 }

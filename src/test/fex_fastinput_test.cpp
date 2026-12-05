@@ -102,6 +102,37 @@ TEST(FeXFastInput, AutoMarginKeepsDistanceToHorizon)
 	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 2.0f, 0.001f);
 }
 
+TEST(FeXFastInput, LoweringTheSettingEasesTheLeadDown)
+{
+	Configure(300, 60, false);
+	CFeXFastInput FastInput;
+	for(int Step = 0; Step < 120; Step++)
+		FastInput.Update(1.0f / 60.0f);
+	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 2.0f, 0.01f);
+
+	// Dropping from 3.00 to 1.00 ticks must not snap the camera in one frame.
+	g_Config.m_FexFastInputTicks = 100;
+	FastInput.Update(1.0f / 60.0f);
+	EXPECT_GT(FastInput.ExtraLeadTicks(), 1.0f);
+	// The predicted world has to cover the lead while it is still decaying.
+	EXPECT_GE(FastInput.PredictionTicks(), FastInput.ExtraLeadWholeTicks());
+
+	for(int Step = 0; Step < 600; Step++)
+		FastInput.Update(1.0f / 60.0f);
+	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 0.0f, 0.001f);
+}
+
+TEST(FeXFastInput, PredictionWindowCoversTheCarry)
+{
+	// 1.40 extra ticks: the camera interpolates across a tick boundary, so one
+	// whole tick more than the floor of the lead has to be predicted.
+	Configure(240, 0, false);
+	CFeXFastInput FastInput;
+	FastInput.Update(1.0f / 60.0f);
+	EXPECT_EQ(FastInput.ExtraLeadWholeTicks(), 1);
+	EXPECT_EQ(FastInput.PredictionTicks(), 2);
+}
+
 TEST(FeXFastInput, WholeAndFractionalLeadSplit)
 {
 	Configure(255, 0, false);

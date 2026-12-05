@@ -982,6 +982,8 @@ public:
 
 	/** FeX Fast input state, shared by prediction and the camera. */
 	CFeXFastInput m_FeXFastInput;
+	/** Clock sample shared by every GetSmoothPos call of one rendered frame. */
+	int64_t m_SmoothNow = 0;
 	/** True when either the FeX or the TClient fast input is active. */
 	bool FastInputEnabled() const;
 	/** Whole extra ticks the prediction runs ahead (0 when fast input is off). */

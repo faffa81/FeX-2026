@@ -831,6 +831,8 @@ void CGameClient::UpdatePositions()
 
 void CGameClient::OnRender()
 {
+	m_SmoothNow = time_get();
+
 	// One motion clock for every FeX surface, advanced exactly once per rendered
 	// frame. The driver runs here rather than in OnUpdate, which runs at the
 	// update rate, and it is fed the smoothed interval: a single late frame would
@@ -4465,7 +4467,8 @@ vec2 CGameClient::GetSmoothPos(int ClientId)
 {
 	const int FastInputTicks = FastInputPredictionTicks();
 	vec2 Pos = mix(m_aClients[ClientId].m_PrevPredicted.m_Pos, m_aClients[ClientId].m_Predicted.m_Pos, Client()->PredIntraGameTick(g_Config.m_ClDummy));
-	int64_t Now = time_get();
+	// One clock read per rendered frame instead of one per player.
+	const int64_t Now = m_SmoothNow != 0 ? m_SmoothNow : time_get();
 	for(int i = 0; i < 2; i++)
 	{
 		int64_t Len = std::clamp(m_aClients[ClientId].m_aSmoothLen[i], (int64_t)1, time_freq());
@@ -4590,12 +4593,12 @@ vec2 CGameClient::GetFreezePos(int ClientId)
 	FastInputTicks += CarryOverTicks;
 
 	const bool IsLocal = ClientId == m_Snap.m_LocalClientId || (PredictDummy() && ClientId == m_aLocalIds[!g_Config.m_ClDummy]);
-	if(IsLocal && g_Config.m_TcFastInput)
+	if(IsLocal && FastInputEnabled())
 	{
 		SmoothTick += FastInputTicks;
 		SmoothIntra = FinalIntra;
 	}
-	else if(!IsLocal && g_Config.m_TcFastInputOthers && g_Config.m_TcFastInput)
+	else if(!IsLocal && FastInputOthers() && FastInputEnabled())
 	{
 		SmoothTick += FastInputTicks;
 		SmoothIntra = FinalIntra;
