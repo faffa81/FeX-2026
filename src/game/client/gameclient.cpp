@@ -520,10 +520,38 @@ void CGameClient::OnUpdate()
 		m_Binds.m_MouseOnAction = false;
 	}
 
+	// FeX: the fast input lead is eased here, once per frame, so prediction and
+	// rendering see the same value and no code path has to own a timer.
+	m_FeXFastInput.Update();
+
 	for(auto &pComponent : m_vpAll)
 	{
 		pComponent->OnUpdate();
 	}
+}
+
+bool CGameClient::FastInputEnabled() const
+{
+	return g_Config.m_FexFastInput != 0 || g_Config.m_TcFastInput != 0;
+}
+
+int CGameClient::FastInputPredictionTicks() const
+{
+	if(g_Config.m_FexFastInput)
+		return m_FeXFastInput.PredictionTicks();
+	if(g_Config.m_TcFastInput)
+		return (g_Config.m_TcFastInputAmount + 19) / 20;
+	return 0;
+}
+
+bool CGameClient::FastInputOthers() const
+{
+	return g_Config.m_FexFastInput ? g_Config.m_FexFastInputOthers != 0 : g_Config.m_TcFastInputOthers != 0;
+}
+
+bool CGameClient::FastInputRepredictHook() const
+{
+	return g_Config.m_FexFastInput ? g_Config.m_FexFastInputRepredictHook != 0 : g_Config.m_TcFastInputRepredictHook != 0;
 }
 
 void CGameClient::OnInput(const IInput::CEvent &Event)
@@ -2774,15 +2802,13 @@ void CGameClient::OnPredict()
 	bool RealPredTick = false;
 	// predict
 
-	int FastInputTicks = 0;
-	if(g_Config.m_TcFastInput)
-		FastInputTicks = (g_Config.m_TcFastInputAmount + 19) / 20;
+	const int FastInputTicks = FastInputPredictionTicks();
 
 	int FinalTickRegular = Client()->PredGameTick(g_Config.m_ClDummy); // The vanilla final tick disregarding fast input
 
 	int FinalTickSelf = FinalTickRegular + FastInputTicks; // the final tick for just our local tee
 	int FinalTickOthers = FinalTickSelf; // the final tick for all other tees
-	if(g_Config.m_TcFastInput && !g_Config.m_TcFastInputOthers)
+	if(FastInputEnabled() && !FastInputOthers())
 		FinalTickOthers = FinalTickSelf - FastInputTicks;
 
 	int LocalTee = g_Config.m_ClDummy ^ m_IsDummySwapping;
@@ -2826,7 +2852,7 @@ void CGameClient::OnPredict()
 		CNetObj_PlayerInput DummyFastInput{};
 		bool DummyFirst = pInputData && pDummyInputData && pDummyChar->GetCid() < pLocalChar->GetCid();
 
-		if(g_Config.m_TcFastInput && Tick > FinalTickRegular)
+		if(FastInputEnabled() && Tick > FinalTickRegular)
 		{
 			pInputData = &m_Controls.m_aFastInput[LocalTee];
 			if(GetDummyFastInput(DummyFastInput, pDummyInputData, pDummyChar, LocalTee, DummyTee))
@@ -4260,7 +4286,7 @@ void CGameClient::UpdateRenderedCharacters()
 
 			if(g_Config.m_TcRemoveAnti)
 				Pos = GetFreezePos(i);
-			else if(g_Config.m_TcFastInput && (i == m_Snap.m_LocalClientId || IsDummy))
+			else if(FastInputEnabled() && (i == m_Snap.m_LocalClientId || IsDummy))
 				Pos = GetFastInputPos(i);
 
 			if(i == m_Snap.m_LocalClientId || IsDummy)
@@ -4287,7 +4313,7 @@ void CGameClient::UpdateRenderedCharacters()
 
 				if(g_Config.m_TcRemoveAnti && m_pClient->m_IsLocalFrozen)
 					Pos = GetFreezePos(i);
-				else if(g_Config.m_TcFastInput && g_Config.m_TcFastInputOthers && !g_Config.m_TcAntiPingImproved)
+				else if(FastInputEnabled() && FastInputOthers() && !g_Config.m_TcAntiPingImproved)
 					Pos = GetFastInputPos(i);
 
 				if(g_Config.m_TcShowOthersGhosts && g_Config.m_TcSwapGhosts && !(m_aClients[i].m_FreezeEnd > 0 && g_Config.m_TcHideFrozenGhosts))
@@ -4437,7 +4463,7 @@ void CGameClient::DetectStrongHook()
 
 vec2 CGameClient::GetSmoothPos(int ClientId)
 {
-	const int FastInputTicks = g_Config.m_TcFastInput ? (g_Config.m_TcFastInputAmount + 19) / 20 : 0;
+	const int FastInputTicks = FastInputPredictionTicks();
 	vec2 Pos = mix(m_aClients[ClientId].m_PrevPredicted.m_Pos, m_aClients[ClientId].m_Predicted.m_Pos, Client()->PredIntraGameTick(g_Config.m_ClDummy));
 	int64_t Now = time_get();
 	for(int i = 0; i < 2; i++)
@@ -4451,7 +4477,7 @@ vec2 CGameClient::GetSmoothPos(int ClientId)
 			float SmoothIntra;
 			Client()->GetSmoothTick(&SmoothTick, &SmoothIntra, MixAmount);
 
-			if(ClientId != m_Snap.m_LocalClientId && g_Config.m_TcFastInputOthers && FastInputTicks > 0)
+			if(ClientId != m_Snap.m_LocalClientId && FastInputOthers() && FastInputTicks > 0)
 				SmoothTick += FastInputTicks;
 
 			if(SmoothTick > 0 &&
@@ -4469,8 +4495,20 @@ vec2 CGameClient::GetFastInputPos(int ClientId)
 
 	vec2 Pos = mix(m_aClients[ClientId].m_PrevPredicted.m_Pos, m_aClients[ClientId].m_Predicted.m_Pos, PredIntraTick);
 
-	float FastInputIntra = (g_Config.m_TcFastInputAmount % 20) / 20.0f;
-	int FastInputTicks = g_Config.m_TcFastInputAmount / 20;
+	float FastInputIntra;
+	int FastInputTicks;
+	if(CFeXFastInput::Enabled())
+	{
+		// FeX uses the smoothed, tick-based lead. The fractional part only moves
+		// the camera; the prediction window itself stays on whole ticks.
+		FastInputTicks = m_FeXFastInput.ExtraLeadWholeTicks();
+		FastInputIntra = m_FeXFastInput.ExtraLeadIntra();
+	}
+	else
+	{
+		FastInputIntra = (g_Config.m_TcFastInputAmount % 20) / 20.0f;
+		FastInputTicks = g_Config.m_TcFastInputAmount / 20;
+	}
 
 	float CombinedIntra = PredIntraTick + FastInputIntra;
 
@@ -4530,8 +4568,18 @@ vec2 CGameClient::GetFreezePos(int ClientId)
 	m_SmoothTick = SmoothTick;
 	m_SmoothIntraTick = SmoothIntra;
 
-	float FastInputIntra = (g_Config.m_TcFastInputAmount % 20) / 20.0f;
-	int FastInputTicks = g_Config.m_TcFastInputAmount / 20;
+	float FastInputIntra;
+	int FastInputTicks;
+	if(CFeXFastInput::Enabled())
+	{
+		FastInputTicks = m_FeXFastInput.ExtraLeadWholeTicks();
+		FastInputIntra = m_FeXFastInput.ExtraLeadIntra();
+	}
+	else
+	{
+		FastInputIntra = (g_Config.m_TcFastInputAmount % 20) / 20.0f;
+		FastInputTicks = g_Config.m_TcFastInputAmount / 20;
+	}
 
 	float CombinedIntra = SmoothIntra + FastInputIntra;
 

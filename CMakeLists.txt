@@ -2788,6 +2788,8 @@ if(CLIENT)
     components/fex/clickgui/fex_clickgui.h
     components/fex/clickgui/fex_modules.cpp
     components/fex/clickgui/fex_modules.h
+    components/fex/fastinput/fex_fastinput.cpp
+    components/fex/fastinput/fex_fastinput.h
     components/flow.cpp
     components/flow.h
     components/freezebars.cpp
@@ -3635,6 +3637,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     datafile_test.cpp
     dbg_test.cpp
     editor_test.cpp
+    fex_fastinput_test.cpp
     fs_test.cpp
     gameworld_test.cpp
     git_revision_test.cpp
@@ -3693,6 +3696,8 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     src/engine/client/sqlite.cpp
     src/game/client/components/censor.cpp
     src/game/client/components/censor.h
+    src/game/client/components/fex/fastinput/fex_fastinput.cpp
+    src/game/client/components/fex/fastinput/fex_fastinput.h
     src/game/client/ui_anim.cpp
     # tidy-alphabetical-end
   )

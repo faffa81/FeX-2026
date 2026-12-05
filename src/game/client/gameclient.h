@@ -41,6 +41,7 @@
 #include "components/debughud.h"
 #include "components/effects.h"
 #include "components/emoticon.h"
+#include "components/fex/fastinput/fex_fastinput.h"
 #include "components/flow.h"
 #include "components/freezebars.h"
 #include "components/ghost.h"
@@ -978,6 +979,17 @@ public:
 	vec2 GetSmoothPos(int ClientId);
 	vec2 GetFreezePos(int ClientId);
 	vec2 GetFastInputPos(int ClientId);
+
+	/** FeX Fast input state, shared by prediction and the camera. */
+	CFeXFastInput m_FeXFastInput;
+	/** True when either the FeX or the TClient fast input is active. */
+	bool FastInputEnabled() const;
+	/** Whole extra ticks the prediction runs ahead (0 when fast input is off). */
+	int FastInputPredictionTicks() const;
+	/** Whether the lead is applied to other players too. */
+	bool FastInputOthers() const;
+	/** Whether a hook direction change inside one tick may repredict. */
+	bool FastInputRepredictHook() const;
 
 	int m_MultiViewTeam;
 	float m_MultiViewPersonalZoom;

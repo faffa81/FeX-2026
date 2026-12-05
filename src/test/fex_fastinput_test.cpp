@@ -1,0 +1,116 @@
+#include <gtest/gtest.h>
+
+#include <engine/shared/config.h>
+
+#include <game/client/components/fex/fastinput/fex_fastinput.h>
+
+#include <cmath>
+
+namespace
+{
+	void Configure(int Ticks, int Smoothing, bool AutoMargin)
+	{
+		g_Config.m_FexFastInput = 1;
+		g_Config.m_FexFastInputTicks = Ticks;
+		g_Config.m_FexFastInputSmoothing = Smoothing;
+		g_Config.m_FexFastInputAutoMargin = AutoMargin ? 1 : 0;
+	}
+
+	float SettleAt(float Dt, int Steps)
+	{
+		CFeXFastInput FastInput;
+		for(int Step = 0; Step < Steps; Step++)
+			FastInput.Update(Dt);
+		return FastInput.ExtraLeadTicks();
+	}
+} // namespace
+
+TEST(FeXFastInput, TickMapping)
+{
+	g_Config.m_FexFastInput = 1;
+	CFeXFastInput FastInput;
+
+	// 1.00 tick is the normal lead, 2.00 adds one whole tick of prediction and
+	// 3.00 adds two. The prediction horizon stays on whole ticks.
+	g_Config.m_FexFastInputTicks = 100;
+	EXPECT_EQ(FastInput.PredictionTicks(), 0);
+	g_Config.m_FexFastInputTicks = 200;
+	EXPECT_EQ(FastInput.PredictionTicks(), 1);
+	g_Config.m_FexFastInputTicks = 300;
+	EXPECT_EQ(FastInput.PredictionTicks(), 2);
+
+	g_Config.m_FexFastInput = 0;
+	EXPECT_EQ(FastInput.PredictionTicks(), 0);
+}
+
+TEST(FeXFastInput, DisabledResetsLead)
+{
+	Configure(300, 0, false);
+	CFeXFastInput FastInput;
+	FastInput.Update(1.0f / 60.0f);
+	ASSERT_GT(FastInput.ExtraLeadTicks(), 0.0f);
+
+	g_Config.m_FexFastInput = 0;
+	FastInput.Update(1.0f / 60.0f);
+	EXPECT_FLOAT_EQ(FastInput.ExtraLeadTicks(), 0.0f);
+}
+
+TEST(FeXFastInput, SmoothingApproachesTargetWithoutOvershoot)
+{
+	Configure(300, 100, false);
+	CFeXFastInput FastInput;
+	FastInput.Update(1.0f / 60.0f);
+	EXPECT_GT(FastInput.ExtraLeadTicks(), 0.0f);
+	EXPECT_LT(FastInput.ExtraLeadTicks(), 2.0f);
+
+	float Previous = 0.0f;
+	for(int Step = 0; Step < 600; Step++)
+	{
+		FastInput.Update(1.0f / 60.0f);
+		const float Lead = FastInput.ExtraLeadTicks();
+		EXPECT_GE(Lead, Previous);
+		EXPECT_LE(Lead, 2.0f);
+		Previous = Lead;
+	}
+	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 2.0f, 0.001f);
+}
+
+TEST(FeXFastInput, FrameRateIndependentSmoothing)
+{
+	Configure(300, 100, false);
+	const float At30 = SettleAt(1.0f / 30.0f, 30);
+	const float At60 = SettleAt(1.0f / 60.0f, 60);
+	const float At144 = SettleAt(1.0f / 144.0f, 144);
+
+	EXPECT_NEAR(At30, At60, 0.01f);
+	EXPECT_NEAR(At144, At60, 0.01f);
+}
+
+TEST(FeXFastInput, AutoMarginKeepsDistanceToHorizon)
+{
+	Configure(300, 0, true);
+	CFeXFastInput FastInput;
+	FastInput.Update(1.0f / 60.0f);
+
+	// Two extra ticks are predicted, so the visual lead stops 0.15 ticks before
+	// the edge of the prediction window.
+	EXPECT_EQ(FastInput.PredictionTicks(), 2);
+	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 1.85f, 0.001f);
+
+	g_Config.m_FexFastInputAutoMargin = 0;
+	FastInput.Update(1.0f / 60.0f);
+	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 2.0f, 0.001f);
+}
+
+TEST(FeXFastInput, WholeAndFractionalLeadSplit)
+{
+	Configure(255, 0, false);
+	CFeXFastInput FastInput;
+	FastInput.Update(1.0f / 60.0f);
+
+	// 2.55 ticks of total lead is 1.55 extra ticks: one whole predicted tick and
+	// the fraction that only moves the camera.
+	EXPECT_EQ(FastInput.PredictionTicks(), 2);
+	EXPECT_EQ(FastInput.ExtraLeadWholeTicks(), 1);
+	EXPECT_NEAR(FastInput.ExtraLeadIntra(), 0.55f, 0.001f);
+}

@@ -3036,7 +3036,7 @@ void CClient::Update()
 					SendInput();
 				}
 
-				if(g_Config.m_TcFastInput && GameClient()->CheckNewInput())
+				if((g_Config.m_FexFastInput || g_Config.m_TcFastInput) && GameClient()->CheckNewInput())
 				{
 					Repredict = true;
 				}
