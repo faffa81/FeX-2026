@@ -56,10 +56,6 @@ public:
 	void ResetScores();
 	void Award(int Side);
 
-	int Score(int Side) const;
-	/** -1 while the match runs, else the side that reached the win target. */
-	int Winner() const { return m_Winner; }
-
 	/** Drawn by CMenus after it updated the UI, so clicks land on this frame. */
 	void RenderPanel(CUi *pUi);
 
@@ -67,12 +63,9 @@ private:
 	static char *MemberName(int Member);
 	static size_t MemberNameSize(int Member);
 	static const char *MemberLabel(int Member);
-	static void ConStart(IConsole::IResult *pResult, void *pUserData);
-	static void ConStop(IConsole::IResult *pResult, void *pUserData);
 	static void ConReset(IConsole::IResult *pResult, void *pUserData);
 	static void ConPanel(IConsole::IResult *pResult, void *pUserData);
 	static void ConScore(IConsole::IResult *pResult, void *pUserData);
-	static void ConSet(IConsole::IResult *pResult, void *pUserData);
 
 	bool DoButton(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Accent = false, bool Danger = false);
 	bool DoToggle(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Value);
@@ -83,14 +76,12 @@ private:
 	bool IsDown(int ClientId) const;
 	void Resolve();
 	void Announce(const char *pMessage) const;
+	void FormatScore(char *pBuf, size_t Size) const;
 	void RenderScore() const;
 
 	int m_aScore[NUM_SIDES];
-	/** Client ids of the two members per side, -1 for an empty slot. */
-	int m_aMembers[NUM_SIDES][NUM_MEMBERS];
-	bool m_aPresent[NUM_SIDES];
+	/** True while every present member of the side is frozen in a shared team. */
 	bool m_aDown[NUM_SIDES];
-	bool m_aSharedTeam[NUM_SIDES];
 	bool m_Armed;
 	int m_Winner;
 	bool m_PanelOpen;

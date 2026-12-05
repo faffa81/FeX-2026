@@ -14,7 +14,7 @@
 namespace
 {
 	ColorRGBA DuelPanelColor() { return ColorRGBA(0.05f, 0.06f, 0.08f, 0.94f); }
-	ColorRGBA DuelRowColor(bool Hovered) { return ColorRGBA(0.14f, 0.15f, 0.18f, Hovered ? 1.0f : 0.8f); }
+	ColorRGBA DuelRowColor() { return ColorRGBA(0.14f, 0.15f, 0.18f, 0.8f); }
 	ColorRGBA DuelAccentColor() { return ColorRGBA(0.20f, 0.46f, 0.80f, 0.92f); }
 	ColorRGBA DuelDangerColor() { return ColorRGBA(0.55f, 0.15f, 0.16f, 0.92f); }
 } // namespace
@@ -24,11 +24,7 @@ CDuel::CDuel()
 	for(int Side = 0; Side < NUM_SIDES; Side++)
 	{
 		m_aScore[Side] = 0;
-		m_aPresent[Side] = false;
 		m_aDown[Side] = false;
-		m_aSharedTeam[Side] = true;
-		for(int Member = 0; Member < NUM_MEMBERS; Member++)
-			m_aMembers[Side][Member] = -1;
 	}
 	m_Armed = false;
 	m_Winner = -1;
@@ -67,11 +63,6 @@ const char *CDuel::MemberLabel(int Member)
 	case 2: return Localize("Enemy");
 	default: return Localize("Enemy teammate");
 	}
-}
-
-int CDuel::Score(int Side) const
-{
-	return Side >= 0 && Side < NUM_SIDES ? m_aScore[Side] : 0;
 }
 
 bool CDuel::IsRunning() const
@@ -137,21 +128,16 @@ void CDuel::Resolve()
 	for(int Side = 0; Side < NUM_SIDES; Side++)
 	{
 		int Present = 0, Down = 0, Team = -1;
-		bool SharedTeam = true;
+		bool SameTeam = true;
 		for(int Member = 0; Member < NUM_MEMBERS; Member++)
 		{
 			const int Slot = Side * NUM_MEMBERS + Member;
-			int ClientId = -1;
+			int ClientId;
 			if(MemberName(Slot)[0] != '\0')
 				ClientId = FindClient(MemberName(Slot));
-			else if(Side == SIDE_OWN && Member == 0)
-				ClientId = GameClient()->m_Snap.m_LocalClientId;
-			m_aMembers[Side][Member] = ClientId;
-			if(ClientId < 0)
-				continue;
-
-			const CGameClient::CClientData &Client = GameClient()->m_aClients[ClientId];
-			if(!Client.m_Active || Client.m_Spec)
+			else
+				ClientId = Side == SIDE_OWN && Member == 0 ? GameClient()->m_Snap.m_LocalClientId : -1;
+			if(ClientId < 0 || !GameClient()->m_aClients[ClientId].m_Active || GameClient()->m_aClients[ClientId].m_Spec)
 				continue;
 
 			Present++;
@@ -162,12 +148,11 @@ void CDuel::Resolve()
 			if(Team < 0)
 				Team = ClientTeam;
 			else if(Team != ClientTeam)
-				SharedTeam = false;
+				SameTeam = false;
 		}
-		m_aPresent[Side] = Present > 0;
-		m_aDown[Side] = Present > 0 && Down == Present;
-		// With a teammate set, both have to share a team before the side counts.
-		m_aSharedTeam[Side] = Present < 2 || (SharedTeam && Team > TEAM_FLOCK);
+		// A side is down for the round once every member present on the server
+		// is frozen. With a teammate set, both also have to share a real team.
+		m_aDown[Side] = Present > 0 && Down == Present && (Present < 2 || (SameTeam && Team > TEAM_FLOCK));
 	}
 }
 
@@ -193,8 +178,8 @@ void CDuel::OnUpdate()
 	if(m_Winner >= 0 || g_Config.m_FexDuelFreezeMode == 0)
 		return;
 
-	const bool OwnDown = m_aPresent[SIDE_OWN] && m_aDown[SIDE_OWN] && m_aSharedTeam[SIDE_OWN];
-	const bool EnemyDown = m_aPresent[SIDE_ENEMY] && m_aDown[SIDE_ENEMY] && m_aSharedTeam[SIDE_ENEMY];
+	const bool OwnDown = m_aDown[SIDE_OWN];
+	const bool EnemyDown = m_aDown[SIDE_ENEMY];
 	if(!OwnDown && !EnemyDown)
 	{
 		// Both sides are back up, so the next freeze can score again.
@@ -285,22 +270,9 @@ bool CDuel::OnInput(const IInput::CEvent &Event)
 
 void CDuel::OnConsoleInit()
 {
-	Console()->Register("fex_duel_start", "", CFGFLAG_CLIENT, ConStart, this, "Start the FeX 1v1 match");
-	Console()->Register("fex_duel_stop", "", CFGFLAG_CLIENT, ConStop, this, "Stop the FeX 1v1 match");
-	Console()->Register("fex_duel_reset", "", CFGFLAG_CLIENT, ConReset, this, "Reset the FeX 1v1 score");
 	Console()->Register("fex_duel_panel", "", CFGFLAG_CLIENT, ConPanel, this, "Open or close the FeX 1v1 panel");
+	Console()->Register("fex_duel_reset", "", CFGFLAG_CLIENT, ConReset, this, "Reset the FeX 1v1 score");
 	Console()->Register("fex_duel_score", "i[side]", CFGFLAG_CLIENT, ConScore, this, "Give a FeX 1v1 point to 0 (you) or 1 (enemy)");
-	Console()->Register("fex_duel_set", "s[member] ?r[name]", CFGFLAG_CLIENT, ConSet, this, "Set a FeX 1v1 name: own, mate, enemy or enemy_mate");
-}
-
-void CDuel::ConStart(IConsole::IResult *pResult, void *pUserData)
-{
-	static_cast<CDuel *>(pUserData)->Start();
-}
-
-void CDuel::ConStop(IConsole::IResult *pResult, void *pUserData)
-{
-	static_cast<CDuel *>(pUserData)->Stop();
 }
 
 void CDuel::ConReset(IConsole::IResult *pResult, void *pUserData)
@@ -316,32 +288,6 @@ void CDuel::ConPanel(IConsole::IResult *pResult, void *pUserData)
 void CDuel::ConScore(IConsole::IResult *pResult, void *pUserData)
 {
 	static_cast<CDuel *>(pUserData)->Award(pResult->GetInteger(0));
-}
-
-void CDuel::ConSet(IConsole::IResult *pResult, void *pUserData)
-{
-	auto *pThis = static_cast<CDuel *>(pUserData);
-	const char *pArg = pResult->GetString(0);
-	int Member = -1;
-	if(str_comp_nocase(pArg, "own") == 0 || str_comp_nocase(pArg, "you") == 0)
-		Member = 0;
-	else if(str_comp_nocase(pArg, "mate") == 0 || str_comp_nocase(pArg, "teammate") == 0)
-		Member = 1;
-	else if(str_comp_nocase(pArg, "enemy") == 0)
-		Member = 2;
-	else if(str_comp_nocase(pArg, "enemy_mate") == 0 || str_comp_nocase(pArg, "enemymate") == 0)
-		Member = 3;
-	if(Member < 0)
-	{
-		pThis->Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "1v1", "fex_duel_set: member is own, mate, enemy or enemy_mate");
-		return;
-	}
-	const char *pName = pResult->NumArguments() > 1 ? pResult->GetString(1) : "";
-	str_copy(MemberName(Member), pName, MemberNameSize(Member));
-	pThis->m_Armed = false;
-	char aBuf[128];
-	str_format(aBuf, sizeof(aBuf), "1v1: %s = %s", MemberLabel(Member), MemberName(Member));
-	pThis->Announce(aBuf);
 }
 
 void CDuel::OnStateChange(int NewState, int OldState)
@@ -368,15 +314,19 @@ void CDuel::OnRender()
 	RenderScore();
 }
 
+void CDuel::FormatScore(char *pBuf, size_t Size) const
+{
+	if(m_Winner >= 0)
+		str_format(pBuf, Size, "%s", m_Winner == SIDE_OWN ? Localize("You won") : Localize("Enemy won"));
+	else
+		str_format(pBuf, Size, "%d : %d", m_aScore[SIDE_OWN], m_aScore[SIDE_ENEMY]);
+}
+
 void CDuel::RenderScore() const
 {
 	const CUIRect Screen = *Ui()->Screen();
 	char aScore[64], aInfo[96];
-
-	if(m_Winner >= 0)
-		str_format(aScore, sizeof(aScore), "%s", m_Winner == SIDE_OWN ? Localize("You won") : Localize("Enemy won"));
-	else
-		str_format(aScore, sizeof(aScore), "%d : %d", m_aScore[SIDE_OWN], m_aScore[SIDE_ENEMY]);
+	FormatScore(aScore, sizeof(aScore));
 
 	const float Width = 230.0f, Height = 44.0f;
 	CUIRect Box = {Screen.Center().x - Width / 2.0f, 26.0f, Width, Height};
@@ -396,12 +346,8 @@ void CDuel::RenderScore() const
 
 bool CDuel::DoButton(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Accent, bool Danger)
 {
-	ColorRGBA Color = DuelRowColor(pUi->MouseHovered(&Rect));
-	if(Accent)
-		Color = DuelAccentColor();
-	if(Danger)
-		Color = DuelDangerColor();
-	if(pUi->MouseHovered(&Rect) && (Accent || Danger))
+	ColorRGBA Color = Accent ? DuelAccentColor() : Danger ? DuelDangerColor() : DuelRowColor();
+	if(pUi->MouseHovered(&Rect))
 		Color = ColorRGBA(Color.r * 1.15f, Color.g * 1.15f, Color.b * 1.15f, Color.a);
 
 	Rect.Draw(Color, IGraphics::CORNER_ALL, 5.0f);
@@ -412,7 +358,7 @@ bool CDuel::DoButton(CUi *pUi, const void *pId, const CUIRect &Rect, const char 
 
 bool CDuel::DoToggle(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Value)
 {
-	Rect.Draw(DuelRowColor(pUi->MouseHovered(&Rect)), IGraphics::CORNER_ALL, 5.0f);
+	Rect.Draw(DuelRowColor(), IGraphics::CORNER_ALL, 5.0f);
 
 	CUIRect Label = Rect, Track, Knob;
 	Label.VSplitRight(46.0f, &Label, &Track);
@@ -423,13 +369,8 @@ bool CDuel::DoToggle(CUi *pUi, const void *pId, const CUIRect &Rect, const char 
 
 	Knob = Track;
 	Knob.w = Track.w * 0.5f;
-	if(Value)
-	{
-		Knob.x = Track.x + Track.w - Knob.w;
-		Knob.Draw(ColorRGBA(0.30f, 0.72f, 0.92f, 1.0f), IGraphics::CORNER_ALL, 7.0f);
-	}
-	else
-		Knob.Draw(ColorRGBA(0.55f, 0.57f, 0.60f, 1.0f), IGraphics::CORNER_ALL, 7.0f);
+	Knob.x = Value ? Track.x + Track.w - Knob.w : Track.x;
+	Knob.Draw(Value ? ColorRGBA(0.30f, 0.72f, 0.92f, 1.0f) : ColorRGBA(0.55f, 0.57f, 0.60f, 1.0f), IGraphics::CORNER_ALL, 7.0f);
 
 	pUi->DoLabel(&Label, pLabel, 9.0f, TEXTALIGN_ML);
 	return pUi->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
@@ -454,10 +395,7 @@ void CDuel::RenderPanel(CUi *pUi)
 
 	Content.HSplitTop(30.0f, &Row, &Content);
 	char aBuf[128];
-	if(m_Winner >= 0)
-		str_format(aBuf, sizeof(aBuf), "%s", m_Winner == SIDE_OWN ? Localize("You won") : Localize("Enemy won"));
-	else
-		str_format(aBuf, sizeof(aBuf), "%d : %d", m_aScore[SIDE_OWN], m_aScore[SIDE_ENEMY]);
+	FormatScore(aBuf, sizeof(aBuf));
 	pUi->DoLabel(&Row, aBuf, 18.0f, TEXTALIGN_MC);
 
 	Content.HSplitTop(14.0f, &Row, &Content);
@@ -489,15 +427,17 @@ void CDuel::RenderPanel(CUi *pUi)
 		Content.HSplitTop(22.0f, &Row, &Content);
 		CUIRect Label, Pick, Edit;
 		Row.VSplitLeft(96.0f, &Label, &Row);
-		Row.VSplitRight(34.0f, &Edit, &Pick);
-		Row.VSplitRight(4.0f, &Edit, nullptr);
+		Row.VSplitRight(40.0f, &Edit, &Pick);
+		Edit.w -= 4.0f;
+		Pick.Margin(2.0f, &Pick);
 		pUi->DoLabel(&Label, MemberLabel(Member), 8.0f, TEXTALIGN_ML);
 		m_aNameInputs[Member].SetBuffer(MemberName(Member), MemberNameSize(Member));
 		pUi->DoEditBox(&m_aNameInputs[Member], &Edit, 9.0f);
 		if(DoButton(pUi, &m_aMemberButtons[Member], Pick, Localize("pick"), m_SelectedMember == Member))
 			m_SelectedMember = Member;
+		Content.HSplitTop(3.0f, nullptr, &Content);
 	}
-	Content.HSplitTop(6.0f, nullptr, &Content);
+	Content.HSplitTop(3.0f, nullptr, &Content);
 
 	Content.HSplitTop(14.0f, &Row, &Content);
 	str_format(aBuf, sizeof(aBuf), Localize("Pick a player for %s"), MemberLabel(m_SelectedMember));
@@ -560,11 +500,7 @@ void CDuel::RenderPanel(CUi *pUi)
 		g_Config.m_FexDuelHud = g_Config.m_FexDuelHud != 0 ? 0 : 1;
 	Content.HSplitTop(6.0f, nullptr, &Content);
 
-	{
-		CUIRect Left, Close;
-		Content.HSplitTop(24.0f, &Row, &Content);
-		Row.VSplitMid(&Left, &Close, 8.0f);
-		if(DoButton(pUi, &m_CloseButton, Close, Localize("Close")))
-			ClosePanel();
-	}
+	Content.HSplitTop(24.0f, &Row, &Content);
+	if(DoButton(pUi, &m_CloseButton, Row, Localize("Close")))
+		ClosePanel();
 }
