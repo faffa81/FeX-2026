@@ -89,6 +89,13 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Changed
 
+- The server browser, LAN and favorites pages were rebuilt on one FeX layout: a
+  titled header with the server count and a refresh button, the server list and
+  its status bar in separate cards, and labeled Filters, Info and Friends tabs.
+- The escape menu was rebuilt to match: it leads with the server name, map,
+  game type and live player count above the actions, and every action uses the
+  same pill buttons as the dashboard. The players, server info, vote and ghost
+  pages use the same card surface.
 - Hover motion uses the full ease-in-out curve (0.24 s) instead of the short
   press preset, and the classic menu buttons ease between their resting and hot
   colours instead of switching on the first frame under the pointer.

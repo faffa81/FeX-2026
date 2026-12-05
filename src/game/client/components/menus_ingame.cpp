@@ -34,6 +34,7 @@
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
+#include <game/client/ui_theme.h>
 #include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
@@ -46,9 +47,41 @@ void CMenus::RenderGame(CUIRect MainView)
 {
 	CUIRect Button, ButtonBars, ButtonBar, ButtonBar2;
 	bool ShowDDRaceButtons = MainView.w > 855.0f;
-	MainView.HSplitTop(45.0f + (g_Config.m_ClTouchControls ? 35.0f : 0.0f), &ButtonBars, &MainView);
-	ButtonBars.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	const float BarHeight = 76.0f + (g_Config.m_ClTouchControls ? 35.0f : 0.0f);
+	MainView.HSplitTop(BarHeight, &ButtonBars, &MainView);
+	Ui()->RenderFeXCard(ButtonBars, 12.0f);
 	ButtonBars.Margin(10.0f, &ButtonBars);
+
+	// Server summary: the escape menu should answer where you are before it
+	// offers the actions, so the name, map and live player count lead the bar.
+	{
+		const CServerInfo &Info = Client()->ServerInfo();
+		CUIRect InfoRow, Name, Meta, Status;
+		ButtonBars.HSplitTop(24.0f, &InfoRow, &ButtonBars);
+		ButtonBars.HSplitTop(7.0f, nullptr, &ButtonBars);
+		InfoRow.VSplitRight(230.0f, &Name, &Status);
+		Name.HSplitTop(13.0f, &Name, &Meta);
+		SLabelProperties Props;
+		Props.m_MaxWidth = Name.w;
+		Props.m_StopAtEnd = true;
+		Props.m_EnableWidthCheck = false;
+		Ui()->DoLabel(&Name, Info.m_aName, 10.5f, TEXTALIGN_ML, Props);
+		char aMeta[256];
+		str_format(aMeta, sizeof(aMeta), "%s  ·  %s", Info.m_aGameType, Info.m_aMap);
+		Props.m_MaxWidth = Meta.w;
+		Ui()->DoLabel(&Meta, aMeta, 8.0f, TEXTALIGN_ML, Props);
+
+		char aStatus[128];
+		int Latency = 0;
+		if(GameClient()->m_Snap.m_pLocalInfo)
+			Latency = GameClient()->m_Snap.m_pLocalInfo->m_Latency;
+		if(Latency > 0)
+			str_format(aStatus, sizeof(aStatus), "%d / %d  ·  %d ms", Info.m_NumPlayers, Info.m_MaxPlayers, Latency);
+		else
+			str_format(aStatus, sizeof(aStatus), "%d / %d", Info.m_NumPlayers, Info.m_MaxPlayers);
+		Ui()->DoLabel(&Status, aStatus, 8.5f, TEXTALIGN_MR);
+	}
+
 	ButtonBars.HSplitTop(25.0f, &ButtonBar, &ButtonBars);
 	if(g_Config.m_ClTouchControls)
 	{
@@ -56,9 +89,15 @@ void CMenus::RenderGame(CUIRect MainView)
 		ButtonBars.HSplitTop(25.0f, &ButtonBar2, &ButtonBars);
 	}
 
+	// Every action shares the FeX button surface, with its icon and label
+	// centred, so the in-game menu matches the dashboard and the ClickGUI.
+	auto MenuButton = [this](CButtonContainer *pId, const char *pText, int Active, CUIRect *pRect, const char *pIcon = nullptr, bool Accent = false) {
+		return Ui()->DoFeXButton(pId, *pRect, pIcon, pText, Active != 0, Accent, true, 8.5f);
+	};
+
 	ButtonBar.VSplitRight(120.0f, &ButtonBar, &Button);
 	static CButtonContainer s_DisconnectButton;
-	if(DoButton_Menu(&s_DisconnectButton, Localize("Disconnect"), 0, &Button))
+	if(MenuButton(&s_DisconnectButton, Localize("Disconnect"), 0, &Button, FontIcon::POWER_OFF))
 	{
 		if((GameClient()->CurrentRaceTime() / 60 >= g_Config.m_ClConfirmDisconnectTime && g_Config.m_ClConfirmDisconnectTime >= 0) ||
 			GameClient()->m_TouchControls.HasEditingChanges() ||
@@ -93,19 +132,19 @@ void CMenus::RenderGame(CUIRect MainView)
 	static CButtonContainer s_DummyButton;
 	if(!Client()->DummyAllowed())
 	{
-		DoButton_Menu(&s_DummyButton, Localize("Connect Dummy"), 1, &Button);
+		MenuButton(&s_DummyButton, Localize("Connect Dummy"), 1, &Button);
 		GameClient()->m_Tooltips.DoToolTip(&s_DummyButton, &Button, Localize("Dummy is not allowed on this server"));
 	}
 	else if(Client()->DummyConnectingDelayed())
 	{
-		DoButton_Menu(&s_DummyButton, Localize("Connect Dummy"), 1, &Button);
+		MenuButton(&s_DummyButton, Localize("Connect Dummy"), 1, &Button);
 		GameClient()->m_Tooltips.DoToolTip(&s_DummyButton, &Button, Localize("Please wait…"));
 	}
 	else if(Client()->DummyConnecting())
 	{
-		DoButton_Menu(&s_DummyButton, Localize("Connecting dummy"), 1, &Button);
+		MenuButton(&s_DummyButton, Localize("Connecting dummy"), 1, &Button);
 	}
-	else if(DoButton_Menu(&s_DummyButton, Client()->DummyConnected() ? Localize("Disconnect Dummy") : Localize("Connect Dummy"), 0, &Button))
+	else if(MenuButton(&s_DummyButton, Client()->DummyConnected() ? Localize("Disconnect Dummy") : Localize("Connect Dummy"), 0, &Button))
 	{
 		if(!Client()->DummyConnected())
 		{
@@ -129,7 +168,7 @@ void CMenus::RenderGame(CUIRect MainView)
 	ButtonBar.VSplitRight(140.0f, &ButtonBar, &Button);
 	static CButtonContainer s_DemoButton;
 	const bool Recording = DemoRecorder(RECORDER_MANUAL)->IsRecording();
-	if(DoButton_Menu(&s_DemoButton, Recording ? Localize("Stop record") : Localize("Record demo"), 0, &Button))
+	if(MenuButton(&s_DemoButton, Recording ? Localize("Stop record") : Localize("Record demo"), 0, &Button, Recording ? FontIcon::PAUSE : FontIcon::CIRCLE))
 	{
 		if(!Recording)
 			Client()->DemoRecorder_Start(GameClient()->Map()->BaseName(), true, RECORDER_MANUAL);
@@ -152,7 +191,7 @@ void CMenus::RenderGame(CUIRect MainView)
 			ButtonBar.VSplitLeft(120.0f, &Button, &ButtonBar);
 			ButtonBar.VSplitLeft(5.0f, nullptr, &ButtonBar);
 			static CButtonContainer s_SpectateButton;
-			if(!Client()->DummyConnecting() && DoButton_Menu(&s_SpectateButton, Localize("Spectate"), 0, &Button))
+			if(!Client()->DummyConnecting() && MenuButton(&s_SpectateButton, Localize("Spectate"), 0, &Button, FontIcon::EYE))
 			{
 				if(g_Config.m_ClDummy == 0 || Client()->DummyConnected())
 				{
@@ -169,7 +208,7 @@ void CMenus::RenderGame(CUIRect MainView)
 				ButtonBar.VSplitLeft(100.0f, &Button, &ButtonBar);
 				ButtonBar.VSplitLeft(5.0f, nullptr, &ButtonBar);
 				static CButtonContainer s_JoinRedButton;
-				if(!Client()->DummyConnecting() && DoButton_Menu(&s_JoinRedButton, Localize("Join red"), 0, &Button))
+				if(!Client()->DummyConnecting() && MenuButton(&s_JoinRedButton, Localize("Join red"), 0, &Button, FontIcon::FLAG_CHECKERED))
 				{
 					GameClient()->SendSwitchTeam(TEAM_RED);
 					SetActive(false);
@@ -181,7 +220,7 @@ void CMenus::RenderGame(CUIRect MainView)
 				ButtonBar.VSplitLeft(100.0f, &Button, &ButtonBar);
 				ButtonBar.VSplitLeft(5.0f, nullptr, &ButtonBar);
 				static CButtonContainer s_JoinBlueButton;
-				if(!Client()->DummyConnecting() && DoButton_Menu(&s_JoinBlueButton, Localize("Join blue"), 0, &Button))
+				if(!Client()->DummyConnecting() && MenuButton(&s_JoinBlueButton, Localize("Join blue"), 0, &Button, FontIcon::FLAG_CHECKERED))
 				{
 					GameClient()->SendSwitchTeam(TEAM_BLUE);
 					SetActive(false);
@@ -195,7 +234,7 @@ void CMenus::RenderGame(CUIRect MainView)
 				ButtonBar.VSplitLeft(120.0f, &Button, &ButtonBar);
 				ButtonBar.VSplitLeft(5.0f, nullptr, &ButtonBar);
 				static CButtonContainer s_JoinGameButton;
-				if(!Client()->DummyConnecting() && DoButton_Menu(&s_JoinGameButton, Localize("Join game"), 0, &Button))
+				if(!Client()->DummyConnecting() && MenuButton(&s_JoinGameButton, Localize("Join game"), 0, &Button, FontIcon::CIRCLE_PLAY))
 				{
 					GameClient()->SendSwitchTeam(TEAM_GAME);
 					SetActive(false);
@@ -209,7 +248,7 @@ void CMenus::RenderGame(CUIRect MainView)
 			ButtonBar.VSplitLeft(5.0f, nullptr, &ButtonBar);
 
 			static CButtonContainer s_KillButton;
-			if(DoButton_Menu(&s_KillButton, Localize("Kill"), 0, &Button))
+			if(MenuButton(&s_KillButton, Localize("Kill"), 0, &Button, FontIcon::HEART_CRACK))
 			{
 				GameClient()->SendKill();
 				SetActive(false);
@@ -225,7 +264,7 @@ void CMenus::RenderGame(CUIRect MainView)
 			ButtonBar.VSplitLeft(5.0f, nullptr, &ButtonBar);
 
 			static CButtonContainer s_PauseButton;
-			if(DoButton_Menu(&s_PauseButton, (!Paused && !Spec) ? Localize("Pause") : Localize("Join game"), 0, &Button))
+			if(MenuButton(&s_PauseButton, (!Paused && !Spec) ? Localize("Pause") : Localize("Join game"), 0, &Button, FontIcon::PAUSE))
 			{
 				Console()->ExecuteLine("say /pause", IConsole::CLIENT_ID_UNSPECIFIED);
 				SetActive(false);
@@ -279,7 +318,7 @@ void CMenus::RenderGame(CUIRect MainView)
 
 		ButtonBar2.VSplitRight(80.0f, &ButtonBar2, &Button);
 		static CButtonContainer s_CloseButton;
-		if(DoButton_Menu(&s_CloseButton, Localize("Close"), 0, &Button))
+		if(MenuButton(&s_CloseButton, Localize("Close"), 0, &Button, FontIcon::XMARK))
 		{
 			SetActive(false);
 		}
@@ -287,7 +326,7 @@ void CMenus::RenderGame(CUIRect MainView)
 		ButtonBar2.VSplitRight(5.0f, &ButtonBar2, nullptr);
 		ButtonBar2.VSplitRight(160.0f, &ButtonBar2, &Button);
 		static CButtonContainer s_RemoveConsoleButton;
-		if(DoButton_Menu(&s_RemoveConsoleButton, Localize("Remote console"), 0, &Button))
+		if(MenuButton(&s_RemoveConsoleButton, Localize("Remote console"), 0, &Button, FontIcon::COMMENT))
 		{
 			Console()->ExecuteLine("toggle_remote_console", IConsole::CLIENT_ID_UNSPECIFIED);
 		}
@@ -295,7 +334,7 @@ void CMenus::RenderGame(CUIRect MainView)
 		ButtonBar2.VSplitRight(5.0f, &ButtonBar2, nullptr);
 		ButtonBar2.VSplitRight(120.0f, &ButtonBar2, &Button);
 		static CButtonContainer s_LocalConsoleButton;
-		if(DoButton_Menu(&s_LocalConsoleButton, Localize("Console"), 0, &Button))
+		if(MenuButton(&s_LocalConsoleButton, Localize("Console"), 0, &Button, FontIcon::KEYBOARD))
 		{
 			Console()->ExecuteLine("toggle_local_console", IConsole::CLIENT_ID_UNSPECIFIED);
 		}
@@ -492,7 +531,7 @@ void CMenus::PopupConfirmOpenWiki()
 void CMenus::RenderPlayers(CUIRect MainView)
 {
 	CUIRect Button, Button2, ButtonBar, PlayerList, Player;
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	Ui()->RenderFeXCard(MainView, 12.0f);
 
 	// list background color
 	MainView.Margin(10.0f, &PlayerList);
@@ -631,7 +670,7 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 	const CServerInfo &CurrentServerInfo = Client()->ServerInfo();
 
 	CUIRect ServerInfo, GameInfo, Motd;
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	Ui()->RenderFeXCard(MainView, 12.0f);
 	MainView.Margin(10.0f, &MainView);
 	MainView.HSplitMid(&ServerInfo, &Motd, 10.0f);
 	ServerInfo.VSplitMid(&ServerInfo, &GameInfo, 10.0f);
@@ -967,7 +1006,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	MainView.HSplitTop(20.0f, &Bottom, &MainView);
 	Bottom.Draw(ms_ColorTabbarActive, IGraphics::CORNER_NONE, 0.0f);
 	MainView.HSplitTop(20.0f, &TabBar, &MainView);
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	Ui()->RenderFeXCard(MainView, 12.0f);
 	MainView.Margin(10.0f, &MainView);
 
 	if(Client()->RconAuthed())
@@ -1158,7 +1197,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 
 void CMenus::RenderInGameNetwork(CUIRect MainView)
 {
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	Ui()->RenderFeXCard(MainView, 12.0f);
 
 	CUIRect TabBar, Button;
 	MainView.HSplitTop(24.0f, &TabBar, &MainView);
@@ -1363,7 +1402,7 @@ void CMenus::SortGhostlist()
 void CMenus::RenderGhost(CUIRect MainView)
 {
 	// render background
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	Ui()->RenderFeXCard(MainView, 12.0f);
 
 	MainView.HSplitTop(10.0f, nullptr, &MainView);
 	MainView.HSplitBottom(5.0f, &MainView, nullptr);

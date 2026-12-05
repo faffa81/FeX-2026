@@ -22,6 +22,7 @@
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
+#include <game/client/ui_theme.h>
 #include <game/localization.h>
 
 static constexpr ColorRGBA HIGHLIGHTED_TEXT_COLOR = ColorRGBA(0.4f, 0.4f, 1.0f, 1.0f);
@@ -73,9 +74,9 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 
 	CUIRect Headers;
 	View.HSplitTop(ms_ListheaderHeight, &Headers, &View);
-	Headers.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_T, 5.0f);
+	Headers.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.09f), IGraphics::CORNER_T, 8.0f);
 	Headers.VSplitRight(s_ListBox.ScrollbarWidthMax(), &Headers, nullptr);
-	View.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.15f), IGraphics::CORNER_NONE, 0.0f);
+	View.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.16f), IGraphics::CORNER_B, 8.0f);
 
 	struct SColumn
 	{
@@ -227,7 +228,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 				str_format(aBuf, sizeof(aBuf), Localize("No local servers found (ports %d-%d)"), IServerBrowser::LAN_PORT_BEGIN, IServerBrowser::LAN_PORT_END);
 				Ui()->DoLabel(&Label, aBuf, 16.0f, TEXTALIGN_MC);
 				static CButtonContainer s_StartLocalServerButton;
-				if(DoButton_Menu(&s_StartLocalServerButton, Localize("Start and connect to local server"), 0, &Button))
+				if(Ui()->DoFeXButton(&s_StartLocalServerButton, Button, FontIcon::PLAY, Localize("Start and connect to local server"), false, false, true, 9.0f))
 				{
 					if(GameClient()->m_LocalServer.IsServerRunning())
 					{
@@ -258,7 +259,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			ResetButton.VMargin((ResetButton.w - 200.0f) / 2.0f, &ResetButton);
 			Ui()->DoLabel(&Label, Localize("No servers match your filter criteria"), 16.0f, TEXTALIGN_MC);
 			static CButtonContainer s_ResetButton;
-			if(DoButton_Menu(&s_ResetButton, Localize("Reset filter"), 0, &ResetButton))
+			if(Ui()->DoFeXButton(&s_ResetButton, ResetButton, FontIcon::ARROW_ROTATE_LEFT, Localize("Reset filter"), false, false, true, 8.5f))
 			{
 				ResetServerbrowserFilters();
 			}
@@ -494,9 +495,14 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 	if(LoadingProgressionTimeDiff > 0.0f)
 	{
 		const float RefreshBarAlpha = std::min(LoadingProgressionTimeDiff, 0.8f);
+		CUIRect Track = RefreshBar;
+		Track.w = StatusBox.w;
+		Track.h = 2.0f;
+		Track.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f * RefreshBarAlpha), IGraphics::CORNER_ALL, 1.0f);
 		RefreshBar.h = 2.0f;
 		RefreshBar.w *= ServerBrowser()->LoadingProgression() / 100.0f;
-		RefreshBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, RefreshBarAlpha), IGraphics::CORNER_NONE, 0.0f);
+		const ColorRGBA Accent = CUiTheme::Accent();
+		RefreshBar.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, RefreshBarAlpha), IGraphics::CORNER_ALL, 1.0f);
 	}
 
 	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
@@ -640,21 +646,8 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 
 		// refresh button
 		{
-			char aLabelBuf[32] = {0};
-			const auto &&RefreshLabelFunc = [this, aLabelBuf]() mutable {
-				if(ServerBrowser()->IsRefreshing() || ServerBrowser()->IsGettingServerlist())
-					str_format(aLabelBuf, sizeof(aLabelBuf), "%s%s", FontIcon::ARROW_ROTATE_RIGHT, FontIcon::ELLIPSIS);
-				else
-					str_copy(aLabelBuf, FontIcon::ARROW_ROTATE_RIGHT);
-				return aLabelBuf;
-			};
-
-			SMenuButtonProperties Props;
-			Props.m_HintRequiresStringCheck = true;
-			Props.m_UseIconFont = true;
-
 			static CButtonContainer s_RefreshButton;
-			if(Ui()->DoButton_Menu(m_RefreshButton, &s_RefreshButton, RefreshLabelFunc, &ButtonRefresh, Props) || (!Ui()->IsPopupOpen() && (Input()->KeyPress(KEY_F5) || (Input()->KeyPress(KEY_R) && Input()->ModifierIsPressed()))))
+			if(Ui()->DoFeXButton(&s_RefreshButton, ButtonRefresh, FontIcon::ARROW_ROTATE_RIGHT, Localize("Refresh"), false, false, true, 8.5f) || (!Ui()->IsPopupOpen() && (Input()->KeyPress(KEY_F5) || (Input()->KeyPress(KEY_R) && Input()->ModifierIsPressed()))))
 			{
 				RefreshBrowserTab(true);
 			}
@@ -662,14 +655,8 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 
 		// connect button
 		{
-			const auto &&ConnectLabelFunc = []() { return FontIcon::RIGHT_TO_BRACKET; };
-
-			SMenuButtonProperties Props;
-			Props.m_UseIconFont = true;
-			Props.m_Color = ColorRGBA(0.5f, 1.0f, 0.5f, 0.5f);
-
 			static CButtonContainer s_ConnectButton;
-			if(Ui()->DoButton_Menu(m_ConnectButton, &s_ConnectButton, ConnectLabelFunc, &ButtonConnect, Props) || WasListboxItemActivated || (!Ui()->IsPopupOpen() && Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER)))
+			if(Ui()->DoFeXButton(&s_ConnectButton, ButtonConnect, FontIcon::RIGHT_TO_BRACKET, Localize("Connect"), false, true, true, 8.5f) || WasListboxItemActivated || (!Ui()->IsPopupOpen() && Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER)))
 			{
 				Connect(g_Config.m_UiServerAddress);
 			}
@@ -1782,51 +1769,31 @@ enum
 
 void CMenus::RenderServerbrowserTabBar(CUIRect TabBar)
 {
-	CUIRect FilterTabButton, InfoTabButton, FriendsTabButton;
-	TabBar.VSplitLeft(TabBar.w / 3.0f, &FilterTabButton, &TabBar);
-	TabBar.VSplitMid(&InfoTabButton, &FriendsTabButton);
-
-	const ColorRGBA ColorActive = ColorRGBA(0.0f, 0.0f, 0.0f, 0.3f);
-	const ColorRGBA ColorInactive = ColorRGBA(0.0f, 0.0f, 0.0f, 0.15f);
-
 	if(!Ui()->IsPopupOpen() && Ui()->ConsumeHotkey(CUi::HOTKEY_TAB))
 	{
 		const int Direction = Input()->ShiftIsPressed() ? -1 : 1;
 		g_Config.m_UiToolboxPage = (g_Config.m_UiToolboxPage + NUM_UI_TOOLBOX_PAGES + Direction) % NUM_UI_TOOLBOX_PAGES;
 	}
 
-	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
-	TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
-
-	static CButtonContainer s_FilterTabButton;
-	if(DoButton_MenuTab(&s_FilterTabButton, FontIcon::LIST_UL, g_Config.m_UiToolboxPage == UI_TOOLBOX_PAGE_FILTERS, &FilterTabButton, IGraphics::CORNER_T, &m_aAnimatorsSmallPage[SMALL_TAB_BROWSER_FILTER], &ColorInactive, &ColorActive))
+	static CButtonContainer s_aTabButtons[NUM_UI_TOOLBOX_PAGES];
+	const char *apLabels[NUM_UI_TOOLBOX_PAGES] = {Localize("Filters"), Localize("Info"), Localize("Friends")};
+	const char *apIcons[NUM_UI_TOOLBOX_PAGES] = {FontIcon::LIST_UL, FontIcon::INFO, FontIcon::HEART};
+	const float Gap = 4.0f;
+	const float Width = (TabBar.w - Gap * (NUM_UI_TOOLBOX_PAGES - 1)) / NUM_UI_TOOLBOX_PAGES;
+	for(int i = 0; i < NUM_UI_TOOLBOX_PAGES; i++)
 	{
-		g_Config.m_UiToolboxPage = UI_TOOLBOX_PAGE_FILTERS;
+		CUIRect Tab;
+		TabBar.VSplitLeft(Width, &Tab, &TabBar);
+		if(i < NUM_UI_TOOLBOX_PAGES - 1)
+			TabBar.VSplitLeft(Gap, nullptr, &TabBar);
+		if(Ui()->DoFeXButton(&s_aTabButtons[i], Tab, apIcons[i], apLabels[i], g_Config.m_UiToolboxPage == i, false, true, 8.5f))
+			g_Config.m_UiToolboxPage = i;
+		GameClient()->m_Tooltips.DoToolTip(&s_aTabButtons[i], &Tab, apLabels[i]);
 	}
-	GameClient()->m_Tooltips.DoToolTip(&s_FilterTabButton, &FilterTabButton, Localize("Server filter"));
-
-	static CButtonContainer s_InfoTabButton;
-	if(DoButton_MenuTab(&s_InfoTabButton, FontIcon::INFO, g_Config.m_UiToolboxPage == UI_TOOLBOX_PAGE_INFO, &InfoTabButton, IGraphics::CORNER_T, &m_aAnimatorsSmallPage[SMALL_TAB_BROWSER_INFO], &ColorInactive, &ColorActive))
-	{
-		g_Config.m_UiToolboxPage = UI_TOOLBOX_PAGE_INFO;
-	}
-	GameClient()->m_Tooltips.DoToolTip(&s_InfoTabButton, &InfoTabButton, Localize("Server info"));
-
-	static CButtonContainer s_FriendsTabButton;
-	if(DoButton_MenuTab(&s_FriendsTabButton, FontIcon::HEART, g_Config.m_UiToolboxPage == UI_TOOLBOX_PAGE_FRIENDS, &FriendsTabButton, IGraphics::CORNER_T, &m_aAnimatorsSmallPage[SMALL_TAB_BROWSER_FRIENDS], &ColorInactive, &ColorActive))
-	{
-		g_Config.m_UiToolboxPage = UI_TOOLBOX_PAGE_FRIENDS;
-	}
-	GameClient()->m_Tooltips.DoToolTip(&s_FriendsTabButton, &FriendsTabButton, Localize("Friends"));
-
-	TextRender()->SetRenderFlags(0);
-	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 }
 
 void CMenus::RenderServerbrowserToolBox(CUIRect ToolBox)
 {
-	ToolBox.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.3f), IGraphics::CORNER_B, 4.0f);
-
 	switch(g_Config.m_UiToolboxPage)
 	{
 	case UI_TOOLBOX_PAGE_FILTERS:
@@ -1887,29 +1854,87 @@ void CMenus::RenderServerbrowser(CUIRect MainView)
 	*/
 	// clang-format on
 
-	CUIRect ServerList, StatusBox, ToolBox, TabBar;
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
-	MainView.Margin(10.0f, &MainView);
-	MainView.VSplitRight(205.0f, &ServerList, &ToolBox);
-	ServerList.VSplitRight(5.0f, &ServerList, nullptr);
+	MainView.Margin(8.0f, &MainView);
 
-	if(g_Config.m_UiPage == PAGE_INTERNET || g_Config.m_UiPage == PAGE_FAVORITES)
+	const bool HasCommunities = g_Config.m_UiPage == PAGE_INTERNET || g_Config.m_UiPage == PAGE_FAVORITES;
+	constexpr float TOOL_WIDTH = 236.0f;
+	constexpr float CARD_ROUNDING = 12.0f;
+
+	// Page header: the browser used to have no title of its own, only the icon
+	// tabs in the menu bar. Name the page and show what the list contains.
+	{
+		CUIRect HeaderCard, HeaderInner;
+		MainView.HSplitTop(50.0f, &HeaderCard, &MainView);
+		MainView.HSplitTop(8.0f, nullptr, &MainView);
+		Ui()->RenderFeXCard(HeaderCard, CARD_ROUNDING);
+		HeaderInner = HeaderCard;
+		HeaderInner.Margin(12.0f, &HeaderInner);
+
+		const char *pTitle = Localize("Internet");
+		if(g_Config.m_UiPage == PAGE_LAN)
+			pTitle = Localize("LAN");
+		else if(g_Config.m_UiPage == PAGE_FAVORITES)
+			pTitle = Localize("Favorites");
+		else if(g_Config.m_UiPage >= PAGE_FAVORITE_COMMUNITY_1 && g_Config.m_UiPage <= PAGE_FAVORITE_COMMUNITY_5)
+			pTitle = Localize("Community");
+
+		CUIRect RefreshButton;
+		HeaderInner.VSplitRight(96.0f, &HeaderInner, &RefreshButton);
+		HeaderInner.VSplitRight(10.0f, &HeaderInner, nullptr);
+		CUIRect Title, Subtitle;
+		HeaderInner.HSplitTop(15.0f, &Title, &Subtitle);
+		Ui()->DoLabel(&Title, pTitle, 13.0f, TEXTALIGN_ML);
+
+		char aSubtitle[128];
+		if(ServerBrowser()->NumServers() != 1)
+			str_format(aSubtitle, sizeof(aSubtitle), Localize("%d of %d servers"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
+		else
+			str_format(aSubtitle, sizeof(aSubtitle), Localize("%d of %d server"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
+		Ui()->DoLabel(&Subtitle, aSubtitle, 8.0f, TEXTALIGN_ML);
+
+		static CButtonContainer s_PageRefreshButton;
+		if(Ui()->DoFeXButton(&s_PageRefreshButton, RefreshButton, FontIcon::ARROW_ROTATE_RIGHT, Localize("Refresh"), false, false, true, 8.5f))
+			RefreshBrowserTab(true);
+		GameClient()->m_Tooltips.DoToolTip(&s_PageRefreshButton, &RefreshButton, Localize("Refresh"));
+	}
+
+	CUIRect ListCard, StatusCard, ToolCard;
+	MainView.VSplitRight(TOOL_WIDTH, &ListCard, &ToolCard);
+	ListCard.VSplitRight(10.0f, &ListCard, nullptr);
+	ListCard.HSplitBottom(84.0f, &ListCard, &StatusCard);
+	ListCard.HSplitBottom(10.0f, &ListCard, nullptr);
+
+	// The browser is three FeX cards: the server list, its status bar and the
+	// toolbox. The list and filter code keeps its own widgets, so only the shell
+	// and the toolbox tabs changed.
+	Ui()->RenderFeXCard(ListCard, CARD_ROUNDING);
+	CUIRect ListInner = ListCard;
+	ListInner.Margin(8.0f, &ListInner);
+	bool WasListboxItemActivated;
+	RenderServerbrowserServerList(ListInner, WasListboxItemActivated);
+
+	Ui()->RenderFeXCard(StatusCard, CARD_ROUNDING);
+	CUIRect StatusInner = StatusCard;
+	StatusInner.Margin(9.0f, &StatusInner);
+	StatusInner.HSplitTop(3.0f, nullptr, &StatusInner);
+	RenderServerbrowserStatusBox(StatusInner, WasListboxItemActivated);
+
+	Ui()->RenderFeXCard(ToolCard, CARD_ROUNDING);
+	CUIRect ToolInner = ToolCard;
+	ToolInner.Margin(9.0f, &ToolInner);
+	if(HasCommunities)
 	{
 		CUIRect CommunityFilter;
-		ToolBox.HSplitTop(19.0f + 4.0f * 17.0f, &CommunityFilter, &ToolBox);
-		ToolBox.HSplitTop(8.0f, nullptr, &ToolBox);
+		ToolInner.HSplitTop(19.0f + 4.0f * 17.0f, &CommunityFilter, &ToolInner);
+		ToolInner.HSplitTop(8.0f, nullptr, &ToolInner);
 		RenderServerbrowserCommunitiesFilter(CommunityFilter);
 	}
 
-	ToolBox.HSplitTop(24.0f, &TabBar, &ToolBox);
-	ServerList.HSplitBottom(65.0f, &ServerList, &StatusBox);
-
-	bool WasListboxItemActivated;
-	RenderServerbrowserServerList(ServerList, WasListboxItemActivated);
-	RenderServerbrowserStatusBox(StatusBox, WasListboxItemActivated);
-
+	CUIRect TabBar;
+	ToolInner.HSplitTop(26.0f, &TabBar, &ToolInner);
+	ToolInner.HSplitTop(8.0f, nullptr, &ToolInner);
 	RenderServerbrowserTabBar(TabBar);
-	RenderServerbrowserToolBox(ToolBox);
+	RenderServerbrowserToolBox(ToolInner);
 }
 
 template<typename F>

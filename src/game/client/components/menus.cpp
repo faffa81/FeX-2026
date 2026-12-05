@@ -2475,9 +2475,13 @@ void CMenus::OnRender()
 	// though it is no longer open for input.
 	const bool ClickGuiVisible = ClickGuiOpen || m_ClickGui.IsAnimating();
 
-	if(!IsActive() && !ClickGuiVisible)
+	const bool WasActive = IsActive();
+
+	if(!WasActive && !ClickGuiVisible)
 	{
-		if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+		// The hotkey is consumed here, so the close branch below cannot see the
+		// same press and close the menu again in the frame it opened.
+		if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE)))
 		{
 			SetActive(true);
 		}
@@ -2526,19 +2530,22 @@ void CMenus::OnRender()
 		Ui()->DebugRender(2.0f, Ui()->Screen()->h - 12.0f);
 
 	// While the search field is focused, escape belongs to the text input. With
-	// the header menu open the first escape closes only the menu.
-	const bool EscapePressed = Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE));
-	if(EscapePressed)
+	// the header menu open the first escape closes only the menu. Offline, the
+	// page itself consumes this hotkey to return to the main menu, so the close
+	// branch only runs when that did not happen.
+	if(ClickGuiOpen)
 	{
-		if(ClickGuiOpen)
+		if(!m_ClickGui.SearchActive() && (Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE))))
 		{
 			if(m_ClickGui.IsMenuOpen())
 				m_ClickGui.CloseMenu();
-			else if(!m_ClickGui.SearchActive())
+			else
 				m_ClickGui.Close();
 		}
-		else
-			SetActive(false);
+	}
+	else if(WasActive && Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+	{
+		SetActive(false);
 	}
 
 	Ui()->FinishCheck();
