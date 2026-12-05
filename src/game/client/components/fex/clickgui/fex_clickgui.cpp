@@ -132,21 +132,21 @@ namespace
 
 void CFeXClickGui::SyncConfig()
 {
-	// Assign the flag directly instead of calling Toggle: a config change is not
-	// a click, and Toggle would write the value straight back.
-	m_Open = g_Config.m_FexClickGui != 0;
+	if(g_Config.m_FexClickGui != 0)
+		Open();
+	else
+		Close();
 }
 
-void CFeXClickGui::Toggle()
+void CFeXClickGui::Open()
 {
 	if(m_Open)
-	{
-		Close();
 		return;
-	}
 	m_Open = true;
 	g_Config.m_FexClickGui = 1;
 	m_Scroll.Reset();
+	// Restart the reveal so a reopened panel fades in again instead of popping.
+	CAnimations::Reset(&m_CloseButton, 0.0f);
 	if(!m_Initialised)
 	{
 		for(int i = 0; i < FeXModules::Count(); i++)
@@ -155,12 +155,21 @@ void CFeXClickGui::Toggle()
 	}
 }
 
+void CFeXClickGui::Toggle()
+{
+	if(m_Open)
+		Close();
+	else
+		Open();
+}
+
 void CFeXClickGui::Close()
 {
 	if(!m_Open)
 		return;
 	m_Open = false;
 	g_Config.m_FexClickGui = 0;
+	m_Search.Clear();
 	m_Search.Deactivate();
 }
 

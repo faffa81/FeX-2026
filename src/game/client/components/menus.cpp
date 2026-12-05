@@ -2476,10 +2476,13 @@ void CMenus::OnRender()
 
 	Ui()->Update();
 
-	if(IsActive())
+	// The ClickGUI is modal: while it is open the menu underneath is neither
+	// drawn nor clickable, so a click can never reach an invisible menu button
+	// and the back button cannot close the menu behind the panel.
+	if(IsActive() && !ClickGuiOpen)
 		Ui()->DoBackButton();
 
-	if(IsActive())
+	if(IsActive() && !ClickGuiOpen)
 		Render();
 
 	if(ClickGuiOpen)
@@ -2487,7 +2490,7 @@ void CMenus::OnRender()
 
 	if(IsActive() || ClickGuiOpen)
 	{
-		if(IsActive())
+		if(IsActive() && !ClickGuiOpen)
 			Ui()->RenderBackButton();
 		RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
 	}
