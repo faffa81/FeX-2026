@@ -1,5 +1,6 @@
-// FeX-only config variables. Included from config_variables_fex.h through
-// config_includes.h, so they are declared together with the rest of the config.
+// FeX-only config variables. Included from config_includes.h under the FEX
+// config domain, so everything here is saved to FeX/configs/settings_fex.cfg
+// instead of mixing into the DDNet or TClient settings.
 
 // Discord rich presence. The presence text is built from these format strings so
 // players can decide what their profile shows; %client% and %version% expand to
@@ -15,4 +16,20 @@ MACRO_CONFIG_INT(FexRpcShowTime, fex_rpc_show_time, 1, 0, 1, CFGFLAG_CLIENT | CF
 
 // Updates. The updater compares the newest release tag with this build's version
 // and only offers an update when they differ.
-MACRO_CONFIG_STR(FexUpdaterRepo, fex_updater_repo, 64, "faffa81/FeX", CFGFLAG_CLIENT | CFGFLAG_SAVE, "GitHub repository (owner/name) the updater reads releases from")
+MACRO_CONFIG_STR(FexUpdaterRepo, fex_updater_repo, 64, "faffa81/FeX-2026", CFGFLAG_CLIENT | CFGFLAG_SAVE, "GitHub repository (owner/name) the updater reads releases from")
+
+// ClickGUI. The panel itself is not saved open: it always starts closed so a
+// crash inside the overlay can never lock the player out of the game.
+MACRO_CONFIG_INT(FexClickGui, fex_clickgui, 0, 0, 1, CFGFLAG_CLIENT, "Show the FeX ClickGUI overlay (F7)")
+MACRO_CONFIG_INT(FexClickGuiGlass, fex_clickgui_glass, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI surface: 0 liquid glass, 1 frosted glass, 2 solid")
+MACRO_CONFIG_INT(FexClickGuiDynamics, fex_clickgui_dynamics, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate the ClickGUI gradient and its opening motion")
+
+// FeX Fast input. The value is measured in game ticks instead of milliseconds:
+// 1.00 is the normal lead without fast input, every extra tick removes another
+// tick of visible input delay. Stored in hundredths so 1.25 is exact.
+MACRO_CONFIG_INT(FexFastInput, fex_fastinput, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FeX Fast input: predict your input earlier than the next tick")
+MACRO_CONFIG_INT(FexFastInputTicks, fex_fastinput_ticks, 200, 100, 300, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Fast input lead in hundredths of a tick (100 = normal, 200 = one extra tick)")
+MACRO_CONFIG_INT(FexFastInputSmoothing, fex_fastinput_smoothing, 65, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "How softly the fast input lead follows its target (0 = instant)")
+MACRO_CONFIG_INT(FexFastInputAutoMargin, fex_fastinput_auto_margin, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Automatically keep a safety margin to the predicted tick when the lead lags")
+MACRO_CONFIG_INT(FexFastInputOthers, fex_fastinput_others, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Apply the FeX fast input lead to other players too")
+MACRO_CONFIG_INT(FexFastInputRepredictHook, fex_fastinput_repredict_hook, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Repredict a hook when its direction changes inside the same tick")

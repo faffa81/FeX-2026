@@ -389,6 +389,11 @@ bool CConfigManager::Save()
 	for(ConfigDomain ConfigDomain = ConfigDomain::START; ConfigDomain < ConfigDomain::NUM; ++ConfigDomain)
 		m_aFailed[ConfigDomain] = false;
 
+	// FeX keeps its own settings in FeX/configs. The folder has to exist before
+	// the first save can create the file inside it.
+	m_pStorage->CreateFolder("FeX", IStorage::TYPE_SAVE);
+	m_pStorage->CreateFolder("FeX/configs", IStorage::TYPE_SAVE);
+
 	char aaConfigFileTmp[ConfigDomain::NUM][IO_MAX_PATH_LENGTH];
 	for(ConfigDomain ConfigDomain = ConfigDomain::START; ConfigDomain < ConfigDomain::NUM; ++ConfigDomain)
 	{
