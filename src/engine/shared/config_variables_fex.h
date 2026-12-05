@@ -25,6 +25,24 @@ MACRO_CONFIG_INT(FexClickGuiGlass, fex_clickgui_glass, 0, 0, 2, CFGFLAG_CLIENT |
 MACRO_CONFIG_INT(FexClickGuiDynamics, fex_clickgui_dynamics, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate the ClickGUI gradient and its opening motion")
 
 // FeX Fast input. The value is measured in game ticks instead of milliseconds:
+// FeX UI look and menu. This is the customization the ClickGUI deliberately
+// does not expose; it lives on the FeX settings page and is saved with FeX.
+MACRO_CONFIG_INT(UiTheme, ui_theme, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "UI theme: 0 = liquid glass, 1 = frosted glass, 2 = normal")
+MACRO_CONFIG_INT(UiGlassStrength, ui_glass_strength, 80, 0, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Glass refraction and blur strength in percent; frosted glass is capped at 50%")
+MACRO_CONFIG_INT(UiGlassOpacityLiquid, ui_glass_opacity_liquid, 100, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Opacity of liquid glass surfaces in percent")
+MACRO_CONFIG_INT(UiGlassOpacityFrosted, ui_glass_opacity_frosted, 100, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Opacity of frosted glass surfaces in percent")
+MACRO_CONFIG_INT(UiGlassOpacitySolid, ui_glass_opacity_solid, 100, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Opacity of normal (solid) surfaces in percent")
+MACRO_CONFIG_INT(UiShine, ui_shine, 65, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Strength of the animated light on glass panels and buttons in percent")
+MACRO_CONFIG_INT(UiButtonStyle, ui_button_style, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Button style: 0 = soft, 1 = glass, 2 = outline")
+MACRO_CONFIG_INT(UiMenuBackground, ui_menu_background, 0, 0, 4, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Main menu background: 0 = menu map, 1 = aurora, 2 = dusk, 3 = mint, 4 = accent")
+MACRO_CONFIG_COL(UiMenuBackgroundColor, ui_menu_background_color, 0xFF5B8DFF, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Accent colour used by the accent menu background")
+MACRO_CONFIG_INT(UiMenuBackgroundDim, ui_menu_background_dim, 12, 0, 80, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Dim the main menu background by this percentage")
+MACRO_CONFIG_INT(UiMenuScene, ui_menu_scene, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Use the animated map scene as the menu background instead of the classic camera orbit")
+MACRO_CONFIG_INT(UiMenuTee, ui_menu_tee, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show your tee in the menu scene")
+MACRO_CONFIG_INT(UiMenuWidgets, ui_menu_widgets, 11, 0, 11, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Main menu widgets bitmask: 1 = clock, 2 = play card, 8 = news")
+MACRO_CONFIG_INT(UiSettingsCategory, ui_settings_category, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Last opened settings category")
+MACRO_CONFIG_INT(UiWidgetClockTheme, ui_widget_clock_theme, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Clock widget surface: 0 = follow UI theme, 1 = liquid, 2 = frosted, 3 = normal")
+
 // FeX motion kit. Shared by the menu, the ClickGUI and the HUD, so it belongs
 // next to the other FeX settings.
 MACRO_CONFIG_INT(FexUiAnimations, fex_ui_animations, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable the FeX spring animation kit")
