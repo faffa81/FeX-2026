@@ -269,6 +269,18 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	}
 
 	{
+		CUIRect Row;
+		Left.HSplitTop(22.0f, &Row, &Left);
+		Left.HSplitTop(3.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Row) && g_Config.m_FexFastInput)
+		{
+			static CButtonContainer s_FastInputOthersToggle;
+			if(DoFeXToggle(Ui(), &s_FastInputOthersToggle, Row, Localize("Apply to others"), &g_Config.m_FexFastInputOthers))
+				g_Config.m_FexFastInputOthers = g_Config.m_FexFastInputOthers ? 0 : 1;
+		}
+	}
+
+	{
 		CUIRect Row, Label, Slider;
 		Left.HSplitTop(22.0f, &Row, &Left);
 		Left.HSplitTop(3.0f, nullptr, &Left);

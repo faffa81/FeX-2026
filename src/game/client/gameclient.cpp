@@ -529,6 +529,13 @@ void CGameClient::OnUpdate()
 	// FeX: fast input replaces the TClient prediction, so never run both. The
 	// config write also turns the TClient toggle off in the settings page, which
 	// is what keeps the two implementations from fighting over the same ticks.
+	// The TClient "Fast Input others" toggle disappears from its page once its
+	// prediction is off, so carry it into the FeX setting when the FeX lead takes
+	// over. Otherwise a player who had other tees predicted loses that silently.
+	static bool s_FexFastInputOwned = false;
+	if(g_Config.m_FexFastInput && !s_FexFastInputOwned && g_Config.m_TcFastInputOthers && !g_Config.m_FexFastInputOthers)
+		g_Config.m_FexFastInputOthers = 1;
+	s_FexFastInputOwned = g_Config.m_FexFastInput != 0;
 	if(g_Config.m_FexFastInput && g_Config.m_TcFastInput)
 		g_Config.m_TcFastInput = 0;
 
@@ -4481,7 +4488,14 @@ void CGameClient::DetectStrongHook()
 
 vec2 CGameClient::GetSmoothPos(int ClientId)
 {
-	const int FastInputTicks = FastInputPredictionTicks();
+	// The camera only uses the configured lead. FeX keeps a spare tick (the auto
+	// margin) inside the prediction window, so using the whole window here would
+	// push other players onto its last tick instead of the lead they asked for.
+	int FastInputTicks = 0;
+	if(CFeXFastInput::Enabled())
+		FastInputTicks = m_FeXFastInput.ExtraLeadWholeTicks();
+	else if(g_Config.m_TcFastInput)
+		FastInputTicks = (g_Config.m_TcFastInputAmount + 19) / 20;
 	vec2 Pos = mix(m_aClients[ClientId].m_PrevPredicted.m_Pos, m_aClients[ClientId].m_Predicted.m_Pos, Client()->PredIntraGameTick(g_Config.m_ClDummy));
 	// One clock read per rendered frame instead of one per player.
 	const int64_t Now = m_SmoothNow != 0 ? m_SmoothNow : time_get();
