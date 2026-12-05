@@ -2534,7 +2534,7 @@ void CMenus::OnRender()
 	// branch only runs when that did not happen.
 	if(ClickGuiOpen)
 	{
-		if(!m_ClickGui.SearchActive() && (Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE))))
+		if(!m_ClickGui.SearchActive() && Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 		{
 			if(m_ClickGui.IsMenuOpen())
 				m_ClickGui.CloseMenu();

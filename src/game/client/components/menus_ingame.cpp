@@ -34,7 +34,6 @@
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/client/ui_listbox.h>
-#include <game/client/ui_theme.h>
 #include <game/client/ui_scrollregion.h>
 #include <game/localization.h>
 
@@ -47,7 +46,7 @@ void CMenus::RenderGame(CUIRect MainView)
 {
 	CUIRect Button, ButtonBars, ButtonBar, ButtonBar2;
 	bool ShowDDRaceButtons = MainView.w > 855.0f;
-	const float BarHeight = 76.0f + (g_Config.m_ClTouchControls ? 35.0f : 0.0f);
+	const float BarHeight = 78.0f + (g_Config.m_ClTouchControls ? 35.0f : 0.0f);
 	MainView.HSplitTop(BarHeight, &ButtonBars, &MainView);
 	Ui()->RenderFeXCard(ButtonBars, 12.0f);
 	ButtonBars.Margin(10.0f, &ButtonBars);
@@ -535,7 +534,7 @@ void CMenus::RenderPlayers(CUIRect MainView)
 
 	// list background color
 	MainView.Margin(10.0f, &PlayerList);
-	PlayerList.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+	Ui()->RenderFeXCard(PlayerList, 10.0f);
 	PlayerList.Margin(10.0f, &PlayerList);
 
 	// headline
@@ -595,7 +594,7 @@ void CMenus::RenderPlayers(CUIRect MainView)
 
 		CUIRect Row = Item.m_Rect;
 		if(Count % 2 == 1)
-			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 5.0f);
+			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f), IGraphics::CORNER_ALL, 5.0f);
 		Row.VSplitRight(s_ListBox.ScrollbarWidthMax() - s_ListBox.ScrollbarWidth(), &Row, nullptr);
 		Row.VSplitRight(300.0f, &Player, &Row);
 
@@ -675,7 +674,7 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 	MainView.HSplitMid(&ServerInfo, &Motd, 10.0f);
 	ServerInfo.VSplitMid(&ServerInfo, &GameInfo, 10.0f);
 
-	ServerInfo.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+	Ui()->RenderFeXCard(ServerInfo, 10.0f);
 	ServerInfo.Margin(10.0f, &ServerInfo);
 
 	CUIRect Label;
@@ -763,7 +762,7 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 		}
 	}
 
-	GameInfo.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+	Ui()->RenderFeXCard(GameInfo, 10.0f);
 	GameInfo.Margin(10.0f, &GameInfo);
 
 	GameInfo.HSplitTop(FontSizeTitle, &Label, &GameInfo);
@@ -853,7 +852,7 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 void CMenus::RenderServerInfoMotd(CUIRect Motd)
 {
 	const float MotdFontSize = 16.0f;
-	Motd.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, 10.0f);
+	Ui()->RenderFeXCard(Motd, 10.0f);
 	Motd.Margin(10.0f, &Motd);
 
 	CUIRect MotdHeader;

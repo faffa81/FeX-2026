@@ -27,6 +27,15 @@
 
 static constexpr ColorRGBA HIGHLIGHTED_TEXT_COLOR = ColorRGBA(0.4f, 0.4f, 1.0f, 1.0f);
 
+/** "3 of 412 servers", singular aware, used by the browser title and status. */
+static void FormatServerCount(IServerBrowser *pServerBrowser, char *pBuf, int BufSize)
+{
+	if(pServerBrowser->NumServers() == 1)
+		str_format(pBuf, BufSize, Localize("%d of %d server"), pServerBrowser->NumSortedServers(), pServerBrowser->NumServers());
+	else
+		str_format(pBuf, BufSize, Localize("%d of %d servers"), pServerBrowser->NumSortedServers(), pServerBrowser->NumServers());
+}
+
 static ColorRGBA PlayerBackgroundColor(bool Friend, bool Clan, bool Afk, bool InSelectedServer, bool Inside)
 {
 	static const ColorRGBA COLORS[] = {ColorRGBA(0.5f, 1.0f, 0.5f), ColorRGBA(0.4f, 0.4f, 1.0f), ColorRGBA(0.75f, 0.75f, 0.75f)};
@@ -585,35 +594,13 @@ void CMenus::RenderServerbrowserStatusBox(CUIRect StatusBox, bool WasListboxItem
 			Client()->ServerBrowserUpdate();
 	}
 
-	// render status
-	{
-		CUIRect ServersOnline, PlayersOnline;
-		ServersPlayersOnline.HSplitMid(&PlayersOnline, &ServersOnline);
-
-		char aBuf[128];
-		if(ServerBrowser()->NumServers() != 1)
-			str_format(aBuf, sizeof(aBuf), Localize("%d of %d servers"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
-		else
-			str_format(aBuf, sizeof(aBuf), Localize("%d of %d server"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
-		Ui()->DoLabel(&ServersOnline, aBuf, 12.0f, TEXTALIGN_MR);
-
-		if(ServerBrowser()->NumSortedPlayers() != 1)
-			str_format(aBuf, sizeof(aBuf), Localize("%d players"), ServerBrowser()->NumSortedPlayers());
-		else
-			str_format(aBuf, sizeof(aBuf), Localize("%d player"), ServerBrowser()->NumSortedPlayers());
-		Ui()->DoLabel(&PlayersOnline, aBuf, 12.0f, TEXTALIGN_MR);
-	}
-
 	// status box
 	{
 		CUIRect ServersOnline, PlayersOnline;
 		ServersPlayersOnline.HSplitMid(&PlayersOnline, &ServersOnline);
 
 		char aBuf[128];
-		if(ServerBrowser()->NumServers() != 1)
-			str_format(aBuf, sizeof(aBuf), Localize("%d of %d servers"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
-		else
-			str_format(aBuf, sizeof(aBuf), Localize("%d of %d server"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
+		FormatServerCount(ServerBrowser(), aBuf, sizeof(aBuf));
 		Ui()->DoLabel(&ServersOnline, aBuf, 12.0f, TEXTALIGN_MR);
 
 		int NumPlayers = 0;
@@ -1889,10 +1876,7 @@ void CMenus::RenderServerbrowser(CUIRect MainView)
 		TitleRow.VSplitRight(200.0f, &Title, &Count);
 		Ui()->DoLabel(&Title, pTitle, 11.5f, TEXTALIGN_ML);
 		char aCount[128];
-		if(ServerBrowser()->NumServers() != 1)
-			str_format(aCount, sizeof(aCount), Localize("%d of %d servers"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
-		else
-			str_format(aCount, sizeof(aCount), Localize("%d of %d server"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
+		FormatServerCount(ServerBrowser(), aCount, sizeof(aCount));
 		Ui()->DoLabel(&Count, aCount, 8.0f, TEXTALIGN_MR);
 	}
 	bool WasListboxItemActivated;
