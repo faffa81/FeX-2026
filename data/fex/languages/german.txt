@@ -1,0 +1,229 @@
+# FeX translations. English strings fall back to the source text.
+# Only English and German are maintained for FeX for now.
+# Format: the English string, then the translation after "== ".
+
+Every FeX feature in one place
+== Alle FeX-Funktionen an einem Ort
+
+%d modules
+== %d Module
+
+Changelog
+== Änderungen
+
+No FeX feature in this category yet.
+== In dieser Kategorie gibt es noch keine FeX-Funktion.
+
+No module matches your search.
+== Kein Modul passt zu deiner Suche.
+
+Right shift opens and closes the ClickGUI. Search filters every module.
+== Die rechte Umschalttaste öffnet und schließt die ClickGUI. Die Suche filtert alle Module.
+
+Saved to FeX/configs/settings_fex.cfg
+== Gespeichert in FeX/configs/settings_fex.cfg
+
+Search modules
+== Module durchsuchen
+
+This category is collapsed.
+== Diese Kategorie ist eingeklappt.
+
+FeX settings
+== FeX-Einstellungen
+
+%.2f ticks
+== %.2f Ticks
+
+A TClient 10.9.0 fork on DDNet %s.
+== Ein TClient-10.9.0-Fork auf DDNet %s.
+
+ABOUT FEX
+== ÜBER FEX
+
+Animated map camera
+== Animierte Kartenkamera
+
+Animated red gradient
+== Animierter roter Farbverlauf
+
+CURSOR
+== MAUSZEIGER
+
+Credits and contributors
+== Danksagungen und Mitwirkende
+
+Cursor size
+== Mauszeigergröße
+
+DDNet website
+== DDNet-Webseite
+
+Enable spring animations
+== Federanimationen aktivieren
+
+FAST INPUT
+== SCHNELLE EINGABE
+
+FeX cursor (dot with a ring)
+== FeX-Mauszeiger (Punkt mit Ring)
+
+FeX fast input
+== FeX schnelle Eingabe
+
+FeX keeps the DDNet game feel and replaces the menu shell with its own glass dashboard.
+== FeX behält das DDNet-Spielgefühl und ersetzt die Menüoberfläche durch ein eigenes Glas-Dashboard.
+
+FeX pages stay separate from the TClient settings.
+== FeX-Seiten bleiben von den TClient-Einstellungen getrennt.
+
+FeX releases are not published yet. Check the repository for the latest build instructions and changelog.
+== FeX-Releases sind noch nicht veröffentlicht. Im Repository stehen die aktuellen Build-Anweisungen und das Änderungsprotokoll.
+
+Five menu backgrounds, a dim slider and per-widget surfaces.
+== Fünf Menühintergründe, ein Abblendregler und Oberflächen pro Widget.
+
+Frosted
+== Milchglas
+
+Frosted opacity
+== Milchglas-Deckkraft
+
+Full
+== Voll
+
+GitHub repository
+== GitHub-Repository
+
+Glass needs OpenGL 3.3 without MSAA; flat panels are used.
+== Glas benötigt OpenGL 3.3 ohne MSAA; es werden flache Panels verwendet.
+
+Glass strength
+== Glasstärke
+
+Lead in ticks
+== Vorlauf in Ticks
+
+Light and button shine
+== Licht- und Knopfglanz
+
+Liquid opacity
+== Flüssigglas-Deckkraft
+
+Liquid, frosted and normal surfaces share one theme module.
+== Flüssigglas-, Milchglas- und normale Oberflächen teilen sich ein Themenmodul.
+
+MAIN MENU
+== HAUPTMENÜ
+
+MOTION
+== BEWEGUNG
+
+Menu layout and motion, tuned for this client.
+== Menüaufbau und Bewegung, auf diesen Client abgestimmt.
+
+Motion speed
+== Bewegungsgeschwindigkeit
+
+Normal opacity
+== Normale Deckkraft
+
+Off
+== Aus
+
+Open the ClickGUI (Right shift)
+== ClickGUI öffnen (rechte Umschalttaste)
+
+Open the changelog
+== Änderungsprotokoll öffnen
+
+PREVIEW
+== VORSCHAU
+
+Reduced
+== Reduziert
+
+Reset surface settings
+== Oberflächeneinstellungen zurücksetzen
+
+SHORTCUTS
+== TASTENKÜRZEL
+
+SURFACE
+== OBERFLÄCHE
+
+Selected
+== Ausgewählt
+
+Server browser
+== Serverbrowser
+
+Show animation debug
+== Animations-Debug anzeigen
+
+Spring motion that is interruptible and frame-rate independent.
+== Federnde Bewegung, unterbrechbar und unabhängig von der Bildrate.
+
+Status colours follow your accent, not a fixed palette.
+== Statusfarben folgen deiner Akzentfarbe, nicht einer festen Palette.
+
+Surfaces, glass and the shape of every control.
+== Oberflächen, Glas und die Form jedes Bedienelements.
+
+The source, releases and issue tracker live on GitHub.
+== Quellcode, Releases und Fehlerverfolgung sind auf GitHub.
+
+The style applies to every FeX control, including the main menu and this settings shell.
+== Der Stil gilt für jedes FeX-Bedienelement, auch für das Hauptmenü und diese Einstellungsansicht.
+
+Version, links and what makes this client different.
+== Version, Links und was diesen Client ausmacht.
+
+WHAT YOU GET
+== DEINE VORTEILE
+
+Liquid glass
+== Flüssigglas
+
+Frosted glass
+== Milchglas
+
+Soft
+== Weich
+
+Glass
+== Glas
+
+Outline
+== Umriss
+
+A quiet inset fill with a lit edge and a soft shadow on primary actions.
+== Eine ruhige eingelassene Fläche mit heller Kante und weichem Schatten bei Hauptaktionen.
+
+A clear glass pill that refracts the menu behind it.
+== Eine klare Glaspille, die das Menü dahinter bricht.
+
+A transparent control drawn with a thin accent or light edge.
+== Ein transparentes Element mit dünner Akzent- oder heller Kante.
+
+Refracting glass that bends the scene and catches the light.
+== Brechendes Glas, das die Szene verzerrt und das Licht einfängt.
+
+Blurred ground glass with grain and a soft rim light.
+== Verschwommenes Milchglas mit Körnung und weichem Randlicht.
+
+Flat panels without refraction, for readability.
+== Flache Panels ohne Brechung, für bessere Lesbarkeit.
+
+LANGUAGE
+== SPRACHE
+
+UPDATES
+== AKTUALISIERUNGEN
+
+Aurora
+== Aurora
+
+FeX is translated into English and German for now.
+== FeX ist vorerst auf Englisch und Deutsch übersetzt.
+

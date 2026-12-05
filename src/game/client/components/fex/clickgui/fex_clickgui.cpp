@@ -321,7 +321,7 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 
 	char aValue[32];
 	if(Setting.m_Type == EFeXSettingType::TICKS)
-		str_format(aValue, sizeof(aValue), "%.2f ticks", *Setting.m_pValue / 100.0f);
+		str_format(aValue, sizeof(aValue), Localize("%.2f ticks"), *Setting.m_pValue / 100.0f);
 	else
 		str_format(aValue, sizeof(aValue), "%d%s", *Setting.m_pValue, Setting.m_pSuffix != nullptr ? Setting.m_pSuffix : "");
 	Ui.Text(Value, aValue, TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f), 8.0f, TEXTALIGN_MR));

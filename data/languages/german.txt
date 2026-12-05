@@ -2692,3 +2692,28 @@ Always predict frozen players
 
 No country flags match your filter criteria
 == 
+Refresh
+== Aktualisieren
+
+Connect
+== Verbinden
+
+Filters
+== Filter
+
+Show dummy position
+== Dummy-Position anzeigen
+
+Show dummy speed
+== Dummy-Geschwindigkeit anzeigen
+
+Show dummy target angle
+== Dummy-Zielwinkel anzeigen
+
+Initializing layers
+== Ebenen werden initialisiert
+
+[Important alert message]
+Tap to dismiss…
+== Zum Schließen tippen…
+

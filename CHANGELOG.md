@@ -9,6 +9,10 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
+- FeX settings have a language switch for English and German, and the FeX
+  pages, the ClickGUI, the dashboard and the TClient feature pages are
+  translated into German. Other languages still show the English text on
+  these pages for now.
 - Saved server logins live in a new Passwords page under FeX settings: each entry stores a name and
   password, suggests a password, and sends the server's /register or /login
   chat command (with or without the name).

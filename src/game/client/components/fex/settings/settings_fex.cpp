@@ -209,6 +209,46 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	}
 
 	Left.HSplitTop(6.0f, nullptr, &Left);
+	FeXSection(Ui(), &Left, Theme, Localize("LANGUAGE"), s_ScrollRegion);
+
+	// FeX is translated into English and German for now. The buttons set the
+	// same language file as the general language page, so the switch is live.
+	{
+		CUIRect Row;
+		Left.HSplitTop(24.0f, &Row, &Left);
+		Left.HSplitTop(4.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			static CButtonContainer s_aLanguageButtons[2];
+			const char *apLanguageNames[2] = {"English", "Deutsch"};
+			const char *apLanguageFiles[2] = {"", "languages/german.txt"};
+			const float Gap = 4.0f;
+			const float Width = (Row.w - Gap) / 2.0f;
+			for(int i = 0; i < 2; ++i)
+			{
+				CUIRect Choice;
+				Row.VSplitLeft(Width, &Choice, &Row);
+				if(i < 1)
+					Row.VSplitLeft(Gap, nullptr, &Row);
+				const bool Active = i == 0 ? g_Config.m_ClLanguagefile[0] == '\0' : str_comp(g_Config.m_ClLanguagefile, apLanguageFiles[i]) == 0;
+				if(Ui()->DoFeXButton(&s_aLanguageButtons[i], Choice, nullptr, apLanguageNames[i], Active, false, true, 8.5f))
+				{
+					str_copy(g_Config.m_ClLanguagefile, apLanguageFiles[i]);
+					GameClient()->OnLanguageChange();
+				}
+			}
+		}
+	}
+
+	{
+		CUIRect Hint;
+		Left.HSplitTop(20.0f, &Hint, &Left);
+		Left.HSplitTop(4.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Hint))
+			Ui()->DoLabel(&Hint, Localize("FeX is translated into English and German for now."), 8.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, Hint.w));
+	}
+
+	Left.HSplitTop(6.0f, nullptr, &Left);
 	FeXSection(Ui(), &Left, Theme, Localize("FAST INPUT"), s_ScrollRegion);
 
 	{

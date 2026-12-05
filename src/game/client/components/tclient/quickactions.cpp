@@ -11,6 +11,7 @@
 
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
+#include <game/localization.h>
 
 #include <algorithm>
 
@@ -979,7 +980,7 @@ void CQuickActions::RenderWheel()
 		Graphics()->SetColor(1.0f, 0.2f, 0.2f, 0.35f);
 		Graphics()->DrawCircle(Center.x, Center.y, Radius + 12.0f, 64);
 		Graphics()->QuadsEnd();
-		Ui()->DoLabel(&Hint, "press again to confirm", 11.0f, TEXTALIGN_MC);
+		Ui()->DoLabel(&Hint, TCLocalize("press again to confirm"), 11.0f, TEXTALIGN_MC);
 	}
 }
 
@@ -1005,7 +1006,7 @@ void CQuickActions::RenderPalette()
 	if(vFiltered.empty())
 	{
 		CUIRect Empty = {Panel.x + 10.0f, Panel.y + 60.0f, Panel.w - 20.0f, 20.0f};
-		Ui()->DoLabel(&Empty, "no match", 12.0f, TEXTALIGN_ML);
+		Ui()->DoLabel(&Empty, TCLocalize("no match"), 12.0f, TEXTALIGN_ML);
 	}
 }
 

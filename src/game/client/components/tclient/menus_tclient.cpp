@@ -3077,7 +3077,7 @@ void CMenus::RenderSettingsTClientQuickActions(CUIRect MainView)
 
 	char aBuf[CQuickActions::MAX_STEP + 128];
 	CUIRect Head = {Right.x, Right.y, Right.w, 24.0f};
-	str_format(aBuf, sizeof(aBuf), "%s  -  %d steps", Action.m_aLabel, (int)Action.m_vSteps.size());
+	str_format(aBuf, sizeof(aBuf), TCLocalize("%s  -  %d steps"), Action.m_aLabel, (int)Action.m_vSteps.size());
 	Ui()->DoLabel(&Head, aBuf, 14.0f, TEXTALIGN_ML);
 
 	for(int i = 0; i < (int)Action.m_vSteps.size() && i < 10; i++)
@@ -3159,7 +3159,7 @@ void CMenus::RenderSettingsTClientPasswords(CUIRect MainView)
 	str_format(aBuf, sizeof(aBuf), "%s  (%s)", Entry.m_aName, Entry.m_aLabel);
 	Ui()->DoLabel(&Head, aBuf, 14.0f, TEXTALIGN_ML);
 	CUIRect Pass = {Right.x, Right.y + 26.0f, Right.w, 20.0f};
-	str_format(aBuf, sizeof(aBuf), "password: %s", Entry.m_aPassword);
+	str_format(aBuf, sizeof(aBuf), TCLocalize("password: %s"), Entry.m_aPassword);
 	Ui()->DoLabel(&Pass, aBuf, 11.0f, TEXTALIGN_ML);
 
 	CUIRect Buttons = {Right.x, Right.y + 56.0f, Right.w, 24.0f};
@@ -3202,7 +3202,7 @@ void CMenus::RenderSettingsTClientPasswords(CUIRect MainView)
 	if(s_aSuggested[0])
 	{
 		CUIRect Sug = {Right.x, Buttons2.y + 34.0f, Right.w, 20.0f};
-		str_format(aBuf, sizeof(aBuf), "suggested (copied): %s", s_aSuggested);
+		str_format(aBuf, sizeof(aBuf), TCLocalize("suggested (copied): %s"), s_aSuggested);
 		Ui()->DoLabel(&Sug, aBuf, 10.0f, TEXTALIGN_ML);
 	}
 }
