@@ -687,6 +687,8 @@ public:
 	bool IsInit() const { return m_IsInit; }
 
 	bool IsActive() const { return m_MenuActive; }
+	/** True while the FeX ClickGUI overlay owns the screen and the input. */
+	bool IsClickGuiOpen() const;
 	void SetActive(bool Active);
 
 	void OnInterfacesInit(CGameClient *pClient) override;

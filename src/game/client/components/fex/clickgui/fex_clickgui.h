@@ -25,6 +25,9 @@ class CFeXClickGui
 {
 public:
 	bool IsOpen() const { return m_Open; }
+	bool SearchActive() const { return m_Search.IsActive(); }
+	/** Adopts an external `fex_clickgui` change without rewriting the config. */
+	void SyncConfig();
 	void Toggle();
 	void Close();
 

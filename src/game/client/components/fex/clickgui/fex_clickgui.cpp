@@ -128,11 +128,14 @@ namespace
 		pUi->RenderFeXFontIcon(Rect, Open ? FontIcon::CHEVRON_DOWN : FontIcon::CHEVRON_RIGHT, std::min(Rect.h, 9.0f), Color);
 	}
 
-	bool ContainsNoCase(const char *pHaystack, const char *pNeedle)
-	{
-		return pNeedle[0] == '\0' || str_find_nocase(pHaystack, pNeedle) != nullptr;
-	}
 } // namespace
+
+void CFeXClickGui::SyncConfig()
+{
+	// Assign the flag directly instead of calling Toggle: a config change is not
+	// a click, and Toggle would write the value straight back.
+	m_Open = g_Config.m_FexClickGui != 0;
+}
 
 void CFeXClickGui::Toggle()
 {
@@ -411,12 +414,10 @@ void CFeXClickGui::DoModule(CUi *pUi, CScrollRegion &Scroll, CUIRect &Content, c
 
 void CFeXClickGui::Render(CUi *pUi, const CUIRect &Screen)
 {
-	// The config variable is the single source of truth, so `fex_clickgui 1` from
-	// the console or a bind opens the panel exactly like F7 does.
-	if(g_Config.m_FexClickGui != 0 && !m_Open)
-		Toggle();
-	else if(g_Config.m_FexClickGui == 0 && m_Open)
-		Close();
+	// In game the HUD leaves its own world-space screen mapping behind, while
+	// the UI measures and hit-tests in its 600-high space. Restore that mapping
+	// before anything is drawn or clicked.
+	pUi->MapScreen();
 
 	const float Reveal = OpenAmount(&m_CloseButton, m_Open);
 	if(Reveal <= 0.001f)

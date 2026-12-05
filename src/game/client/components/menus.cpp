@@ -2371,10 +2371,17 @@ bool CMenus::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 	return true;
 }
 
+bool CMenus::IsClickGuiOpen() const
+{
+	return m_ClickGui.IsOpen();
+}
+
 bool CMenus::OnInput(const IInput::CEvent &Event)
 {
-	// Escape key is always handled to activate/deactivate menu
-	if((Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE) || IsActive())
+	// Escape key is always handled to activate/deactivate menu. While the FeX
+	// ClickGUI is open it owns every event, so a click on a module cannot also
+	// fire a weapon or start a movement bind behind the panel.
+	if((Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE) || IsActive() || IsClickGuiOpen())
 	{
 		Ui()->OnInput(Event);
 		return true;
@@ -2443,7 +2450,10 @@ void CMenus::OnRender()
 	}
 
 	// FeX ClickGUI: an overlay that also has to work while the menu is closed in
-	// game, so it is toggled before the inactive-menu early return below.
+	// game, so it is toggled before the inactive-menu early return below. The
+	// config variable is the single source of truth, so `fex_clickgui 1` from the
+	// console or a bind opens the panel exactly like F7 does.
+	m_ClickGui.SyncConfig();
 	if(Input()->KeyPress(KEY_F7) && !GameClient()->m_GameConsole.IsActive() && !GameClient()->m_Chat.IsActive() && !Ui()->IsPopupOpen())
 		m_ClickGui.Toggle();
 	const bool ClickGuiOpen = m_ClickGui.IsOpen();
@@ -2486,7 +2496,8 @@ void CMenus::OnRender()
 	if(g_Config.m_Debug)
 		Ui()->DebugRender(2.0f, Ui()->Screen()->h - 12.0f);
 
-	if(ClickGuiOpen && (Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE))))
+	// While the search field is focused, escape belongs to the text input.
+	if(ClickGuiOpen && !m_ClickGui.SearchActive() && (Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE))))
 		m_ClickGui.Close();
 	else if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 		SetActive(false);
