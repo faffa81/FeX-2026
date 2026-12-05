@@ -1,8 +1,10 @@
 #include "duel.h"
 
 #include <base/str.h>
+#include <base/time.h>
 
 #include <engine/client.h>
+#include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
 
@@ -13,10 +15,28 @@
 
 namespace
 {
-	ColorRGBA DuelPanelColor() { return ColorRGBA(0.05f, 0.06f, 0.08f, 0.94f); }
-	ColorRGBA DuelRowColor() { return ColorRGBA(0.14f, 0.15f, 0.18f, 0.8f); }
-	ColorRGBA DuelAccentColor() { return ColorRGBA(0.20f, 0.46f, 0.80f, 0.92f); }
-	ColorRGBA DuelDangerColor() { return ColorRGBA(0.55f, 0.15f, 0.16f, 0.92f); }
+	// The same red the ClickGUI paints its panel with, so the 1v1 surface reads
+	// as part of the client instead of a separate tool window.
+	ColorRGBA Accent() { return ColorRGBA(0.91f, 0.16f, 0.22f, 1.0f); }
+	ColorRGBA AccentDeep() { return ColorRGBA(0.52f, 0.04f, 0.10f, 1.0f); }
+
+	void CenterRect(CUIRect &Rect, float Width, float Height)
+	{
+		Rect.x += (Rect.w - Width) * 0.5f;
+		Rect.y += (Rect.h - Height) * 0.5f;
+		Rect.w = Width;
+		Rect.h = Height;
+	}
+
+	void DrawText(CUi *pUi, const CUIRect &Rect, const char *pText, float Size, int Align, float Alpha)
+	{
+		SLabelProperties Props;
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, Alpha));
+		Props.m_MaxWidth = Rect.w;
+		Props.m_EllipsisAtEnd = true;
+		Props.m_EnableWidthCheck = false;
+		pUi->DoLabel(&Rect, pText, Size, Align, Props);
+	}
 } // namespace
 
 CDuel::CDuel()
@@ -25,8 +45,10 @@ CDuel::CDuel()
 	{
 		m_aScore[Side] = 0;
 		m_aDown[Side] = false;
+		m_aPresent[Side] = 0;
 	}
 	m_Armed = false;
+	m_DownSince = -1.0;
 	m_Winner = -1;
 	m_PanelOpen = false;
 	m_SelectedMember = 0;
@@ -75,6 +97,7 @@ void CDuel::Start()
 	m_aScore[SIDE_OWN] = m_aScore[SIDE_ENEMY] = 0;
 	m_Winner = -1;
 	m_Armed = false;
+	m_DownSince = -1.0;
 	g_Config.m_FexDuelEnable = 1;
 	Announce(Localize("1v1: the match started"));
 }
@@ -82,6 +105,8 @@ void CDuel::Start()
 void CDuel::Stop()
 {
 	g_Config.m_FexDuelEnable = 0;
+	m_Armed = false;
+	m_DownSince = -1.0;
 	Announce(Localize("1v1: the match stopped"));
 }
 
@@ -90,6 +115,7 @@ void CDuel::ResetScores()
 	m_aScore[SIDE_OWN] = m_aScore[SIDE_ENEMY] = 0;
 	m_Winner = -1;
 	m_Armed = false;
+	m_DownSince = -1.0;
 	Announce(Localize("1v1: the score was reset"));
 }
 
@@ -150,6 +176,7 @@ void CDuel::Resolve()
 			else if(Team != ClientTeam)
 				SameTeam = false;
 		}
+		m_aPresent[Side] = Present;
 		// A side is down for the round once every member present on the server
 		// is frozen. With a teammate set, both also have to share a real team.
 		m_aDown[Side] = Present > 0 && Down == Present && (Present < 2 || (SameTeam && Team > TEAM_FLOCK));
@@ -164,7 +191,10 @@ void CDuel::OnUpdate()
 	Resolve();
 
 	if(!IsRunning())
+	{
+		m_DownSince = -1.0;
 		return;
+	}
 
 	const int Max = std::max(1, g_Config.m_FexDuelMaxScore);
 	for(int Side = 0; Side < NUM_SIDES; Side++)
@@ -176,7 +206,10 @@ void CDuel::OnUpdate()
 	}
 
 	if(m_Winner >= 0 || g_Config.m_FexDuelFreezeMode == 0)
+	{
+		m_DownSince = -1.0;
 		return;
+	}
 
 	const bool OwnDown = m_aDown[SIDE_OWN];
 	const bool EnemyDown = m_aDown[SIDE_ENEMY];
@@ -184,14 +217,32 @@ void CDuel::OnUpdate()
 	{
 		// Both sides are back up, so the next freeze can score again.
 		m_Armed = true;
+		m_DownSince = -1.0;
 		return;
 	}
 	if(!m_Armed || (OwnDown && EnemyDown))
+	{
+		m_DownSince = -1.0;
+		return;
+	}
+
+	// The frozen side loses the round only after it stayed down for the whole
+	// delay, so a spawn freeze or a short freeze does not hand out a point.
+	const double Now = (double)time_get() / (double)time_freq();
+	if(m_DownSince < 0.0)
+	{
+		m_DownSince = Now;
+		return;
+	}
+	if(Now - m_DownSince < std::clamp(g_Config.m_FexDuelDelay, 0, 30))
 		return;
 
-	// The frozen side loses the round, so the other side gets the point.
-	Award(OwnDown ? SIDE_ENEMY : SIDE_OWN);
+	const int Winner = OwnDown ? SIDE_ENEMY : SIDE_OWN;
+	m_DownSince = -1.0;
 	m_Armed = false;
+	// A side that is not on the server cannot win a round it did not play.
+	if(m_aPresent[Winner] > 0)
+		Award(Winner);
 }
 
 void CDuel::Award(int Side)
@@ -214,22 +265,8 @@ void CDuel::Award(int Side)
 	}
 }
 
-void CDuel::TogglePanel()
+void CDuel::CloseNameInput()
 {
-	m_PanelOpen = !m_PanelOpen;
-	if(m_PanelOpen && Client()->State() == IClient::STATE_ONLINE && !GameClient()->m_Menus.IsActive())
-	{
-		// Opening it in game takes the mouse away from the aim, where it has no
-		// visible position. Start in the middle so the cursor is always seen.
-		const vec2 Mouse = Ui()->UpdatedMousePos();
-		Ui()->OnCursorMove(Graphics()->WindowWidth() * 0.5f - Mouse.x, Graphics()->WindowHeight() * 0.5f - Mouse.y);
-	}
-}
-
-void CDuel::ClosePanel()
-{
-	// A name field can still own the keyboard after the panel closes, which
-	// would swallow chat and console input, so release it here.
 	CLineInput *pInput = CLineInput::GetActiveInput();
 	for(int Member = 0; pInput != nullptr && Member < NUM_SLOTS; Member++)
 	{
@@ -239,23 +276,42 @@ void CDuel::ClosePanel()
 			break;
 		}
 	}
+}
+
+void CDuel::OpenPanel()
+{
+	if(m_PanelOpen)
+		return;
+	m_PanelOpen = true;
+	if(Client()->State() == IClient::STATE_ONLINE && !GameClient()->m_Menus.IsActive())
+	{
+		// Opening it in game takes the mouse away from the aim, where it has no
+		// visible position. Start in the middle so the cursor is always seen.
+		const vec2 Mouse = Ui()->UpdatedMousePos();
+		Ui()->OnCursorMove(Graphics()->WindowWidth() * 0.5f - Mouse.x, Graphics()->WindowHeight() * 0.5f - Mouse.y);
+	}
+}
+
+void CDuel::TogglePanel()
+{
+	if(m_PanelOpen)
+		ClosePanel();
+	else
+		OpenPanel();
+}
+
+void CDuel::ClosePanel()
+{
+	// A name field can still own the keyboard after the panel closes, which
+	// would swallow chat and console input, so release it here.
+	CloseNameInput();
 	m_PanelOpen = false;
 }
 
 bool CDuel::OnInput(const IInput::CEvent &Event)
 {
 	if(!m_PanelOpen)
-	{
-		if(!(Event.m_Flags & IInput::FLAG_PRESS))
-			return false;
-		const int Key = Input()->FindKeyByName(g_Config.m_FexDuelKey);
-		if(Key <= 0 || Event.m_Key != Key)
-			return false;
-		if(GameClient()->m_Menus.IsActive() || GameClient()->m_Menus.IsClickGuiOpen() || GameClient()->m_Chat.IsActive() || GameClient()->m_GameConsole.IsActive())
-			return false;
-		TogglePanel();
-		return true;
-	}
+		return false;
 
 	// The panel owns the keyboard and the mouse while it is open, so a click on
 	// a panel button never fires a weapon and typing never runs a bind.
@@ -297,6 +353,9 @@ void CDuel::OnStateChange(int NewState, int OldState)
 	m_aScore[SIDE_OWN] = m_aScore[SIDE_ENEMY] = 0;
 	m_Winner = -1;
 	m_Armed = false;
+	m_DownSince = -1.0;
+	if(m_PanelOpen)
+		CloseNameInput();
 	m_PanelOpen = false;
 }
 
@@ -322,58 +381,86 @@ void CDuel::FormatScore(char *pBuf, size_t Size) const
 		str_format(pBuf, Size, "%d : %d", m_aScore[SIDE_OWN], m_aScore[SIDE_ENEMY]);
 }
 
-void CDuel::RenderScore() const
+void CDuel::RenderScore()
 {
+	// The HUD draws in its own 300-high space; the UI measures in its 600-high
+	// one, so restore that mapping before placing the overlay under the timer.
+	Ui()->MapScreen();
 	const CUIRect Screen = *Ui()->Screen();
 	char aScore[64], aInfo[96];
 	FormatScore(aScore, sizeof(aScore));
+	const int Players = m_aPresent[SIDE_OWN] + m_aPresent[SIDE_ENEMY];
 
-	const float Width = 230.0f, Height = 44.0f;
+	if(m_Winner >= 0)
+		str_format(aInfo, sizeof(aInfo), Localize("%d players"), Players);
+	else if(g_Config.m_FexDuelFreezeMode != 0)
+		str_format(aInfo, sizeof(aInfo), Localize("First to %d · %d players · %ds delay"), std::max(1, g_Config.m_FexDuelMaxScore), Players, std::clamp(g_Config.m_FexDuelDelay, 0, 30));
+	else
+		str_format(aInfo, sizeof(aInfo), Localize("First to %d · %d players"), std::max(1, g_Config.m_FexDuelMaxScore), Players);
+
+	const float Width = 224.0f, Height = 36.0f;
 	CUIRect Box = {Screen.Center().x - Width / 2.0f, 26.0f, Width, Height};
-	Box.Draw(ColorRGBA(0.05f, 0.06f, 0.08f, 0.72f), IGraphics::CORNER_ALL, 8.0f);
+	Box.Draw(ColorRGBA(0.05f, 0.02f, 0.03f, 0.62f), IGraphics::CORNER_ALL, 9.0f);
+
+	CUIRect Tint = Box;
+	Tint.HSplitTop(Box.h * 0.55f, &Tint, nullptr);
+	Tint.Draw(ColorRGBA(Accent().r, Accent().g, Accent().b, 0.18f), IGraphics::CORNER_T, 9.0f);
+
+	CUIRect Line = Box;
+	Line.h = 1.0f;
+	Line.x += 9.0f;
+	Line.w -= 18.0f;
+	Line.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f), IGraphics::CORNER_NONE, 0.0f);
 
 	CUIRect Score, Info;
-	Box.HSplitTop(26.0f, &Score, &Box);
-	Box.HSplitTop(18.0f, &Info, &Box);
-	if(m_Winner >= 0)
-		str_format(aInfo, sizeof(aInfo), "%s", Localize("1v1 match"));
-	else
-		str_format(aInfo, sizeof(aInfo), Localize("First to %d to win"), std::max(1, g_Config.m_FexDuelMaxScore));
-
-	Ui()->DoLabel(&Score, aScore, 16.0f, TEXTALIGN_MC);
-	Ui()->DoLabel(&Info, aInfo, 8.0f, TEXTALIGN_MC);
+	Box.HSplitTop(23.0f, &Score, &Info);
+	DrawText(Ui(), Score, aScore, 14.0f, TEXTALIGN_MC, 0.96f);
+	DrawText(Ui(), Info, aInfo, 7.0f, TEXTALIGN_MC, 0.55f);
 }
 
-bool CDuel::DoButton(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Accent, bool Danger)
+bool CDuel::DoButton(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Accent_, bool Danger)
 {
-	ColorRGBA Color = Accent ? DuelAccentColor() : Danger ? DuelDangerColor() : DuelRowColor();
-	if(pUi->MouseHovered(&Rect))
-		Color = ColorRGBA(Color.r * 1.15f, Color.g * 1.15f, Color.b * 1.15f, Color.a);
+	const bool Hovered = pUi->HotItem() == pId;
+	ColorRGBA Fill = Accent_ ? ColorRGBA(Accent().r, Accent().g, Accent().b, 0.82f) : Danger ? ColorRGBA(AccentDeep().r, AccentDeep().g, AccentDeep().b, 0.85f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.07f);
+	if(Hovered)
+		Fill = ColorRGBA(std::min(1.0f, Fill.r + 0.10f), std::min(1.0f, Fill.g + 0.10f), std::min(1.0f, Fill.b + 0.10f), std::min(1.0f, Fill.a + 0.06f));
 
-	Rect.Draw(Color, IGraphics::CORNER_ALL, 5.0f);
-	CUIRect Label = Rect;
-	pUi->DoLabel(&Label, pLabel, 9.0f, TEXTALIGN_MC);
+	Rect.Draw(Fill, IGraphics::CORNER_ALL, 5.0f);
+	DrawText(pUi, Rect, pLabel, 8.0f, TEXTALIGN_MC, Accent_ || Danger ? 0.98f : 0.80f);
 	return pUi->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
 }
 
 bool CDuel::DoToggle(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Value)
 {
-	Rect.Draw(DuelRowColor(), IGraphics::CORNER_ALL, 5.0f);
+	const bool Hovered = pUi->HotItem() == pId;
+	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Hovered ? 0.09f : 0.05f), IGraphics::CORNER_ALL, 5.0f);
 
-	CUIRect Label = Rect, Track, Knob;
-	Label.VSplitRight(46.0f, &Label, &Track);
-	Track.Margin(4.0f, &Track);
-	Track.h = std::min(Track.h, 16.0f);
-	Track.y = Rect.y + (Rect.h - Track.h) * 0.5f;
-	Track.Draw(ColorRGBA(0.08f, 0.09f, 0.11f, 1.0f), IGraphics::CORNER_ALL, 8.0f);
-
-	Knob = Track;
-	Knob.w = Track.w * 0.5f;
-	Knob.x = Value ? Track.x + Track.w - Knob.w : Track.x;
-	Knob.Draw(Value ? ColorRGBA(0.30f, 0.72f, 0.92f, 1.0f) : ColorRGBA(0.55f, 0.57f, 0.60f, 1.0f), IGraphics::CORNER_ALL, 7.0f);
-
-	pUi->DoLabel(&Label, pLabel, 9.0f, TEXTALIGN_ML);
+	CUIRect Label = Rect, Track;
+	Label.VSplitRight(34.0f, &Label, &Track);
+	CenterRect(Track, 30.0f, 14.0f);
+	pUi->RenderFeXToggle(Track, Value ? 1.0f : 0.0f, Hovered ? 1.0f : 0.0f, 1.0f);
+	DrawText(pUi, Label, pLabel, 7.5f, TEXTALIGN_ML, 0.72f);
 	return pUi->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
+}
+
+int CDuel::DoStepper(CUi *pUi, const void *pMinusId, const void *pPlusId, const CUIRect &Rect, const char *pLabel, const char *pValue)
+{
+	CUIRect Label, Row = Rect, Minus, Value, Plus;
+	Row.VSplitLeft(Row.w - 92.0f, &Label, &Row);
+	DrawText(pUi, Label, pLabel, 7.5f, TEXTALIGN_ML, 0.62f);
+	Row.VSplitLeft(22.0f, &Minus, &Row);
+	Row.VSplitLeft(3.0f, nullptr, &Row);
+	Row.VSplitLeft(40.0f, &Value, &Row);
+	Row.VSplitLeft(3.0f, nullptr, &Row);
+	Row.VSplitLeft(22.0f, &Plus, &Row);
+
+	int Step = 0;
+	if(DoButton(pUi, pMinusId, Minus, "-"))
+		Step = -1;
+	DrawText(pUi, Value, pValue, 8.0f, TEXTALIGN_MC, 0.85f);
+	if(DoButton(pUi, pPlusId, Plus, "+"))
+		Step = 1;
+	return Step;
 }
 
 void CDuel::RenderPanel(CUi *pUi)
@@ -381,126 +468,209 @@ void CDuel::RenderPanel(CUi *pUi)
 	if(!m_PanelOpen)
 		return;
 
+	// The panel is drawn after the menu, which may have left another screen
+	// mapping behind. Map explicitly so it is always centred and sized in the
+	// same 600-high space as the ClickGUI.
+	pUi->MapScreen();
 	const CUIRect Screen = *pUi->Screen();
-	CUIRect Panel = {Screen.Center().x - 250.0f, Screen.Center().y - 240.0f, 500.0f, 480.0f};
-	Panel.Draw(DuelPanelColor(), IGraphics::CORNER_ALL, 12.0f);
+	const float Width = 470.0f, Height = 262.0f;
+	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f, Width, Height};
+
+	CUIRect Shadow = Panel;
+	Shadow.x -= 2.0f;
+	Shadow.y += 3.0f;
+	Shadow.w += 4.0f;
+	Shadow.h += 4.0f;
+	Shadow.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.35f), IGraphics::CORNER_ALL, 16.0f);
+
+	pUi->RenderFeXGlass(Panel, 14.0f, EUiGlassSurface::PANEL);
+
+	// Same red gradient recipe as the ClickGUI: a lit red top half, a deep red
+	// bottom half and one hairline, so both overlays read as one family.
+	CUIRect Upper = Panel, Lower;
+	Upper.HSplitTop(Panel.h * 0.55f, &Upper, &Lower);
+	Upper.Draw(ColorRGBA(Accent().r, Accent().g, Accent().b, 0.15f), IGraphics::CORNER_T, 14.0f);
+	Lower.Draw(ColorRGBA(AccentDeep().r, AccentDeep().g, AccentDeep().b, 0.12f), IGraphics::CORNER_B, 14.0f);
+
+	CUIRect Hairline = Panel;
+	Hairline.x += 14.0f;
+	Hairline.w -= 28.0f;
+	Hairline.h = 1.0f;
+	Hairline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.22f), IGraphics::CORNER_NONE, 0.0f);
 
 	CUIRect Content = Panel;
-	Content.Margin(14.0f, &Content);
+	Content.Margin(12.0f, &Content);
 
-	CUIRect Row;
-	Content.HSplitTop(22.0f, &Row, &Content);
-	pUi->DoLabel(&Row, Localize("FeX 1v1"), 16.0f, TEXTALIGN_ML);
-	Content.HSplitTop(4.0f, nullptr, &Content);
-
-	Content.HSplitTop(30.0f, &Row, &Content);
-	char aBuf[128];
-	FormatScore(aBuf, sizeof(aBuf));
-	pUi->DoLabel(&Row, aBuf, 18.0f, TEXTALIGN_MC);
-
-	Content.HSplitTop(14.0f, &Row, &Content);
-	if(IsRunning())
-		str_format(aBuf, sizeof(aBuf), Localize("First to %d to win"), std::max(1, g_Config.m_FexDuelMaxScore));
-	else
-		str_format(aBuf, sizeof(aBuf), "%s", Localize("The match is not running"));
-	pUi->DoLabel(&Row, aBuf, 8.0f, TEXTALIGN_MC);
-	Content.HSplitTop(6.0f, nullptr, &Content);
+	CUIRect Header, Body;
+	Content.HSplitTop(24.0f, &Header, &Body);
+	Body.HSplitTop(6.0f, nullptr, &Body);
 
 	{
-		CUIRect StartRect, ResetRect;
-		Content.HSplitTop(24.0f, &Row, &Content);
-		Row.VSplitMid(&StartRect, &ResetRect, 8.0f);
-		if(DoButton(pUi, &m_StartButton, StartRect, IsRunning() ? Localize("Stop the match") : Localize("Start the match"), IsRunning()))
+		CUIRect Mark, Title, Close;
+		Header.VSplitLeft(20.0f, &Mark, &Header);
+		Header.VSplitLeft(7.0f, nullptr, &Header);
+		Header.VSplitRight(20.0f, &Title, &Close);
+		CenterRect(Mark, 20.0f, 20.0f);
+		Mark.Draw(ColorRGBA(Accent().r, Accent().g, Accent().b, 0.92f), IGraphics::CORNER_ALL, 6.0f);
+		DrawText(pUi, Mark, "F", 11.0f, TEXTALIGN_MC, 1.0f);
+		DrawText(pUi, Title, Localize("FeX 1v1"), 11.0f, TEXTALIGN_ML, 0.95f);
+
+		CenterRect(Close, 18.0f, 18.0f);
+		const bool CloseHot = pUi->HotItem() == &m_CloseButton;
+		Close.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, CloseHot ? 0.14f : 0.06f), IGraphics::CORNER_ALL, 5.0f);
+		pUi->RenderFeXFontIcon(Close, FontIcon::XMARK, 8.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f));
+		if(pUi->DoButtonLogic(&m_CloseButton, 0, &Close, BUTTONFLAG_LEFT))
+			ClosePanel();
+	}
+
+	CUIRect Left, Right;
+	Body.VSplitLeft(252.0f, &Left, &Right);
+	Right.VSplitLeft(10.0f, nullptr, &Right);
+
+	// ------------------------------------------------------------------ names
+	{
+		CUIRect LabelRow;
+		Left.HSplitTop(11.0f, &LabelRow, &Left);
+		DrawText(pUi, LabelRow, Localize("Players"), 7.5f, TEXTALIGN_ML, 0.45f);
+		Left.HSplitTop(3.0f, nullptr, &Left);
+
+		for(int Member = 0; Member < NUM_SLOTS; Member++)
 		{
-			if(IsRunning())
-				Stop();
-			else
-				Start();
+			CUIRect Row;
+			Left.HSplitTop(22.0f, &Row, &Left);
+			Left.HSplitTop(3.0f, nullptr, &Left);
+			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f), IGraphics::CORNER_ALL, 5.0f);
+
+			CUIRect RowInner = Row;
+			RowInner.HMargin(6.0f, &RowInner);
+			CUIRect Label, Edit, Pick;
+			RowInner.VSplitLeft(72.0f, &Label, &RowInner);
+			RowInner.VSplitRight(34.0f, &Edit, &Pick);
+			Edit.w -= 4.0f;
+			Pick.Margin(2.0f, &Pick);
+
+			DrawText(pUi, Label, MemberLabel(Member), 7.0f, TEXTALIGN_ML, 0.58f);
+			m_aNameInputs[Member].SetBuffer(MemberName(Member), MemberNameSize(Member));
+			static const CFeXInputColorFunction s_InputColor;
+			pUi->DoEditBox(&m_aNameInputs[Member], &Edit, 8.0f, IGraphics::CORNER_ALL, {}, &s_InputColor);
+			if(DoButton(pUi, &m_aMemberButtons[Member], Pick, Localize("pick"), m_SelectedMember == Member))
+				m_SelectedMember = Member;
 		}
-		if(DoButton(pUi, &m_ResetButton, ResetRect, Localize("Reset the score"), false, true))
-			ResetScores();
-	}
-	Content.HSplitTop(6.0f, nullptr, &Content);
 
-	for(int Member = 0; Member < NUM_SLOTS; Member++)
-	{
-		Content.HSplitTop(22.0f, &Row, &Content);
-		CUIRect Label, Pick, Edit;
-		Row.VSplitLeft(96.0f, &Label, &Row);
-		Row.VSplitRight(40.0f, &Edit, &Pick);
-		Edit.w -= 4.0f;
-		Pick.Margin(2.0f, &Pick);
-		pUi->DoLabel(&Label, MemberLabel(Member), 8.0f, TEXTALIGN_ML);
-		m_aNameInputs[Member].SetBuffer(MemberName(Member), MemberNameSize(Member));
-		pUi->DoEditBox(&m_aNameInputs[Member], &Edit, 9.0f);
-		if(DoButton(pUi, &m_aMemberButtons[Member], Pick, Localize("pick"), m_SelectedMember == Member))
-			m_SelectedMember = Member;
-		Content.HSplitTop(3.0f, nullptr, &Content);
-	}
-	Content.HSplitTop(3.0f, nullptr, &Content);
+		Left.HSplitTop(6.0f, nullptr, &Left);
+		CUIRect Hint;
+		Left.HSplitTop(10.0f, &Hint, &Left);
+		DrawText(pUi, Hint, Localize("Pick a player for the selected name"), 7.0f, TEXTALIGN_ML, 0.40f);
+		Left.HSplitTop(2.0f, nullptr, &Left);
 
-	Content.HSplitTop(14.0f, &Row, &Content);
-	str_format(aBuf, sizeof(aBuf), Localize("Pick a player for %s"), MemberLabel(m_SelectedMember));
-	pUi->DoLabel(&Row, aBuf, 8.0f, TEXTALIGN_ML);
-
-	int Rows = 0;
-	for(int ClientId = 0; ClientId < MAX_CLIENTS && Rows < 6; ClientId++)
-	{
-		const CGameClient::CClientData &Client = GameClient()->m_aClients[ClientId];
-		if(!Client.m_Active || Client.m_Spec || Client.m_aName[0] == '\0')
-			continue;
-
-		Content.HSplitTop(18.0f, &Row, &Content);
-		str_format(aBuf, sizeof(aBuf), "%s   (team %d)", Client.m_aName, GameClient()->m_Teams.Team(ClientId));
-		if(DoButton(pUi, &m_aPlayerButtons[Rows], Row, aBuf, str_comp(MemberName(m_SelectedMember), Client.m_aName) == 0))
+		int Rows = 0;
+		char aBuf[160];
+		for(int ClientId = 0; ClientId < MAX_CLIENTS && Rows < 4; ClientId++)
 		{
-			char *pTarget = MemberName(m_SelectedMember);
-			if(str_comp(pTarget, Client.m_aName) == 0)
-				pTarget[0] = '\0';
-			else
-				str_copy(pTarget, Client.m_aName, MemberNameSize(m_SelectedMember));
-			m_Armed = false;
+			const CGameClient::CClientData &Client = GameClient()->m_aClients[ClientId];
+			if(!Client.m_Active || Client.m_Spec || Client.m_aName[0] == '\0')
+				continue;
+
+			CUIRect Row;
+			Left.HSplitTop(16.0f, &Row, &Left);
+			Left.HSplitTop(2.0f, nullptr, &Left);
+			str_format(aBuf, sizeof(aBuf), "%s   (team %d)", Client.m_aName, GameClient()->m_Teams.Team(ClientId));
+			if(DoButton(pUi, &m_aPlayerButtons[Rows], Row, aBuf, str_comp(MemberName(m_SelectedMember), Client.m_aName) == 0))
+			{
+				char *pTarget = MemberName(m_SelectedMember);
+				if(str_comp(pTarget, Client.m_aName) == 0)
+					pTarget[0] = '\0';
+				else
+					str_copy(pTarget, Client.m_aName, MemberNameSize(m_SelectedMember));
+				m_Armed = false;
+				m_DownSince = -1.0;
+			}
+			Rows++;
 		}
-		Rows++;
+		if(Rows == 0)
+		{
+			CUIRect Row;
+			Left.HSplitTop(16.0f, &Row, &Left);
+			DrawText(pUi, Row, Localize("No players on this server"), 7.0f, TEXTALIGN_ML, 0.35f);
+		}
 	}
-	if(Rows == 0)
+
+	// ---------------------------------------------------------------- match
 	{
-		Content.HSplitTop(18.0f, &Row, &Content);
-		pUi->DoLabel(&Row, Localize("No players on this server"), 8.0f, TEXTALIGN_ML);
+		CUIRect ScoreCard, Info;
+		Right.HSplitTop(44.0f, &ScoreCard, &Right);
+		Right.HSplitTop(6.0f, nullptr, &Right);
+		ScoreCard.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.28f), IGraphics::CORNER_ALL, 8.0f);
+		ScoreCard.HSplitTop(27.0f, &ScoreCard, &Info);
+
+		char aBuf[128];
+		FormatScore(aBuf, sizeof(aBuf));
+		DrawText(pUi, ScoreCard, aBuf, 16.0f, TEXTALIGN_MC, 0.98f);
+		if(IsRunning())
+			str_format(aBuf, sizeof(aBuf), Localize("First to %d"), std::max(1, g_Config.m_FexDuelMaxScore));
+		else
+			str_format(aBuf, sizeof(aBuf), "%s", Localize("The match is not running"));
+		DrawText(pUi, Info, aBuf, 7.0f, TEXTALIGN_MC, 0.5f);
+
+		{
+			CUIRect Buttons, StartRect, Reset;
+			Right.HSplitTop(22.0f, &Buttons, &Right);
+			Buttons.VSplitMid(&StartRect, &Reset, 6.0f);
+			if(DoButton(pUi, &m_StartButton, StartRect, IsRunning() ? Localize("Stop") : Localize("Start"), !IsRunning()))
+			{
+				if(IsRunning())
+					Stop();
+				else
+					Start();
+			}
+			if(DoButton(pUi, &m_ResetButton, Reset, Localize("Reset"), false, true))
+				ResetScores();
+		}
+		Right.HSplitTop(5.0f, nullptr, &Right);
+
+		{
+			CUIRect Row;
+			Right.HSplitTop(22.0f, &Row, &Right);
+			char aValue[16];
+			str_format(aValue, sizeof(aValue), "%d", g_Config.m_FexDuelMaxScore);
+			const int Step = DoStepper(pUi, &m_MinusButton, &m_PlusButton, Row, Localize("Points to win"), aValue);
+			if(Step != 0)
+				g_Config.m_FexDuelMaxScore = std::clamp(g_Config.m_FexDuelMaxScore + Step, 1, 100);
+		}
+		Right.HSplitTop(4.0f, nullptr, &Right);
+
+		{
+			CUIRect Row;
+			Right.HSplitTop(22.0f, &Row, &Right);
+			char aValue[16];
+			str_format(aValue, sizeof(aValue), Localize("%d s"), std::clamp(g_Config.m_FexDuelDelay, 0, 30));
+			const int Step = DoStepper(pUi, &m_DelayMinusButton, &m_DelayPlusButton, Row, Localize("Point delay"), aValue);
+			if(Step != 0)
+			{
+				g_Config.m_FexDuelDelay = std::clamp(g_Config.m_FexDuelDelay + Step, 0, 30);
+				m_Armed = false;
+				m_DownSince = -1.0;
+			}
+		}
+		Right.HSplitTop(4.0f, nullptr, &Right);
+
+		{
+			CUIRect Row;
+			Right.HSplitTop(22.0f, &Row, &Right);
+			if(DoToggle(pUi, &m_FreezeButton, Row, Localize("Point when a side stays frozen"), g_Config.m_FexDuelFreezeMode != 0))
+			{
+				g_Config.m_FexDuelFreezeMode = g_Config.m_FexDuelFreezeMode != 0 ? 0 : 1;
+				m_Armed = false;
+				m_DownSince = -1.0;
+			}
+		}
+		Right.HSplitTop(3.0f, nullptr, &Right);
+
+		{
+			CUIRect Row;
+			Right.HSplitTop(22.0f, &Row, &Right);
+			if(DoToggle(pUi, &m_HudButton, Row, Localize("Show the score on screen"), g_Config.m_FexDuelHud != 0))
+				g_Config.m_FexDuelHud = g_Config.m_FexDuelHud != 0 ? 0 : 1;
+		}
 	}
-	Content.HSplitTop(6.0f, nullptr, &Content);
-
-	{
-		CUIRect Label, Minus, Value, Plus;
-		Content.HSplitTop(22.0f, &Row, &Content);
-		Row.VSplitLeft(150.0f, &Label, &Row);
-		pUi->DoLabel(&Label, Localize("Points to win"), 8.0f, TEXTALIGN_ML);
-		Row.VSplitLeft(Row.w - 94.0f, nullptr, &Row);
-		Row.VSplitLeft(22.0f, &Minus, &Row);
-		Row.VSplitLeft(4.0f, nullptr, &Row);
-		Row.VSplitLeft(42.0f, &Value, &Row);
-		Row.VSplitLeft(4.0f, nullptr, &Row);
-		Row.VSplitLeft(22.0f, &Plus, &Row);
-		if(DoButton(pUi, &m_MinusButton, Minus, "-"))
-			g_Config.m_FexDuelMaxScore = std::clamp(g_Config.m_FexDuelMaxScore - 1, 1, 100);
-		str_format(aBuf, sizeof(aBuf), "%d", g_Config.m_FexDuelMaxScore);
-		pUi->DoLabel(&Value, aBuf, 10.0f, TEXTALIGN_MC);
-		if(DoButton(pUi, &m_PlusButton, Plus, "+"))
-			g_Config.m_FexDuelMaxScore = std::clamp(g_Config.m_FexDuelMaxScore + 1, 1, 100);
-		Content.HSplitTop(5.0f, nullptr, &Content);
-	}
-
-	Content.HSplitTop(22.0f, &Row, &Content);
-	if(DoToggle(pUi, &m_FreezeButton, Row, Localize("Point when a side is frozen in a team"), g_Config.m_FexDuelFreezeMode != 0))
-		g_Config.m_FexDuelFreezeMode = g_Config.m_FexDuelFreezeMode != 0 ? 0 : 1;
-	Content.HSplitTop(5.0f, nullptr, &Content);
-
-	Content.HSplitTop(22.0f, &Row, &Content);
-	if(DoToggle(pUi, &m_HudButton, Row, Localize("Show the score on screen"), g_Config.m_FexDuelHud != 0))
-		g_Config.m_FexDuelHud = g_Config.m_FexDuelHud != 0 ? 0 : 1;
-	Content.HSplitTop(6.0f, nullptr, &Content);
-
-	Content.HSplitTop(24.0f, &Row, &Content);
-	if(DoButton(pUi, &m_CloseButton, Row, Localize("Close")))
-		ClosePanel();
 }

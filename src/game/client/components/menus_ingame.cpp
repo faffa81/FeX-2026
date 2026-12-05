@@ -1002,13 +1002,14 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	};
 	static EServerControlTab s_ControlPage = EServerControlTab::SETTINGS;
 
-	// render background
+	// One FeX card holds the tab row, the vote list and the action bar. The old
+	// full-width strip of tabbar colour above the page was the leftover UI that
+	// showed through the new surface.
 	CUIRect Bottom, RconExtension, TabBar, Button;
-	MainView.HSplitTop(20.0f, &Bottom, &MainView);
-	Bottom.Draw(ms_ColorTabbarActive, IGraphics::CORNER_NONE, 0.0f);
-	MainView.HSplitTop(20.0f, &TabBar, &MainView);
 	Ui()->RenderFeXCard(MainView, 12.0f);
 	MainView.Margin(10.0f, &MainView);
+	MainView.HSplitTop(24.0f, &TabBar, &MainView);
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
 
 	if(Client()->RconAuthed())
 		MainView.HSplitBottom(90.0f, &MainView, &RconExtension);
@@ -1016,16 +1017,16 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	// tab bar
 	TabBar.VSplitLeft(TabBar.w / 3, &Button, &TabBar);
 	static CButtonContainer s_Button0;
-	if(DoButton_MenuTab(&s_Button0, Localize("Change settings"), s_ControlPage == EServerControlTab::SETTINGS, &Button, IGraphics::CORNER_NONE))
+	if(DoButton_MenuTab(&s_Button0, Localize("Change settings"), s_ControlPage == EServerControlTab::SETTINGS, &Button, IGraphics::CORNER_NONE, &m_aAnimatorsBigPage[BIG_TAB_CONTROL_SETTINGS]))
 		s_ControlPage = EServerControlTab::SETTINGS;
 
 	TabBar.VSplitMid(&Button, &TabBar);
 	static CButtonContainer s_Button1;
-	if(DoButton_MenuTab(&s_Button1, Localize("Kick player"), s_ControlPage == EServerControlTab::KICKVOTE, &Button, IGraphics::CORNER_NONE))
+	if(DoButton_MenuTab(&s_Button1, Localize("Kick player"), s_ControlPage == EServerControlTab::KICKVOTE, &Button, IGraphics::CORNER_NONE, &m_aAnimatorsBigPage[BIG_TAB_CONTROL_KICK]))
 		s_ControlPage = EServerControlTab::KICKVOTE;
 
 	static CButtonContainer s_Button2;
-	if(DoButton_MenuTab(&s_Button2, Localize("Move player to spectators"), s_ControlPage == EServerControlTab::SPECVOTE, &TabBar, IGraphics::CORNER_NONE))
+	if(DoButton_MenuTab(&s_Button2, Localize("Move player to spectators"), s_ControlPage == EServerControlTab::SPECVOTE, &TabBar, IGraphics::CORNER_NONE, &m_aAnimatorsBigPage[BIG_TAB_CONTROL_SPEC]))
 		s_ControlPage = EServerControlTab::SPECVOTE;
 
 	// render page
@@ -1043,7 +1044,8 @@ void CMenus::RenderServerControl(CUIRect MainView)
 		Ui()->SetActiveItem(&m_FilterInput);
 		m_FilterInput.SelectAll();
 	}
-	bool Searching = Ui()->DoEditBox_Search(&m_FilterInput, &QuickSearch, 14.0f, !Ui()->IsPopupOpen() && !GameClient()->m_GameConsole.IsActive());
+	static const CFeXInputColorFunction s_VoteInputColor;
+	bool Searching = Ui()->DoEditBox_Search(&m_FilterInput, &QuickSearch, 14.0f, !Ui()->IsPopupOpen() && !GameClient()->m_GameConsole.IsActive(), &s_VoteInputColor);
 
 	// vote menu
 	bool Call = false;
@@ -1059,7 +1061,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	Bottom.VSplitRight(120.0f, &Bottom, &Button);
 
 	static CButtonContainer s_CallVoteButton;
-	if(DoButton_Menu(&s_CallVoteButton, Localize("Call vote"), 0, &Button) || Call)
+	if(Ui()->DoFeXButton(&s_CallVoteButton, Button, FontIcon::COMMENT, Localize("Call vote"), false, true, true, 9.5f) || Call)
 	{
 		if(s_ControlPage == EServerControlTab::SETTINGS)
 		{
@@ -1104,7 +1106,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 		Ui()->SetActiveItem(&m_CallvoteReasonInput);
 		m_CallvoteReasonInput.SelectAll();
 	}
-	Ui()->DoEditBox(&m_CallvoteReasonInput, &Reason, 14.0f);
+	Ui()->DoEditBox(&m_CallvoteReasonInput, &Reason, 14.0f, IGraphics::CORNER_ALL, {}, &s_VoteInputColor);
 
 	// vote option loading indicator
 	if(s_ControlPage == EServerControlTab::SETTINGS && GameClient()->m_Voting.IsReceivingOptions())
@@ -1131,7 +1133,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 		Bottom.VSplitLeft(120.0f, &Button, &Bottom);
 
 		static CButtonContainer s_ForceVoteButton;
-		if(DoButton_Menu(&s_ForceVoteButton, Localize("Force vote"), 0, &Button))
+		if(Ui()->DoFeXButton(&s_ForceVoteButton, Button, FontIcon::FORWARD_FAST, Localize("Force vote"), false, true, true, 9.0f))
 		{
 			if(s_ControlPage == EServerControlTab::SETTINGS)
 			{
@@ -1164,7 +1166,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 			Bottom.VSplitRight(10.0f, &Bottom, nullptr);
 			Bottom.VSplitRight(120.0f, nullptr, &Button);
 			static CButtonContainer s_RemoveVoteButton;
-			if(DoButton_Menu(&s_RemoveVoteButton, Localize("Remove"), 0, &Button))
+			if(Ui()->DoFeXButton(&s_RemoveVoteButton, Button, FontIcon::TRASH, Localize("Remove"), false, false, true, 9.0f))
 				GameClient()->m_Voting.RemovevoteOption(m_CallvoteSelectedOption);
 
 			// add vote
@@ -1182,7 +1184,7 @@ void CMenus::RenderServerControl(CUIRect MainView)
 			Bottom.VSplitRight(10.0f, &Bottom, nullptr);
 			Bottom.VSplitRight(120.0f, &Bottom, &Button);
 			static CButtonContainer s_AddVoteButton;
-			if(DoButton_Menu(&s_AddVoteButton, Localize("Add"), 0, &Button))
+			if(Ui()->DoFeXButton(&s_AddVoteButton, Button, FontIcon::PLUS, Localize("Add"), false, false, true, 9.0f))
 				if(!s_VoteDescriptionInput.IsEmpty() && !s_VoteCommandInput.IsEmpty())
 					GameClient()->m_Voting.AddvoteOption(s_VoteDescriptionInput.GetString(), s_VoteCommandInput.GetString());
 
@@ -1402,34 +1404,70 @@ void CMenus::SortGhostlist()
 
 void CMenus::RenderGhost(CUIRect MainView)
 {
-	// render background
 	Ui()->RenderFeXCard(MainView, 12.0f);
+	MainView.Margin(12.0f, &MainView);
 
-	MainView.HSplitTop(10.0f, nullptr, &MainView);
-	MainView.HSplitBottom(5.0f, &MainView, nullptr);
-	MainView.VSplitLeft(5.0f, nullptr, &MainView);
-	MainView.VSplitRight(5.0f, &MainView, nullptr);
-
-	CUIRect Headers, Status;
-	CUIRect View = MainView;
-
-	View.HSplitTop(17.0f, &Headers, &View);
-	View.HSplitBottom(28.0f, &View, &Status);
-
-	// split of the scrollbar
-	Headers.Draw(ColorRGBA(1, 1, 1, 0.25f), IGraphics::CORNER_T, 5.0f);
-	Headers.VSplitRight(20.0f, &Headers, nullptr);
-
-	class CColumn
+	int NumActivated = 0;
+	int NumFailed = 0;
+	for(const CGhostItem &Ghost : m_vGhosts)
 	{
-	public:
-		const char *m_pCaption;
-		int m_Id;
-		int m_Sort;
-		float m_Width;
-		CUIRect m_Rect;
-	};
+		if(Ghost.Active())
+			NumActivated++;
+		if(Ghost.m_Failed)
+			NumFailed++;
+	}
+	const int NumGhosts = (int)m_vGhosts.size();
 
+	CUIRect Header, Meta, Columns, List, Status;
+	auto CenterIn = [](CUIRect &Rect, float Width, float Height) {
+		Rect.x += (Rect.w - Width) * 0.5f;
+		Rect.y += (Rect.h - Height) * 0.5f;
+		Rect.w = Width;
+		Rect.h = Height;
+	};
+	MainView.HSplitTop(34.0f, &Header, &MainView);
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
+	MainView.HSplitTop(18.0f, &Columns, &MainView);
+	MainView.HSplitTop(4.0f, nullptr, &MainView);
+	MainView.HSplitBottom(32.0f, &MainView, &Status);
+	MainView.HSplitBottom(6.0f, &MainView, nullptr);
+	List = MainView;
+
+	// --------------------------------------------------------------- headline
+	{
+		CUIRect Title, Folder, Refresh;
+		Header.VSplitRight(120.0f, &Header, &Folder);
+		Header.VSplitRight(6.0f, &Header, nullptr);
+		Header.VSplitRight(30.0f, &Header, &Refresh);
+
+		Header.HSplitTop(20.0f, &Title, &Meta);
+		Ui()->DoLabel(&Title, Localize("Ghosts"), 18.0f, TEXTALIGN_ML);
+		char aMeta[192];
+		str_format(aMeta, sizeof(aMeta), Localize("%d ghosts · %d active · %s"), NumGhosts, NumActivated, GameClient()->Map()->BaseName());
+		Ui()->DoLabel(&Meta, aMeta, 9.0f, TEXTALIGN_ML);
+
+		CenterIn(Refresh, 26.0f, 26.0f);
+		static CButtonContainer s_ReloadButton;
+		if(Ui()->DoFeXButton(&s_ReloadButton, Refresh, FontIcon::ARROW_ROTATE_RIGHT, nullptr, false, false, true, 10.0f) ||
+			Input()->KeyPress(KEY_F5) || (Input()->KeyPress(KEY_R) && Input()->ModifierIsPressed()))
+		{
+			GameClient()->m_Ghost.UnloadAll();
+			GhostlistPopulate();
+		}
+		GameClient()->m_Tooltips.DoToolTip(&s_ReloadButton, &Refresh, Localize("Reload the ghost list"));
+
+		CenterIn(Folder, 120.0f, 26.0f);
+		static CButtonContainer s_DirectoryButton;
+		if(Ui()->DoFeXButton(&s_DirectoryButton, Folder, FontIcon::FOLDER_OPEN, Localize("Ghosts directory"), false, false, true, 8.0f))
+		{
+			char aBuf[IO_MAX_PATH_LENGTH];
+			Storage()->GetCompletePath(IStorage::TYPE_SAVE, "ghosts", aBuf, sizeof(aBuf));
+			Storage()->CreateFolder("ghosts", IStorage::TYPE_SAVE);
+			Client()->ViewFile(aBuf);
+		}
+	}
+
+	// ---------------------------------------------------------------- columns
 	enum
 	{
 		COL_ACTIVE = 0,
@@ -1437,28 +1475,33 @@ void CMenus::RenderGhost(CUIRect MainView)
 		COL_TIME,
 		COL_DATE,
 	};
-
-	static CColumn s_aCols[] = {
-		{"", -1, GHOST_SORT_NONE, 2.0f, {0}},
-		{"", COL_ACTIVE, GHOST_SORT_NONE, 30.0f, {0}},
-		{Localizable("Name"), COL_NAME, GHOST_SORT_NAME, 200.0f, {0}},
-		{Localizable("Time"), COL_TIME, GHOST_SORT_TIME, 90.0f, {0}},
-		{Localizable("Date"), COL_DATE, GHOST_SORT_DATE, 150.0f, {0}},
+	struct CColumn
+	{
+		const char *m_pCaption;
+		int m_Id;
+		int m_Sort;
+		float m_Width;
+		CUIRect m_Rect;
 	};
+	static CColumn s_aCols[] = {
+		{"", -1, GHOST_SORT_NONE, 26.0f, {}},
+		{Localizable("Name"), COL_NAME, GHOST_SORT_NAME, 0.0f, {}},
+		{Localizable("Time"), COL_TIME, GHOST_SORT_TIME, 90.0f, {}},
+		{Localizable("Date"), COL_DATE, GHOST_SORT_DATE, 150.0f, {}},
+	};
+	const int NumCols = (int)std::size(s_aCols);
 
-	int NumCols = std::size(s_aCols);
+	// The name column takes whatever the fixed columns leave over, so the table
+	// still fits when the panel is narrow.
+	s_aCols[COL_NAME].m_Width = std::max(120.0f, Columns.w - s_aCols[COL_ACTIVE].m_Width - s_aCols[COL_TIME].m_Width - s_aCols[COL_DATE].m_Width - (NumCols - 1) * 4.0f);
 
-	// do layout
 	for(int i = 0; i < NumCols; i++)
 	{
-		Headers.VSplitLeft(s_aCols[i].m_Width, &s_aCols[i].m_Rect, &Headers);
-
-		if(i + 1 < NumCols)
-			Headers.VSplitLeft(2, nullptr, &Headers);
+		Columns.VSplitLeft(s_aCols[i].m_Width, &s_aCols[i].m_Rect, &Columns);
+		Columns.VSplitLeft(4.0f, nullptr, &Columns);
 	}
 
-	// do headers
-	for(const auto &Col : s_aCols)
+	for(const CColumn &Col : s_aCols)
 	{
 		if(DoButton_GridHeader(&Col.m_Id, Localize(Col.m_pCaption), g_Config.m_GhSort == Col.m_Sort, &Col.m_Rect))
 		{
@@ -1469,200 +1512,163 @@ void CMenus::RenderGhost(CUIRect MainView)
 				else
 					g_Config.m_GhSortOrder = 0;
 				g_Config.m_GhSort = Col.m_Sort;
-
 				SortGhostlist();
 			}
 		}
 	}
 
-	View.Draw(ColorRGBA(0, 0, 0, 0.15f), 0, 0);
-
-	const int NumGhosts = m_vGhosts.size();
-	int NumFailed = 0;
-	int NumActivated = 0;
+	// ------------------------------------------------------------------- list
 	static int s_SelectedIndex = 0;
 	static CListBox s_ListBox;
-	s_ListBox.DoStart(17.0f, NumGhosts, 1, 3, s_SelectedIndex, &View, false);
+	s_ListBox.DoStart(22.0f, NumGhosts, 1, 3, s_SelectedIndex, &List, false);
 
 	for(int i = 0; i < NumGhosts; i++)
 	{
-		const CGhostItem *pGhost = &m_vGhosts[i];
+		CGhostItem *pGhost = &m_vGhosts[i];
 		const CListboxItem Item = s_ListBox.DoNextItem(pGhost);
-
-		if(pGhost->m_Failed)
-			NumFailed++;
-		if(pGhost->Active())
-			NumActivated++;
-
 		if(!Item.m_Visible)
 			continue;
 
-		ColorRGBA Color = ColorRGBA(1.0f, 1.0f, 1.0f);
-		if(pGhost->m_Own)
-			Color = color_cast<ColorRGBA>(ColorHSLA(0.33f, 1.0f, 0.75f));
+		// A faint stripe keeps long lists readable without boxing every row.
+		if((i % 2) == 1)
+			Item.m_Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.025f), IGraphics::CORNER_ALL, 5.0f);
 
+		CUIRect Row = Item.m_Rect;
+		Row.VSplitRight(s_ListBox.ScrollbarWidth(), &Row, nullptr);
+		CUIRect Active, Label;
+
+		Row.VSplitLeft(s_aCols[COL_ACTIVE].m_Width, &Active, &Row);
+		Row.VSplitLeft(4.0f, nullptr, &Row);
+		CenterIn(Active, 7.0f, 7.0f);
 		if(pGhost->m_Failed)
-			Color = ColorRGBA(0.6f, 0.6f, 0.6f, 1.0f);
+			Active.Draw(ColorRGBA(0.5f, 0.5f, 0.5f, 0.7f), IGraphics::CORNER_ALL, 3.5f);
+		else if(pGhost->Active())
+			Active.Draw(ColorRGBA(0.91f, 0.16f, 0.22f, 0.95f), IGraphics::CORNER_ALL, 3.5f);
+		else
+			Active.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f), IGraphics::CORNER_ALL, 3.5f);
 
-		TextRender()->TextColor(Color.WithAlpha(pGhost->HasFile() ? 1.0f : 0.5f));
+		Row.VSplitLeft(s_aCols[COL_NAME].m_Width, &Label, &Row);
+		Row.VSplitLeft(4.0f, nullptr, &Row);
 
-		for(int c = 0; c < NumCols; c++)
+		ColorRGBA NameColor = pGhost->m_Failed ? ColorRGBA(0.6f, 0.6f, 0.6f, 1.0f) : pGhost->m_Own ? color_cast<ColorRGBA>(ColorHSLA(0.33f, 0.85f, 0.72f)) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.92f);
+		NameColor.a *= pGhost->HasFile() ? 1.0f : 0.65f;
 		{
-			CUIRect Button;
-			Button.x = s_aCols[c].m_Rect.x;
-			Button.y = Item.m_Rect.y;
-			Button.h = Item.m_Rect.h;
-			Button.w = s_aCols[c].m_Rect.w;
-
-			int Id = s_aCols[c].m_Id;
-
-			if(Id == COL_ACTIVE)
-			{
-				if(pGhost->Active())
-				{
-					Graphics()->WrapClamp();
-					Graphics()->TextureSet(GameClient()->m_EmoticonsSkin.m_aSpriteEmoticons[(SPRITE_OOP + 7) - SPRITE_OOP]);
-					Graphics()->QuadsBegin();
-					IGraphics::CQuadItem QuadItem(Button.x + Button.w / 2, Button.y + Button.h / 2, 20.0f, 20.0f);
-					Graphics()->QuadsDraw(&QuadItem, 1);
-
-					Graphics()->QuadsEnd();
-					Graphics()->WrapNormal();
-				}
-			}
-			else if(Id == COL_NAME)
-			{
-				Ui()->DoLabel(&Button, pGhost->m_aPlayer, 12.0f, TEXTALIGN_ML);
-			}
-			else if(Id == COL_TIME)
-			{
-				char aBuf[64];
-				str_time(pGhost->m_Time / 10, ETimeFormat::HOURS_CENTISECS, aBuf, sizeof(aBuf));
-				Ui()->DoLabel(&Button, aBuf, 12.0f, TEXTALIGN_ML);
-			}
-			else if(Id == COL_DATE)
-			{
-				char aBuf[64];
-				str_timestamp_ex(pGhost->m_Date, aBuf, sizeof(aBuf), TimestampFormat::SPACE);
-				Ui()->DoLabel(&Button, aBuf, 12.0f, TEXTALIGN_ML);
-			}
+			SLabelProperties Props;
+			Props.SetColor(NameColor);
+			Props.m_MaxWidth = Label.w;
+			Props.m_EllipsisAtEnd = true;
+			Props.m_EnableWidthCheck = false;
+			Ui()->DoLabel(&Label, pGhost->m_aPlayer, 12.0f, TEXTALIGN_ML, Props);
 		}
 
-		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+		Row.VSplitLeft(s_aCols[COL_TIME].m_Width, &Label, &Row);
+		Row.VSplitLeft(4.0f, nullptr, &Row);
+		char aBuf[64];
+		str_time(pGhost->m_Time / 10, ETimeFormat::HOURS_CENTISECS, aBuf, sizeof(aBuf));
+		SLabelProperties TimeProps;
+		TimeProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.62f));
+		Ui()->DoLabel(&Label, aBuf, 12.0f, TEXTALIGN_ML, TimeProps);
+
+		Row.VSplitLeft(s_aCols[COL_DATE].m_Width, &Label, &Row);
+		str_timestamp_ex(pGhost->m_Date, aBuf, sizeof(aBuf), TimestampFormat::SPACE);
+		TimeProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f));
+		Ui()->DoLabel(&Label, aBuf, 12.0f, TEXTALIGN_ML, TimeProps);
 	}
 
 	s_SelectedIndex = s_ListBox.DoEnd();
+	s_SelectedIndex = std::clamp(s_SelectedIndex, -1, NumGhosts - 1);
 
-	Status.Draw(ColorRGBA(1, 1, 1, 0.25f), IGraphics::CORNER_B, 5.0f);
-	Status.Margin(5.0f, &Status);
+	if(NumGhosts == 0)
+	{
+		CUIRect Empty;
+		List.HSplitTop(60.0f, &Empty, nullptr);
+		Ui()->DoLabel(&Empty, Localize("No ghosts saved for this map yet."), 11.0f, TEXTALIGN_MC);
+	}
+
+	// ----------------------------------------------------------------- status
+	Status.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.045f), IGraphics::CORNER_ALL, 8.0f);
+	Status.Margin(4.0f, &Status);
+
+	CGhostItem *pGhost = s_SelectedIndex >= 0 && s_SelectedIndex < NumGhosts ? &m_vGhosts[s_SelectedIndex] : nullptr;
+	CGhostItem *pOwnGhost = GetOwnGhost();
+	const bool Recording = GameClient()->m_Ghost.GhostRecorder()->IsRecording();
 
 	CUIRect Button;
-	Status.VSplitLeft(25.0f, &Button, &Status);
+	const float ButtonWidth = 118.0f;
+	Status.VSplitLeft(ButtonWidth, &Button, &Status);
 
-	static CButtonContainer s_ReloadButton;
-	static CButtonContainer s_DirectoryButton;
-	static CButtonContainer s_ActivateAll;
-
-	if(Ui()->DoButton_FontIcon(&s_ReloadButton, FontIcon::ARROW_ROTATE_RIGHT, 0, &Button, BUTTONFLAG_LEFT) || Input()->KeyPress(KEY_F5) || (Input()->KeyPress(KEY_R) && Input()->ModifierIsPressed()))
+	if(pGhost != nullptr && !pGhost->m_Failed && pGhost->HasFile())
 	{
-		GameClient()->m_Ghost.UnloadAll();
-		GhostlistPopulate();
-	}
-
-	Status.VSplitLeft(5.0f, &Button, &Status);
-	Status.VSplitLeft(175.0f, &Button, &Status);
-	if(DoButton_Menu(&s_DirectoryButton, Localize("Ghosts directory"), 0, &Button))
-	{
-		char aBuf[IO_MAX_PATH_LENGTH];
-		Storage()->GetCompletePath(IStorage::TYPE_SAVE, "ghosts", aBuf, sizeof(aBuf));
-		Storage()->CreateFolder("ghosts", IStorage::TYPE_SAVE);
-		Client()->ViewFile(aBuf);
-	}
-
-	Status.VSplitLeft(5.0f, &Button, &Status);
-	if(NumGhosts - NumFailed > 0)
-	{
-		Status.VSplitLeft(175.0f, &Button, &Status);
-		bool ActivateAll = ((NumGhosts - NumFailed) != NumActivated) && GameClient()->m_Ghost.FreeSlots();
-
-		const char *pActionText = ActivateAll ? Localize("Activate all") : Localize("Deactivate all");
-		if(DoButton_Menu(&s_ActivateAll, pActionText, 0, &Button))
-		{
-			for(int i = 0; i < NumGhosts; i++)
-			{
-				CGhostItem *pGhost = &m_vGhosts[i];
-				if(pGhost->m_Failed || (ActivateAll && pGhost->m_Slot != -1))
-					continue;
-
-				if(ActivateAll)
-				{
-					if(!GameClient()->m_Ghost.FreeSlots())
-						break;
-
-					pGhost->m_Slot = GameClient()->m_Ghost.Load(pGhost->m_aFilename);
-					if(pGhost->m_Slot == -1)
-						pGhost->m_Failed = true;
-				}
-				else
-				{
-					GameClient()->m_Ghost.UnloadAll();
-					pGhost->m_Slot = -1;
-				}
-			}
-		}
-	}
-
-	if(s_SelectedIndex == -1 || s_SelectedIndex >= (int)m_vGhosts.size())
-		return;
-
-	CGhostItem *pGhost = &m_vGhosts[s_SelectedIndex];
-
-	CGhostItem *pOwnGhost = GetOwnGhost();
-	int ReservedSlots = !pGhost->m_Own && !(pOwnGhost && pOwnGhost->Active());
-	if(!pGhost->m_Failed && pGhost->HasFile() && (pGhost->Active() || GameClient()->m_Ghost.FreeSlots() > ReservedSlots))
-	{
-		Status.VSplitRight(120.0f, &Status, &Button);
-
+		const int ReservedSlots = !pGhost->m_Own && !(pOwnGhost && pOwnGhost->Active());
+		const bool CanToggle = pGhost->Active() || GameClient()->m_Ghost.FreeSlots() > ReservedSlots;
 		static CButtonContainer s_GhostButton;
-		const char *pText = pGhost->Active() ? Localize("Deactivate") : Localize("Activate");
-		if(DoButton_Menu(&s_GhostButton, pText, 0, &Button) || s_ListBox.WasItemActivated())
+		if(Ui()->DoFeXButton(&s_GhostButton, Button, pGhost->Active() ? FontIcon::STOP : FontIcon::PLAY, pGhost->Active() ? Localize("Deactivate") : Localize("Activate"), pGhost->Active(), true, true, 8.5f) || (CanToggle && s_ListBox.WasItemActivated()))
 		{
 			if(pGhost->Active())
 			{
 				GameClient()->m_Ghost.Unload(pGhost->m_Slot);
 				pGhost->m_Slot = -1;
 			}
-			else
+			else if(CanToggle)
 			{
 				pGhost->m_Slot = GameClient()->m_Ghost.Load(pGhost->m_aFilename);
 				if(pGhost->m_Slot == -1)
 					pGhost->m_Failed = true;
 			}
 		}
-		Status.VSplitRight(5.0f, &Status, nullptr);
 	}
+	Status.VSplitLeft(5.0f, nullptr, &Status);
 
-	Status.VSplitRight(120.0f, &Status, &Button);
-
-	static CButtonContainer s_DeleteButton;
-	if(DoButton_Menu(&s_DeleteButton, Localize("Delete"), 0, &Button))
+	if(pGhost != nullptr)
 	{
-		if(pGhost->Active())
-			GameClient()->m_Ghost.Unload(pGhost->m_Slot);
-		DeleteGhostItem(s_SelectedIndex);
-		s_SelectedIndex = std::min(s_SelectedIndex, (int)m_vGhosts.size() - 1);
-		return;
-	}
-
-	Status.VSplitRight(5.0f, &Status, nullptr);
-
-	bool Recording = GameClient()->m_Ghost.GhostRecorder()->IsRecording();
-	if(!pGhost->HasFile() && !Recording && pGhost->Active())
-	{
+		Status.VSplitLeft(ButtonWidth, &Button, &Status);
 		static CButtonContainer s_SaveButton;
-		Status.VSplitRight(120.0f, &Status, &Button);
-		if(DoButton_Menu(&s_SaveButton, Localize("Save"), 0, &Button))
-			GameClient()->m_Ghost.SaveGhost(pGhost);
+		if(!pGhost->HasFile() && !Recording && pGhost->Active())
+		{
+			if(Ui()->DoFeXButton(&s_SaveButton, Button, FontIcon::FILE, Localize("Save"), false, false, true, 8.5f))
+				GameClient()->m_Ghost.SaveGhost(pGhost);
+		}
+		Status.VSplitLeft(5.0f, nullptr, &Status);
+
+		Status.VSplitLeft(ButtonWidth, &Button, &Status);
+		static CButtonContainer s_DeleteButton;
+		if(Ui()->DoFeXButton(&s_DeleteButton, Button, FontIcon::TRASH, Localize("Delete"), false, false, true, 8.5f))
+		{
+			if(pGhost->Active())
+				GameClient()->m_Ghost.Unload(pGhost->m_Slot);
+			DeleteGhostItem(s_SelectedIndex);
+			s_SelectedIndex = std::min(s_SelectedIndex, (int)m_vGhosts.size() - 1);
+		}
+	}
+
+	if(NumGhosts - NumFailed > 0)
+	{
+		Status.VSplitRight(130.0f, &Status, &Button);
+		const bool ActivateAll = ((NumGhosts - NumFailed) != NumActivated) && GameClient()->m_Ghost.FreeSlots();
+		static CButtonContainer s_ActivateAll;
+		if(Ui()->DoFeXButton(&s_ActivateAll, Button, FontIcon::LAYER_GROUP, ActivateAll ? Localize("Activate all") : Localize("Deactivate all"), false, ActivateAll, true, 8.0f))
+		{
+			for(int i = 0; i < NumGhosts; i++)
+			{
+				CGhostItem *pItem = &m_vGhosts[i];
+				if(pItem->m_Failed || (ActivateAll && pItem->m_Slot != -1))
+					continue;
+
+				if(ActivateAll)
+				{
+					if(!GameClient()->m_Ghost.FreeSlots())
+						break;
+					pItem->m_Slot = GameClient()->m_Ghost.Load(pItem->m_aFilename);
+					if(pItem->m_Slot == -1)
+						pItem->m_Failed = true;
+				}
+				else
+				{
+					GameClient()->m_Ghost.UnloadAll();
+					pItem->m_Slot = -1;
+				}
+			}
+		}
 	}
 }
 

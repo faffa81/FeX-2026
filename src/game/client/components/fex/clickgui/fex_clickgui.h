@@ -33,6 +33,8 @@ public:
 	void CloseMenu() { m_MenuOpen = false; }
 	/** True once, after the menu's settings entry was chosen. */
 	bool ConsumeOpenSettingsRequest();
+	/** True once, after the 1v1 module asked for its panel. */
+	bool ConsumeOpenDuelRequest();
 	/** Adopts an external `fex_clickgui` change. */
 	void SyncConfig();
 	void Open();
@@ -51,7 +53,8 @@ private:
 	bool m_Initialised = false;
 	bool m_MenuOpen = false;
 	bool m_OpenSettingsRequested = false;
-	int m_SelectedCategory = (int)EFeXCategory::HUD;
+	bool m_OpenDuelRequested = false;
+	int m_SelectedCategory = (int)EFeXCategory::GAMEPLAY;
 	int m_LastCategory = -1;
 	bool m_aCategoryOpen[(int)EFeXCategory::NUM] = {true, true, true};
 	bool m_aModuleOpen[FeXModules::MAX_MODULES] = {};

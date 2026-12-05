@@ -758,6 +758,18 @@ public:
 		BIT_TAB_FAVORITE_COMMUNITY_5,
 		BIG_TAB_DEMOS,
 
+		// In-game pages. They get their own animators so hovering a tab in the
+		// escape menu eases like the offline browser tabs do.
+		BIG_TAB_GAME,
+		BIG_TAB_PLAYERS,
+		BIG_TAB_SERVER_INFO,
+		BIG_TAB_NETWORK,
+		BIG_TAB_GHOST,
+		BIG_TAB_CALLVOTE,
+		BIG_TAB_CONTROL_SETTINGS,
+		BIG_TAB_CONTROL_KICK,
+		BIG_TAB_CONTROL_SPEC,
+
 		BIG_TAB_LENGTH,
 	};
 

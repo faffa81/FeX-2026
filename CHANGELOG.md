@@ -9,11 +9,15 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
+- The 1v1 panel opens from the 1v1 module in the ClickGUI; F7 is no longer
+  bound. The panel is compact and uses the ClickGUI's red gradient.
 - A FeX 1v1 mode keeps a duel score with one or two names on each side: your own
-  name and an optional teammate, the enemy and an optional mate. The panel opens
-  with F7, sets the points needed to win, and freeze scoring gives a side the
-  point once the other side is frozen in a team. The score shows on screen, and
-  the names can be typed or picked from the players on the server.
+  name and an optional teammate, the enemy and an optional mate. The match is
+  started from the ClickGUI or the 1v1 panel, and freeze scoring gives a side
+  the point only after the other side stayed frozen in a team for the configurable
+  point delay (2 seconds by default), so a spawn freeze does not score. The score
+  sits under the timer with the number of tracked players, and the names can be
+  typed or picked from the players on the server.
 - FeX settings have a language switch for English and German, and the FeX
   pages, the ClickGUI, the dashboard and the TClient feature pages are
   translated into German. Other languages still show the English text on
@@ -116,6 +120,11 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Changed
 
+- In the escape menu the FeX frame now hugs the tab bar on the Game page and
+  expands to the full panel on the Players, Server info, Browser, Ghost, Call
+  vote and Settings pages, easing open and closed. Hovering those tabs animates
+  them like the offline browser tabs, and the Call vote page no longer shows a
+  strip of the old tab bar.
 - The server browser, LAN and favorites pages were rebuilt on one FeX layout: a
   page title above the list, the list and its status bar in separate cards, and
   labeled Filters, Info and Friends tabs. Server rows, sorted column headers and
@@ -154,6 +163,12 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Improved
 
+- The ClickGUI has a visible red scrollbar, a search field that matches the red
+  glass surface, and no stray rounded glow behind the panel. It opens on
+  Gameplay instead of an empty category.
+- The ghost page was rebuilt on the FeX card layout: a headline with the map and
+  ghost counts, sortable columns, striped rows with an active marker and FeX
+  buttons for activate, save, delete and activate all.
 - Pill switches share one geometry in the main-menu editor, the FeX settings
   pages and the ClickGUI: the knob keeps an equal gap to the track on every side
   at both ends of its travel, so it can no longer overlap the track.

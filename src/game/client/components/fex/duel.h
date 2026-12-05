@@ -15,13 +15,17 @@
  * A client-side score keeper for duels. Each side has up to two names, so a
  * duel can be played alone or with a teammate. Your own side follows the name
  * you set, or your local player while that name is empty. The names are picked
- * from the players on the server or typed, the win target is config, and the
- * scores only ever exist on this client: nothing is sent to the server.
+ * from the players on the server or typed, the win target and the point delay
+ * are config, and the scores only ever exist on this client: nothing is sent to
+ * the server.
  *
- * In freeze mode the component watches the two sides. A side is down once every
- * player of it that is present on the server is frozen (or out of the round),
- * and the other side gets the point. A side without a teammate does not need to
- * be in a team; once a teammate is set, both have to share a team. The point is
+ * The score only moves while a match is running, which is started from the
+ * panel or the ClickGUI. In freeze mode the component watches the two sides: a
+ * side is down once every player of it that is present on the server is frozen
+ * (or out of the round). It has to stay down for the configured delay before
+ * the other side gets the point, so a freeze at the start of a round or a short
+ * stun cannot score by accident. A side without a teammate does not need to be
+ * in a team; once a teammate is set, both have to share a team. The point is
  * given once per round: the match re-arms when both sides are back up.
  */
 class CDuel : public CComponent
@@ -47,6 +51,7 @@ public:
 
 	bool IsPanelOpen() const { return m_PanelOpen; }
 	bool IsRunning() const;
+	void OpenPanel();
 	void TogglePanel();
 	void ClosePanel();
 
@@ -69,6 +74,8 @@ private:
 
 	bool DoButton(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Accent = false, bool Danger = false);
 	bool DoToggle(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Value);
+	/** Returns -1 or +1 for the button that was pressed, 0 otherwise. */
+	int DoStepper(CUi *pUi, const void *pMinusId, const void *pPlusId, const CUIRect &Rect, const char *pLabel, const char *pValue);
 
 	/** Client id whose name matches, or -1 when nobody on the server has it. */
 	int FindClient(const char *pName) const;
@@ -77,12 +84,17 @@ private:
 	void Resolve();
 	void Announce(const char *pMessage) const;
 	void FormatScore(char *pBuf, size_t Size) const;
-	void RenderScore() const;
+	void RenderScore();
+	void CloseNameInput();
 
 	int m_aScore[NUM_SIDES];
 	/** True while every present member of the side is frozen in a shared team. */
 	bool m_aDown[NUM_SIDES];
+	/** How many members of the side are on the server right now. */
+	int m_aPresent[NUM_SIDES];
 	bool m_Armed;
+	/** When the currently down side started its delay, or -1 while it is up. */
+	double m_DownSince;
 	int m_Winner;
 	bool m_PanelOpen;
 	int m_SelectedMember;
@@ -93,6 +105,8 @@ private:
 	CButtonContainer m_aPlayerButtons[8];
 	CButtonContainer m_MinusButton;
 	CButtonContainer m_PlusButton;
+	CButtonContainer m_DelayMinusButton;
+	CButtonContainer m_DelayPlusButton;
 	CButtonContainer m_FreezeButton;
 	CButtonContainer m_HudButton;
 	CButtonContainer m_StartButton;

@@ -98,11 +98,17 @@ namespace
 		Ui.Fill(Upper, ColorRGBA(Red().r, Red().g, Red().b, 0.16f * Reveal), Rounding, IGraphics::CORNER_T);
 		Ui.Fill(Lower, ColorRGBA(RedDeep().r, RedDeep().g, RedDeep().b, 0.12f * Reveal), Rounding, IGraphics::CORNER_B);
 
-		// A soft glow in the top-left corner that breathes slowly. This is the
-		// part that keeps the panel from reading as a flat red rectangle.
+		// A soft red wash across the top that breathes slowly. It is a stack of
+		// wide bands with the panel's own corner radius, not one heavily rounded
+		// rectangle: the latter read as a floating capsule behind the panel.
 		const float Pulse = Dynamics ? 0.5f + 0.5f * std::sin(Time * 0.9f) : 0.5f;
-		const SFeXRect Glow(Panel.x + Panel.w * 0.04f, Panel.y + Panel.h * 0.02f, Panel.w * 0.42f, Panel.h * 0.34f);
-		Ui.Fill(Glow, ColorRGBA(Red().r, Red().g, Red().b, (0.06f + 0.05f * Pulse) * Reveal), 80.0f);
+		constexpr int WashBands = 10;
+		for(int Band = 0; Band < WashBands; Band++)
+		{
+			const float Top = Panel.h * 0.40f * (float)Band / (float)WashBands;
+			const SFeXRect Slice(Panel.x, Panel.y + Top, Panel.w, Panel.h * 0.40f / (float)WashBands);
+			Ui.Fill(Slice, ColorRGBA(Red().r, Red().g, Red().b, (0.075f - 0.0075f * Band) * (0.85f + 0.15f * Pulse) * Reveal), 0.0f);
+		}
 
 		// Moving sheen: one slanted band that travels across the panel once every
 		// few seconds. It is clipped to the panel, so the rounded corners stay.
@@ -195,6 +201,13 @@ bool CFeXClickGui::ConsumeOpenSettingsRequest()
 	return Requested;
 }
 
+bool CFeXClickGui::ConsumeOpenDuelRequest()
+{
+	const bool Requested = m_OpenDuelRequested;
+	m_OpenDuelRequested = false;
+	return Requested;
+}
+
 void CFeXClickGui::DoCategoryRail(CFeXUi &Ui, const SFeXRect &Rail, float Alpha)
 {
 	const float RowHeight = 38.0f;
@@ -277,6 +290,20 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 		if(m_Open && Ui.Button(pId, Row))
 		{
 			*Setting.m_pValue = *Setting.m_pValue ? 0 : 1;
+			Changed = true;
+		}
+		return Changed;
+	}
+
+	if(Setting.m_Type == EFeXSettingType::ACTION)
+	{
+		const bool Hovered = Ui.HotItem() == pId;
+		Ui.Fill(Row, ColorRGBA(Red().r, Red().g, Red().b, (Hovered ? 0.62f : 0.42f)), 6.0f);
+		Ui.Text(Row, Localize(Setting.m_pLabel), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f), 9.0f, TEXTALIGN_MC, Row.w, true));
+		if(m_Open && Ui.Button(pId, Row))
+		{
+			if(Setting.m_Action == EFeXAction::OPEN_DUEL)
+				m_OpenDuelRequested = true;
 			Changed = true;
 		}
 		return Changed;
@@ -492,17 +519,14 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient)
 		Ui.GlassText(Title, "FeX ClickGUI", 15.0f, TEXTALIGN_ML, ColorRGBA(1.0f, 1.0f, 1.0f, 0.97f * Reveal), ETextGlassStyle::FROSTED_GLASS, 0.7f);
 		Ui.Text(Subtitle, Localize("Every FeX feature in one place"), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Reveal), 7.5f, TEXTALIGN_ML, Subtitle.w, true));
 
+		// The search field is part of the red surface, not a grey pill on top of
+		// it: a dark inset, a red accent edge and a red magnifier. The old light
+		// fill read as an unstyled browser input in the middle of the header.
 		const SFeXRect SearchBox = Search.Centered(Search.w, 26.0f);
-		Ui.Fill(SearchBox, ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f * Reveal), 7.0f);
-		SFeXRect SearchInner = SearchBox.Shrunk(7.0f, 0.0f);
-		const SFeXRect SearchIcon = SearchInner.TakeLeft(11.0f);
-		SearchInner.TakeLeft(5.0f);
-		Ui.Icon(SearchIcon, FontIcon::MAGNIFYING_GLASS, 8.5f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Reveal));
+		const bool SearchHot = m_Search.IsActive();
+		Ui.Fill(SFeXRect(SearchBox.x, SearchBox.y + 5.0f, 2.0f, SearchBox.h - 10.0f), ColorRGBA(Red().r, Red().g, Red().b, (SearchHot ? 0.95f : 0.55f) * Reveal), 1.0f);
 		if(m_Open)
-		{
-			m_Search.SetEmptyText(Localize("Search modules"));
-			Ui.EditBox(&m_Search, SearchInner, 8.5f);
-		}
+			Ui.EditBox(&m_Search, SearchBox.Shrunk(4.0f, 0.0f), 8.5f);
 
 		MenuBox = MenuArea.Centered(26.0f, 26.0f);
 		const bool MenuHot = Ui.HotItem() == &m_MenuButton;

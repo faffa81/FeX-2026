@@ -131,6 +131,20 @@ public:
 		return ColorRGBA(1.0f, 1.0f, 1.0f, 0.5f);
 	}
 };
+/** FeX: dark inset used by the ClickGUI search field, so it belongs to the
+ *  red glass surface instead of reading as a stock light input. */
+class CFeXInputColorFunction : public IButtonColorFunction
+{
+public:
+	ColorRGBA GetColor(bool Active, bool Hovered) const override
+	{
+		if(Active)
+			return ColorRGBA(0.0f, 0.0f, 0.0f, 0.42f);
+		else if(Hovered)
+			return ColorRGBA(0.0f, 0.0f, 0.0f, 0.32f);
+		return ColorRGBA(0.0f, 0.0f, 0.0f, 0.24f);
+	}
+};
 class CScrollBarColorFunction : public IButtonColorFunction
 {
 public:
@@ -743,7 +757,7 @@ public:
 	 *
 	 * @return true if the value of the input field changed since the last call.
 	 */
-	bool DoEditBox(CLineInput *pLineInput, const CUIRect *pRect, float FontSize, int Corners = IGraphics::CORNER_ALL, const std::vector<STextColorSplit> &vColorSplits = {});
+	bool DoEditBox(CLineInput *pLineInput, const CUIRect *pRect, float FontSize, int Corners = IGraphics::CORNER_ALL, const std::vector<STextColorSplit> &vColorSplits = {}, const IButtonColorFunction *pColorFunction = nullptr);
 
 	/**
 	 * Creates an input field with a clear [x] button attached to it.
@@ -761,7 +775,7 @@ public:
 	 *
 	 * @return true if the value of the input field changed since the last call.
 	 */
-	bool DoClearableEditBox(CLineInput *pLineInput, const CUIRect *pRect, float FontSize, int Corners = IGraphics::CORNER_ALL, const std::vector<STextColorSplit> &vColorSplits = {});
+	bool DoClearableEditBox(CLineInput *pLineInput, const CUIRect *pRect, float FontSize, int Corners = IGraphics::CORNER_ALL, const std::vector<STextColorSplit> &vColorSplits = {}, const IButtonColorFunction *pColorFunction = nullptr);
 
 	/**
 	 * Creates an input field with a search icon and a clear [x] button attached to it.
@@ -779,7 +793,7 @@ public:
 	 *
 	 * @return true if the value of the input field changed since the last call.
 	 */
-	bool DoEditBox_Search(CLineInput *pLineInput, const CUIRect *pRect, float FontSize, bool HotkeyEnabled);
+	bool DoEditBox_Search(CLineInput *pLineInput, const CUIRect *pRect, float FontSize, bool HotkeyEnabled, const IButtonColorFunction *pColorFunction = nullptr);
 
 	int DoButton_Menu(CUIElement &UIElement, const CButtonContainer *pId, const std::function<const char *()> &GetTextLambda, const CUIRect *pRect, const SMenuButtonProperties &Props = {});
 	void DrawButton_FontIcon(const char *pText, const CUIRect *pRect, ColorRGBA Color, int Corners = IGraphics::CORNER_ALL, bool Enabled = true) const;

@@ -8,6 +8,11 @@
 #include <algorithm>
 #include <cmath>
 
+namespace
+{
+	const CFeXInputColorFunction s_FeXInputColor;
+} // namespace
+
 bool SFeXRect::Intersects(const SFeXRect &Other) const
 {
 	return x < Other.Right() && Right() > Other.x && y < Other.Bottom() && Bottom() > Other.y;
@@ -169,7 +174,7 @@ bool CFeXUi::EditBox(CLineInput *pLineInput, const SFeXRect &Rect, float FontSiz
 	if(!Rect.Valid())
 		return false;
 	CUIRect Native = Rect;
-	return m_pUi->DoEditBox_Search(pLineInput, &Native, FontSize, HotkeyEnabled);
+	return m_pUi->DoEditBox_Search(pLineInput, &Native, FontSize, HotkeyEnabled, &s_FeXInputColor);
 }
 
 SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
@@ -177,12 +182,17 @@ SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
 	CUIRect Native = Area;
 	CScrollRegionParams Params;
 	Params.m_ScrollUnit = ScrollUnit;
-	Params.m_ScrollbarMargin = 3.0f;
-	Params.m_SliderMinSize = 26.0f;
-	Params.m_RailBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f);
-	Params.m_SliderColor = ColorRGBA(0.91f, 0.16f, 0.22f, 0.75f);
-	Params.m_SliderColorHover = ColorRGBA(0.91f, 0.16f, 0.22f, 0.95f);
-	Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f);
+	// The rail is always visible on FeX lists, so a long module list reads as
+	// scrollable at a glance instead of only after the first wheel event.
+	Params.m_ForceShowScrollbar = true;
+	Params.m_ScrollbarThickness = 9.0f;
+	Params.m_ScrollbarMargin = 5.0f;
+	Params.m_SliderMinSize = 34.0f;
+	Params.m_ScrollbarBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f);
+	Params.m_RailBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f);
+	Params.m_SliderColor = ColorRGBA(0.91f, 0.16f, 0.22f, 0.85f);
+	Params.m_SliderColorHover = ColorRGBA(1.0f, 0.32f, 0.36f, 1.0f);
+	Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f);
 	m_Scroll.Begin(&Native, &Params);
 	return SFeXRect(Native);
 }

@@ -609,36 +609,36 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 		// online menus
 		Box.VSplitLeft(90.0f, &Button, &Box);
 		static CButtonContainer s_GameButton;
-		if(DoButton_MenuTab(&s_GameButton, Localize("Game"), ActivePage == PAGE_GAME, &Button, IGraphics::CORNER_TL))
+		if(DoButton_MenuTab(&s_GameButton, Localize("Game"), ActivePage == PAGE_GAME, &Button, IGraphics::CORNER_TL, &m_aAnimatorsBigPage[BIG_TAB_GAME]))
 			NewPage = PAGE_GAME;
 
 		Box.VSplitLeft(90.0f, &Button, &Box);
 		static CButtonContainer s_PlayersButton;
-		if(DoButton_MenuTab(&s_PlayersButton, Localize("Players"), ActivePage == PAGE_PLAYERS, &Button, IGraphics::CORNER_NONE))
+		if(DoButton_MenuTab(&s_PlayersButton, Localize("Players"), ActivePage == PAGE_PLAYERS, &Button, IGraphics::CORNER_NONE, &m_aAnimatorsBigPage[BIG_TAB_PLAYERS]))
 			NewPage = PAGE_PLAYERS;
 
 		Box.VSplitLeft(130.0f, &Button, &Box);
 		static CButtonContainer s_ServerInfoButton;
-		if(DoButton_MenuTab(&s_ServerInfoButton, Localize("Server info"), ActivePage == PAGE_SERVER_INFO, &Button, IGraphics::CORNER_NONE))
+		if(DoButton_MenuTab(&s_ServerInfoButton, Localize("Server info"), ActivePage == PAGE_SERVER_INFO, &Button, IGraphics::CORNER_NONE, &m_aAnimatorsBigPage[BIG_TAB_SERVER_INFO]))
 			NewPage = PAGE_SERVER_INFO;
 
 		Box.VSplitLeft(90.0f, &Button, &Box);
 		static CButtonContainer s_NetworkButton;
-		if(DoButton_MenuTab(&s_NetworkButton, Localize("Browser"), ActivePage == PAGE_NETWORK, &Button, IGraphics::CORNER_NONE))
+		if(DoButton_MenuTab(&s_NetworkButton, Localize("Browser"), ActivePage == PAGE_NETWORK, &Button, IGraphics::CORNER_NONE, &m_aAnimatorsBigPage[BIG_TAB_NETWORK]))
 			NewPage = PAGE_NETWORK;
 
 		if(GameClient()->m_GameInfo.m_Race)
 		{
 			Box.VSplitLeft(90.0f, &Button, &Box);
 			static CButtonContainer s_GhostButton;
-			if(DoButton_MenuTab(&s_GhostButton, Localize("Ghost"), ActivePage == PAGE_GHOST, &Button, IGraphics::CORNER_NONE))
+			if(DoButton_MenuTab(&s_GhostButton, Localize("Ghost"), ActivePage == PAGE_GHOST, &Button, IGraphics::CORNER_NONE, &m_aAnimatorsBigPage[BIG_TAB_GHOST]))
 				NewPage = PAGE_GHOST;
 		}
 
 		Box.VSplitLeft(100.0f, &Button, &Box);
 		Box.VSplitLeft(4.0f, nullptr, &Box);
 		static CButtonContainer s_CallVoteButton;
-		if(DoButton_MenuTab(&s_CallVoteButton, Localize("Call vote"), ActivePage == PAGE_CALLVOTE, &Button, IGraphics::CORNER_TR))
+		if(DoButton_MenuTab(&s_CallVoteButton, Localize("Call vote"), ActivePage == PAGE_CALLVOTE, &Button, IGraphics::CORNER_TR, &m_aAnimatorsBigPage[BIG_TAB_CALLVOTE]))
 		{
 			NewPage = PAGE_CALLVOTE;
 			m_ControlPageOpening = true;
@@ -1029,9 +1029,28 @@ void CMenus::Render()
 		Screen.Margin(10.0f, &Screen);
 	}
 
-	// FeX: liquid/frosted glass surface behind the menu, the menu content is drawn on top of it
+	// FeX: liquid/frosted glass surface behind the menu, the menu content is drawn
+	// on top of it. In game the Game page is only a top bar, so its surface hugs
+	// the tab bar and leaves the game visible below; every page with content
+	// (players, server info, browser, ghost, votes, settings) expands the surface
+	// to the full panel. The height eases between the two, so switching tabs
+	// reads as the frame opening instead of a hard cut.
 	if(ClientState != IClient::STATE_DEMOPLAYBACK)
-		Ui()->RenderFeXGlass(Screen, 10.0f);
+	{
+		CUIRect Frame = Screen;
+		if(ClientState == IClient::STATE_ONLINE && m_Popup == POPUP_NONE)
+		{
+			const bool ExpandedPage = m_GamePage != PAGE_GAME;
+			static char s_FrameAnimatorId;
+			CAnimator &FrameAnimator = CAnimations::Animator(&s_FrameAnimatorId);
+			FrameAnimator.Reveal(ExpandedPage ? 1.0f : 0.0f);
+			const bool Instant = CAnimations::Off() || CAnimations::ReducedMotion();
+			const float Expanded = Instant ? (ExpandedPage ? 1.0f : 0.0f) : std::clamp(FrameAnimator.RevealValue(), 0.0f, 1.0f);
+			const float TopHeight = 24.0f + 78.0f + (g_Config.m_ClTouchControls ? 35.0f : 0.0f) + 4.0f;
+			Frame.h = TopHeight + (Screen.h - TopHeight) * Expanded;
+		}
+		Ui()->RenderFeXGlass(Frame, 10.0f);
+	}
 
 	// The page transition value is consumed by the settings shell, which eases
 	// only its page card. Shifting the whole menu here moved the button that had
@@ -2524,6 +2543,14 @@ void CMenus::OnRender()
 	{
 		SetActive(true);
 		SetSettingsPage(SETTINGS_FEX);
+	}
+
+	if(m_ClickGui.ConsumeOpenDuelRequest())
+	{
+		// The 1v1 panel is the other FeX overlay, so the ClickGUI steps aside
+		// instead of leaving two panels fighting for the same cursor.
+		m_ClickGui.Close();
+		GameClient()->m_Duel.OpenPanel();
 	}
 
 	if(IsActive() || ClickGuiOpen || DuelOpen)

@@ -20,6 +20,14 @@ enum class EFeXSettingType
 	/** Slider whose value is stored in hundredths of a game tick. */
 	TICKS,
 	CHOICE,
+	/** A button that opens another FeX surface instead of editing a value. */
+	ACTION,
+};
+
+enum class EFeXAction
+{
+	NONE = 0,
+	OPEN_DUEL,
 };
 
 struct SFeXSetting
@@ -35,6 +43,8 @@ struct SFeXSetting
 	/** Choice labels, used by EFeXSettingType::CHOICE only. */
 	const char *const *m_apChoices;
 	int m_NumChoices;
+	/** What the row does, used by EFeXSettingType::ACTION only. */
+	EFeXAction m_Action;
 };
 
 struct SFeXModule

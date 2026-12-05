@@ -41,12 +41,14 @@ namespace
 
 	// ----------------------------------------------------------------- 1v1
 	const SFeXSetting s_aDuelSettings[] = {
-		{"Keep score", "Track a local duel score while you are on a server.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelEnable, 0, 1, nullptr, nullptr, 0},
-		{"Points to win", "How many points win the match.", EFeXSettingType::SLIDER, &g_Config.m_FexDuelMaxScore, 1, 100, nullptr, nullptr, 0},
-		{"Freeze scoring", "Give a side the point when the other side is frozen in a team.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelFreezeMode, 0, 1, nullptr, nullptr, 0},
-		{"Score overlay", "Show the score on screen while the match runs.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelHud, 0, 1, nullptr, nullptr, 0},
+		{"Match running", "Only a running match moves the score. Start it here or in the 1v1 panel.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelEnable, 0, 1, nullptr, nullptr, 0, EFeXAction::NONE},
+		{"Points to win", "How many points win the match.", EFeXSettingType::SLIDER, &g_Config.m_FexDuelMaxScore, 1, 100, nullptr, nullptr, 0, EFeXAction::NONE},
+		{"Point delay", "Seconds a side has to stay frozen before the other side scores.", EFeXSettingType::SLIDER, &g_Config.m_FexDuelDelay, 0, 30, " s", nullptr, 0, EFeXAction::NONE},
+		{"Freeze scoring", "Give a side the point when the other side stays frozen in a team.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelFreezeMode, 0, 1, nullptr, nullptr, 0, EFeXAction::NONE},
+		{"Score overlay", "Show the score under the timer while the match runs.", EFeXSettingType::TOGGLE, &g_Config.m_FexDuelHud, 0, 1, nullptr, nullptr, 0, EFeXAction::NONE},
+		{"Open the 1v1 panel", "Names, win target, delay and the start button.", EFeXSettingType::ACTION, nullptr, 0, 1, nullptr, nullptr, 0, EFeXAction::OPEN_DUEL},
 	};
-	const SFeXModule s_aDuelModule = {"1v1", "Your own and the other player's name, with a win target and freeze detection. Press F7 for the panel.", EFeXCategory::GAMEPLAY, s_aDuelSettings, (int)std::size(s_aDuelSettings), false};
+	const SFeXModule s_aDuelModule = {"1v1", "Your own and the other player's name, with a win target, a point delay and freeze detection.", EFeXCategory::GAMEPLAY, s_aDuelSettings, (int)std::size(s_aDuelSettings), true};
 
 	const SFeXModule s_aModules[] = {
 		s_aFastInputModule,

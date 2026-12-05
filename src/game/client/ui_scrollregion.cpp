@@ -57,8 +57,9 @@ void CScrollRegion::End()
 {
 	Ui()->ClipDisable();
 
-	// only show scrollbar if content overflows
-	if(!ContentOverflows())
+	// Only drive the scrollbar when there is something to scroll, or when the
+	// caller asked for the rail to stay visible on short lists.
+	if(!ContentOverflows() && !m_Params.m_ForceShowScrollbar)
 		return;
 
 	DoScrollInput();
@@ -309,8 +310,11 @@ void CScrollRegion::AdvanceAnimation()
 
 void CScrollRegion::DoSlider()
 {
+	const bool Overflows = ContentOverflows();
 	const float RailSize = m_Params.m_ScrollHorizontal ? m_RailRect.w : m_RailRect.h;
-	const float SliderSize = std::max(m_Params.m_SliderMinSize, ContentAreaSize() / m_ContentSize * RailSize);
+	// A forced rail on a short list keeps a small grip at the top instead of
+	// leaving an empty track, so it still reads as a scrollbar.
+	const float SliderSize = Overflows ? std::max(m_Params.m_SliderMinSize, ContentAreaSize() / m_ContentSize * RailSize) : std::min(m_Params.m_SliderMinSize, RailSize);
 
 	CUIRect Slider = m_RailRect;
 	float &SliderPos = m_Params.m_ScrollHorizontal ? Slider.x : Slider.y;
@@ -321,7 +325,8 @@ void CScrollRegion::DoSlider()
 
 	const float MaxSlider = RailSize - SliderSize;
 
-	SliderPos += m_ScrollPos / MaxScroll() * MaxSlider;
+	if(Overflows && MaxScroll() > 0.0f)
+		SliderPos += m_ScrollPos / MaxScroll() * MaxSlider;
 
 	const void *pId = &m_ScrollPos;
 	const float MousePos = m_Params.m_ScrollHorizontal ? Ui()->MouseX() : Ui()->MouseY();
@@ -343,5 +348,8 @@ void CScrollRegion::DoSlider()
 	m_ContentScrollOffset = -m_ScrollPos;
 
 	const float Rounding = m_Params.m_ScrollHorizontal ? Slider.h / 2.0f : Slider.w / 2.0f;
-	Slider.Draw(m_Params.SliderColor(Ui()->CheckActiveItem(pId), Ui()->HotItem() == pId), IGraphics::CORNER_ALL, Rounding);
+	ColorRGBA SliderColor = m_Params.SliderColor(Ui()->CheckActiveItem(pId), Ui()->HotItem() == pId);
+	if(!Overflows)
+		SliderColor.a *= 0.35f;
+	Slider.Draw(SliderColor, IGraphics::CORNER_ALL, Rounding);
 }
