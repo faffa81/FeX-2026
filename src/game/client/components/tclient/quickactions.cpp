@@ -1,5 +1,7 @@
 #include "quickactions.h"
 
+#include "quickactions_plan.h"
+
 #include <base/str.h>
 #include <base/time.h>
 
@@ -497,12 +499,7 @@ void CQuickActions::OnUpdate()
 		}
 		const SPending Pending = m_vPending[i];
 		m_vPending.erase(m_vPending.begin() + i);
-		if(Pending.m_Action < 0 || Pending.m_Action >= (int)m_vActions.size())
-			continue;
-		const SAction &Action = m_vActions[Pending.m_Action];
-		if(Pending.m_Step < 0 || Pending.m_Step >= (int)Action.m_vSteps.size())
-			continue;
-		ExecuteStep(Pending.m_Action, Action.m_vSteps[Pending.m_Step], false, nullptr);
+		ExecuteStep(Pending.m_Line, Pending.m_Hold, false, nullptr);
 	}
 }
 
@@ -516,72 +513,6 @@ void CQuickActions::OnReset()
 void CQuickActions::OnRelease()
 {
 	ReleaseHeld();
-}
-
-void CQuickActions::Substitute(const char *pIn, char *pOut, int OutSize)
-{
-	char *pDst = pOut;
-	const char *pEnd = pOut + OutSize - 1;
-	int LocalId = GameClient()->m_Snap.m_LocalClientId;
-	for(const char *pSrc = pIn; *pSrc && pDst < pEnd;)
-	{
-		if(*pSrc == '\\' && pSrc[1] == '$')
-		{
-			*pDst++ = '$';
-			pSrc += 2;
-			continue;
-		}
-		if(*pSrc == '$')
-		{
-			const char *pName = pSrc + 1;
-			const char *pValue = nullptr;
-			int Len = 0;
-			if(str_startswith_nocase(pName, "name") != nullptr && (pName[4] == '\0' || !isalpha((unsigned char)pName[4])))
-			{
-				pValue = LocalId >= 0 ? GameClient()->m_aClients[LocalId].m_aName : g_Config.m_PlayerName;
-				Len = 4;
-			}
-			else if(str_startswith_nocase(pName, "clan") != nullptr && (pName[4] == '\0' || !isalpha((unsigned char)pName[4])))
-			{
-				pValue = LocalId >= 0 ? GameClient()->m_aClients[LocalId].m_aClan : g_Config.m_PlayerClan;
-				Len = 4;
-			}
-			else if(str_startswith_nocase(pName, "team") != nullptr && (pName[4] == '\0' || !isalpha((unsigned char)pName[4])))
-			{
-				const int Team = GameClient()->m_Snap.m_pLocalInfo ? GameClient()->m_Snap.m_pLocalInfo->m_Team : -1;
-				pValue = Team == 0 ? "red" : Team == 1 ? "blue" : Team == 2 ? "game" : "spectators";
-				Len = 4;
-			}
-			else if(str_startswith_nocase(pName, "map") != nullptr && (pName[3] == '\0' || !isalpha((unsigned char)pName[3])))
-			{
-				pValue = GameClient()->Map()->BaseName();
-				Len = 3;
-			}
-			if(pValue)
-			{
-				while(*pValue && pDst < pEnd)
-					*pDst++ = *pValue++;
-				pSrc += 1 + Len;
-				continue;
-			}
-		}
-		*pDst++ = *pSrc++;
-	}
-	*pDst = '\0';
-}
-
-bool CQuickActions::IsDestructive(const char *pLine) const
-{
-	char aToken[64] = "";
-	int i = 0;
-	while(*pLine == ' ' || *pLine == '\t')
-		pLine++;
-	while(*pLine && *pLine != ' ' && *pLine != ';' && i < (int)sizeof(aToken) - 1)
-		aToken[i++] = tolower((unsigned char)*pLine++);
-	aToken[i] = '\0';
-	return str_comp(aToken, "rcon") == 0 || str_comp(aToken, "quit") == 0 ||
-	       str_comp(aToken, "exit") == 0 || str_comp(aToken, "restart") == 0 ||
-	       str_comp(aToken, "exec") == 0;
 }
 
 bool CQuickActions::CanRun(const SAction &Action) const
@@ -604,9 +535,7 @@ bool CQuickActions::CanRun(const SAction &Action) const
 		const int Team = GameClient()->m_Snap.m_pLocalInfo ? GameClient()->m_Snap.m_pLocalInfo->m_Team : -1;
 		if((Action.m_When & WHEN_TEAM) && Team != 0 && Team != 1 && Team != 2)
 			return false;
-		if((Action.m_When & WHEN_SPEC_TEAM) && Team != -1)
-			return false;
-		if((Action.m_When & WHEN_SPECTATE) && Team != -1)
+		if((Action.m_When & (WHEN_SPEC_TEAM | WHEN_SPECTATE)) && Team != -1)
 			return false;
 	}
 	return true;
@@ -625,7 +554,6 @@ bool CQuickActions::RunAction(int Index, bool Simulate, std::string *pOut)
 	}
 	if(!Simulate && g_Config.m_TcQaConfirm && Action.m_Confirm)
 	{
-		// The UI performs the double-press confirmation; the console path refuses.
 		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", "action requires confirmation");
 		return false;
 	}
@@ -636,37 +564,59 @@ bool CQuickActions::RunAction(int Index, bool Simulate, std::string *pOut)
 		if(ToggleIndex >= 0)
 			m_vToggles[ToggleIndex].m_On = !m_vToggles[ToggleIndex].m_On;
 	}
+	if(!Simulate)
+		Action.m_LastRun = time_get();
 
-	Action.m_LastRun = Simulate ? Action.m_LastRun : time_get();
+	QuickActionsPlan::SContext Context;
+	const int LocalId = GameClient()->m_Snap.m_LocalClientId;
+	Context.m_pName = LocalId >= 0 ? GameClient()->m_aClients[LocalId].m_aName : g_Config.m_PlayerName;
+	Context.m_pClan = LocalId >= 0 ? GameClient()->m_aClients[LocalId].m_aClan : g_Config.m_PlayerClan;
+	Context.m_pMap = GameClient()->Map()->BaseName();
+	Context.m_Team = GameClient()->m_Snap.m_pLocalInfo ? GameClient()->m_Snap.m_pLocalInfo->m_Team : -1;
+	Context.m_NumPlayers = GameClient()->m_Snap.m_NumPlayers;
+
+	QuickActionsPlan::SAction PlanAction;
+	PlanAction.m_MinPlayers = Action.m_MinPlayers;
+	for(const SStep &Step : Action.m_vSteps)
+	{
+		QuickActionsPlan::SStep Planned;
+		Planned.m_Line = Step.m_aLine;
+		Planned.m_Toggle = Step.m_aToggle;
+		Planned.m_Hold = Step.m_Hold;
+		Planned.m_DelayMs = Step.m_DelayMs;
+		PlanAction.m_vSteps.push_back(Planned);
+	}
+	QuickActionsPlan::SState State;
+	for(const SToggle &Toggle : m_vToggles)
+		State.m_Toggles[Toggle.m_aName] = Toggle.m_On;
+
+	const auto IsCommand = [this](const std::string &Token) {
+		return Console()->GetCommandInfo(Token.c_str(), -1, false) != nullptr;
+	};
+	std::vector<QuickActionsPlan::SPlannedStep> vPlanned;
+	std::string Error;
+	const bool Ok = QuickActionsPlan::Plan(PlanAction, Context, State, g_Config.m_TcQaSafeMode != 0, IsCommand, vPlanned, &Error);
+	if(!Error.empty())
+		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", Error.c_str());
+
 	int64_t Due = 0;
 	const int64_t Now = time_get();
-	for(int i = 0; i < (int)Action.m_vSteps.size(); i++)
+	for(const auto &Planned : vPlanned)
 	{
-		const SStep &Step = Action.m_vSteps[i];
-		Due += Step.m_DelayMs;
+		Due += Planned.m_DelayMs;
 		if(Simulate || Due == 0)
 		{
-			if(!ExecuteStep(Index, Step, Simulate, pOut))
-			{
-				// Drop not-yet-run steps of this action, including scheduled ones.
-				for(size_t j = 0; j < m_vPending.size();)
-				{
-					if(m_vPending[j].m_Action == Index)
-						m_vPending.erase(m_vPending.begin() + j);
-					else
-						j++;
-				}
+			if(!ExecuteStep(Planned.m_Line, Planned.m_Hold, Simulate, pOut))
 				return false;
-			}
 			continue;
 		}
 		SPending Pending;
-		Pending.m_Action = Index;
-		Pending.m_Step = i;
+		Pending.m_Line = Planned.m_Line;
+		Pending.m_Hold = Planned.m_Hold;
 		Pending.m_Due = Now + Due * time_freq() / 1000;
 		m_vPending.push_back(Pending);
 	}
-	return true;
+	return Ok;
 }
 
 bool CQuickActions::RunAction(const char *pLabel, bool Simulate, std::string *pOut)
@@ -680,63 +630,24 @@ bool CQuickActions::RunAction(const char *pLabel, bool Simulate, std::string *pO
 	return RunAction(Index, Simulate, pOut);
 }
 
-bool CQuickActions::ExecuteStep(int ActionIndex, const SStep &Step, bool Simulate, std::string *pOut)
+bool CQuickActions::ExecuteStep(const std::string &Line, bool Hold, bool Simulate, std::string *pOut)
 {
-	if(Step.m_aToggle[0])
-	{
-		const int ToggleIndex = FindToggle(Step.m_aToggle);
-		if(ToggleIndex < 0 || !m_vToggles[ToggleIndex].m_On)
-			return true;
-	}
-
-	char aLine[MAX_STEP];
-	Substitute(Step.m_aLine, aLine, sizeof(aLine));
-	if(aLine[0] == '\0')
-	{
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", "step resolved to an empty line, skipped");
+	if(Line.empty())
 		return true;
-	}
-	if(IsDestructive(aLine) && g_Config.m_TcQaSafeMode)
-	{
-		char aBuf[MAX_STEP + 64];
-		str_format(aBuf, sizeof(aBuf), "safe mode blocked destructive step: %s", aLine);
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", aBuf);
-		return false;
-	}
-
 	if(Simulate)
 	{
 		if(pOut)
 		{
-			*pOut += aLine;
+			*pOut += Line;
 			*pOut += '\n';
 		}
 		return true;
 	}
-
-	// Stop at the first step whose command does not exist locally.
-	char aToken[64] = "";
-	int i = 0;
-	const char *p = aLine;
-	while(*p == ' ')
-		p++;
-	while(*p && *p != ' ' && *p != ';' && i < (int)sizeof(aToken) - 1)
-		aToken[i++] = *p++;
-	aToken[i] = '\0';
-	if(aToken[0] != '+' && aToken[0] != '-' && Console()->GetCommandInfo(aToken, -1, false) == nullptr)
-	{
-		char aBuf[MAX_STEP + 64];
-		str_format(aBuf, sizeof(aBuf), "unknown command \"%s\", sequence stopped", aToken);
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", aBuf);
-		return false;
-	}
-
-	if(g_Config.m_TcQaFeedback != 0 && m_vActions[ActionIndex].m_Feedback != 0)
-		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", aLine);
-
-	if(Step.m_Hold && aToken[0] == '+')
-		m_vHeld.emplace_back(aLine);
-	Console()->ExecuteLine(aLine, IConsole::CLIENT_ID_UNSPECIFIED);
+	if(g_Config.m_TcQaFeedback != 0)
+		Console()->Print(IConsole::OUTPUT_LEVEL_STANDARD, "quickactions", Line.c_str());
+	if(Hold && Line[0] == '+')
+		m_vHeld.push_back(Line);
+	Console()->ExecuteLine(Line.c_str(), IConsole::CLIENT_ID_UNSPECIFIED);
 	return true;
 }
 

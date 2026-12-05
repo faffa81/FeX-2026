@@ -76,8 +76,8 @@ public:
 private:
 	struct SPending
 	{
-		int m_Action = -1;
-		int m_Step = -1;
+		std::string m_Line;
+		bool m_Hold = false;
 		int64_t m_Due = 0;
 	};
 
@@ -122,12 +122,9 @@ private:
 	bool EnsureToggle(const char *pName);
 	void AddError(const char *pMessage) const;
 
-	/** Replaces $name/$clan/$team/$map and \$ escapes. */
-	void Substitute(const char *pIn, char *pOut, int OutSize);
 	/** Checks the condition clause, player count and cooldown. */
 	bool CanRun(const SAction &Action) const;
-	bool IsDestructive(const char *pLine) const;
-	bool ExecuteStep(int ActionIndex, const SStep &Step, bool Simulate, std::string *pOut);
+	bool ExecuteStep(const std::string &Line, bool Hold, bool Simulate, std::string *pOut);
 	void ReleaseHeld();
 
 public:
