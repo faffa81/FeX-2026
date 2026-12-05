@@ -1149,7 +1149,10 @@ void CMenus::Render()
 	if(g_Config.m_FexUiAnimDebug)
 	{
 		CUIRect Debug;
-		Debug.x = Ui()->Screen()->x + Ui()->Screen()->w - 168.0f;
+		// Keep the debug overlay in the empty centre of the top bar. Anchored to
+		// the right it sat behind the Edit menu and console buttons and read as a
+		// black box under them.
+		Debug.x = Ui()->Screen()->x + (Ui()->Screen()->w - 152.0f) * 0.5f;
 		Debug.y = Ui()->Screen()->y + 18.0f;
 		Debug.w = 152.0f;
 		Debug.h = 18.0f;

@@ -208,7 +208,7 @@ namespace
 	void DrawSettingsChevron(CUi *pUi, const CUIRect &Rect, float RotationDegrees, ColorRGBA Color)
 	{
 		const vec2 Center = Rect.Center();
-		const float Half = std::max(2.0f, std::min(Rect.w, Rect.h) * 0.24f);
+		const float Half = std::max(3.4f, std::min(Rect.w, Rect.h) * 0.30f);
 		const float Angle = RotationDegrees * (pi / 180.0f);
 		const float Cos = std::cos(Angle);
 		const float Sin = std::sin(Angle);
@@ -218,24 +218,29 @@ namespace
 		const vec2 Start = Rotate(vec2(-Half, -Half * 0.45f));
 		const vec2 Middle = Rotate(vec2(0.0f, Half * 0.45f));
 		const vec2 End = Rotate(vec2(Half, -Half * 0.45f));
-		const float Thickness = std::max(1.2f, Rect.h * 0.075f);
+		const float Thickness = std::max(1.6f, Rect.h * 0.085f);
 
 		IGraphics *pGraphics = pUi->Graphics();
 		pGraphics->TextureClear();
 		pGraphics->TrianglesBegin();
-		auto Stroke = [&](const vec2 &From, const vec2 &To) {
+		auto Stroke = [&](const vec2 &From, const vec2 &To, const ColorRGBA &StrokeColor, const vec2 &Offset) {
 			const vec2 Direction = normalize(To - From);
 			const vec2 Normal = vec2(-Direction.y, Direction.x) * (Thickness * 0.5f);
-			pGraphics->SetColor4(Color, Color, Color, Color);
+			pGraphics->SetColor4(StrokeColor, StrokeColor, StrokeColor, StrokeColor);
 			IGraphics::CFreeformItem Item(
-				From.x + Normal.x, From.y + Normal.y,
-				To.x + Normal.x, To.y + Normal.y,
-				To.x - Normal.x, To.y - Normal.y,
-				From.x - Normal.x, From.y - Normal.y);
+				From.x + Normal.x + Offset.x, From.y + Normal.y + Offset.y,
+				To.x + Normal.x + Offset.x, To.y + Normal.y + Offset.y,
+				To.x - Normal.x + Offset.x, To.y - Normal.y + Offset.y,
+				From.x - Normal.x + Offset.x, From.y - Normal.y + Offset.y);
 			pGraphics->QuadsDrawFreeform(&Item, 1);
 		};
-		Stroke(Start, Middle);
-		Stroke(Middle, End);
+		// A dark underlay keeps the thin arrow readable on the bright active row
+		// without needing a background plate behind it.
+		const ColorRGBA Shadow(0.0f, 0.0f, 0.0f, Color.a * 0.45f);
+		Stroke(Start, Middle, Shadow, vec2(0.0f, 0.9f));
+		Stroke(Middle, End, Shadow, vec2(0.0f, 0.9f));
+		Stroke(Start, Middle, Color, vec2(0.0f, 0.0f));
+		Stroke(Middle, End, Color, vec2(0.0f, 0.0f));
 		pGraphics->TrianglesEnd();
 	}
 
@@ -347,6 +352,14 @@ void CMenus::RenderSettings(CUIRect MainView)
 		const bool Instant = CAnimations::Off() || CAnimations::ReducedMotion();
 		static CButtonContainer s_aCategoryButtons[SETTINGS_CATEGORY_COUNT];
 		static CButtonContainer s_aCategoryPages[SETTINGS_LENGTH];
+		struct SChevronDraw
+		{
+			CUIRect m_Rect;
+			float m_Rotation;
+			float m_Alpha;
+		};
+		SChevronDraw aChevrons[SETTINGS_CATEGORY_COUNT];
+		int ChevronCount = 0;
 		for(int CategoryIndex = 0; CategoryIndex < SETTINGS_CATEGORY_COUNT; ++CategoryIndex)
 		{
 			CUIRect Header;
@@ -374,14 +387,14 @@ void CMenus::RenderSettings(CUIRect MainView)
 			}
 
 			CUIRect ChevronRect = Header;
-			ChevronRect.x = Header.x + Header.w - 20.0f;
-			ChevronRect.w = 12.0f;
-			DrawSettingsChevron(Ui(), ChevronRect, -90.0f + 90.0f * Expansion, ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f + 0.34f * Expansion));
+			ChevronRect.x = Header.x + Header.w - 24.0f;
+			ChevronRect.w = 14.0f;
+			aChevrons[ChevronCount++] = {ChevronRect, -90.0f + 90.0f * Expansion, 0.55f + 0.35f * Expansion};
 
 			if(!ActiveCategory)
 				continue;
 
-			// The page list reserves exactly as much height as the spring has
+			// The page list reserves exactly as much height as the eased value has
 			// unfolded, so the categories below glide down with it.
 			const int PageCount = SettingsCategoryPageCount(CategoryIndex);
 			const float PageStep = SETTINGS_PAGE_ROW_HEIGHT + SETTINGS_PAGE_ROW_GAP;
@@ -408,6 +421,14 @@ void CMenus::RenderSettings(CUIRect MainView)
 			}
 			RailBody = Rest;
 			RailBody.HSplitTop(4.0f, nullptr, &RailBody);
+		}
+
+		// Arrows are drawn after every row so no button surface or unfolded page
+		// can cover them; they stay on top of the rail.
+		for(int ChevronIndex = 0; ChevronIndex < ChevronCount; ++ChevronIndex)
+		{
+			const SChevronDraw &Chevron = aChevrons[ChevronIndex];
+			DrawSettingsChevron(Ui(), Chevron.m_Rect, Chevron.m_Rotation, ColorRGBA(1.0f, 1.0f, 1.0f, Chevron.m_Alpha));
 		}
 
 		SLabelProperties DescriptionProps;

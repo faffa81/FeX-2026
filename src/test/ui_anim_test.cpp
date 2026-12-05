@@ -11,6 +11,8 @@
 
 namespace
 {
+	constexpr float SMOOTH_DURATION = UiAnim::SPRING_SMOOTH.m_Duration;
+
 	float SettleTime(CSpring Spring, float Dt)
 	{
 		Spring.Set(0.0f, 0.0f);
@@ -55,24 +57,55 @@ TEST(UiAnim, FrameRateIndependentSettle)
 
 	for(size_t i = 1; i < std::size(aDts); ++i)
 	{
-		EXPECT_NEAR(aTimes[i], aTimes[0], aTimes[0] * 0.005f) << "dt=" << aDts[i];
-		EXPECT_NEAR(aPeaks[i], aPeaks[0], 0.005f) << "dt=" << aDts[i];
+		// A frame can only settle on its next update, so allow the largest frame
+		// step. The curve itself is sampled by elapsed time, not by frame count.
+		EXPECT_NEAR(aTimes[i], SMOOTH_DURATION, 1.0f / 30.0f + 0.002f) << "dt=" << aDts[i];
+		EXPECT_NEAR(aPeaks[i], 1.0f, 0.0005f) << "dt=" << aDts[i];
 	}
 }
 
-TEST(UiAnim, SetTargetPreservesValueAndVelocity)
+TEST(UiAnim, SmoothstepIsMonotonicWithoutOvershoot)
+{
+	CSpring Spring(UiAnim::ESpringPreset::SMOOTH);
+	Spring.Set(0.0f, 0.0f);
+	Spring.SetTarget(1.0f);
+	float Previous = 0.0f;
+	for(int Step = 0; Step < 2000; ++Step)
+	{
+		Spring.Update(1.0f / 60.0f);
+		EXPECT_GE(Spring.Value(), Previous - 0.00001f);
+		EXPECT_LE(Spring.Value(), 1.00001f);
+		Previous = Spring.Value();
+		if(Spring.IsSettled())
+			break;
+	}
+
+	// A smoothstep curve passes exactly halfway at the midpoint of its duration.
+	CSpring Half(UiAnim::ESpringPreset::SMOOTH);
+	Half.Set(0.0f, 0.0f);
+	Half.SetTarget(1.0f);
+	// Two steps: Update() clamps a single frame to MAX_DT.
+	Half.Update(SMOOTH_DURATION * 0.25f);
+	Half.Update(SMOOTH_DURATION * 0.25f);
+	EXPECT_NEAR(Half.Value(), 0.5f, 0.01f);
+}
+
+TEST(UiAnim, SetTargetStartsFromCurrentValue)
 {
 	CSpring Spring(UiAnim::ESpringPreset::SNAPPY);
 	Spring.Set(0.0f, 0.0f);
 	Spring.SetTarget(1.0f);
 	Spring.Update(0.05f);
 	const float Value = Spring.Value();
-	const float Velocity = Spring.Velocity();
 	ASSERT_FALSE(Spring.IsSettled());
+	ASSERT_GT(Value, 0.0f);
+	ASSERT_LT(Value, 1.0f);
 
 	Spring.SetTarget(0.0f);
 	EXPECT_FLOAT_EQ(Spring.Value(), Value);
-	EXPECT_FLOAT_EQ(Spring.Velocity(), Velocity);
+	Spring.Update(1.0f / 240.0f);
+	EXPECT_LT(Spring.Value(), Value);
+	EXPECT_GE(Spring.Value(), 0.0f);
 }
 
 TEST(UiAnim, SettlesOnceAndStaysSettled)

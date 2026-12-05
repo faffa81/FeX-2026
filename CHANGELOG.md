@@ -25,20 +25,26 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - Per-surface glass opacity for liquid, frosted and normal glass. Frosted glass
   strength is always capped at 50% while the saved slider can stay higher, so
   switching themes back and forth keeps the theme's own cap.
-- Reusable spring animation kit in `ui_anim.cpp`, `ui_anim_tokens.h` and
-  `ui_anim_draw.cpp`: interruptible frame-rate-independent springs, a stable
-  animator registry, fixed motion profiles, shared draw helpers and an offline
-  GoogleTest harness for settle time, interruption and idle cost.
+- Reusable eased animation kit in `ui_anim.cpp`, `ui_anim_tokens.h` and
+  `ui_anim_draw.cpp`: timed smoothstep curves that are frame-rate independent,
+  a stable animator registry, fixed motion profiles, shared draw helpers and an
+  offline GoogleTest harness for settle time, interruption and idle cost.
 - `fex_ui_animations`, `fex_ui_motion`, `fex_ui_anim_debug` and
   `fex_ui_anim_speed` configuration, plus a small active-animation debug overlay.
 - The real FeX app icon and version in the top-left corner. The player card
   renders the actual skin, with its eyes following the cursor, and Join Discord
   opens the FeX invite.
-- The dashboard cards and the edit menu unfold from the top with clipped spring
+- The dashboard cards and the edit menu unfold from the top with clipped eased
   reveals instead of snapping between states.
 
 ### Changed
 
+- Menu motion now uses timed smoothstep interpolation instead of springs. Hover,
+  press, selection, page transitions, the settings accordion and the card/edit
+  menu reveals follow one smooth graph with flat ends and no bounce or
+  overshoot; reversing a hover starts a new curve from the current value.
+- Settings category arrows are larger, have a dark underlay for contrast and are
+  drawn after the rail rows so no button surface can cover them.
 - PLAY, Enter and P now open the server browser directly. The separate browse
   card and the quick-play row list are gone, so there is one obvious path from
   the dashboard to the server list instead of a preview that could fail.
@@ -46,14 +52,14 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   with the player's tee, or one of the new generated backgrounds, and cannot show
   a stale "preview failed" state.
 - Buttons are denser and more tactile: an inset fill, a one-pixel lit edge and a
-  top highlight, with spring hover and press. Labels are clipped instead of
+  top highlight, with eased hover and press. Labels are clipped instead of
   overflowing, and the main-menu rows animate their accent bar, icon and label
   on hover and selection.
 - Dashboard cards use their own glass pass, so the liquid and frosted themes
   refract the scene under each card instead of only under the menu shell.
 - Settings pages are grouped by category; the rail lists all four categories at
   once, and the active one expands its pages in place.
-- Page transitions use the shared spring driver instead of a per-frame timer.
+- Page transitions use the shared eased driver instead of a per-frame timer.
 
 ### Fixed
 
@@ -67,16 +73,21 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   primary button labels are centered as an icon-and-text group.
 - The edit menu's button-style row no longer slides underneath Reset and Done:
   the footer is reserved first and the rows are compacted to fit it.
-- Accent buttons no longer paint hard black shadow boxes behind and over their
-  neighbours; the lit edge and glass pass carry the depth instead.
-- The animation driver stops requesting frames once its springs settle and snaps
+- Buttons no longer draw the glass pass. The framebuffer sample behind a
+  translucent pill picked up the dark menu map and left a black band under the
+  Edit menu, PLAY and Read buttons; cards keep their glass and controls use a
+  lit edge and inset fill instead.
+- The animation debug overlay sits in the empty top centre instead of behind the
+  Edit menu and console buttons, where its dark plate looked like a black box.
+- The animation driver stops requesting frames once its values settle and snaps
   immediately when animations are off or reduced.
 
 ### Notes
 
-- The spring maths is verified offline at 30, 60, 120 and 144 Hz. Menu and
-  in-game surfaces still need visual verification on a display; this repository's
-  current build host has no menu renderer available.
+- The easing maths is verified offline at 30, 60, 120 and 144 Hz. The Windows
+  build host can render the menu, but the settings page was not opened during
+  the last visual pass, so the chevron and settings interactions still need a
+  final in-client check.
 
 ## [2026.1-beta] - 2026-12-04
 

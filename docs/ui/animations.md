@@ -8,8 +8,8 @@ UI toolkit and it does not change gameplay or the network protocol.
 
 | Area | Anchor | Status |
 | --- | --- | --- |
-| Spring tokens and presets | `src/game/client/ui_anim_tokens.h` | Implemented |
-| Spring, animator registry and driver | `src/game/client/ui_anim.h`, `ui_anim.cpp` | Implemented |
+| Easing tokens and presets | `src/game/client/ui_anim_tokens.h` | Implemented |
+| Eased value, animator registry and driver | `src/game/client/ui_anim.h`, `ui_anim.cpp` | Implemented |
 | Shared draw helpers (check mark, pill/blob) | `src/game/client/ui_anim_draw.h`, `.cpp` | Implemented; buttons no longer draw a hard shadow |
 | Menu shell and page slide | `src/game/client/components/menus.cpp` (`CMenus::Render`, `SetSettingsPage`, `SetMenuPage`, `SetShowStart`) | Implemented |
 | FeX buttons, cards, nav, player card, toggles | `src/game/client/ui.cpp` (`CUi::RenderFeXButtonSurface`, `DoFeXButton`), `menus_start.cpp` | Implemented |
@@ -21,28 +21,29 @@ UI toolkit and it does not change gameplay or the network protocol.
 
 The per-frame driver is `CAnimations::Get().Update(Client()->RenderFrameTime())`
 in `CGameClient::OnUpdate`. Render code only sets targets; it never advances a
-spring itself.
+curve itself.
 
 ## Tokens and presets
 
-All interaction durations and spring constants live in `ui_anim_tokens.h`.
+All interaction durations and easing presets live in `ui_anim_tokens.h`.
 Presets are exposed as `SMOOTH`, `SNAPPY`, `GEL`, `BOUNCY` and `CALM`; the header
 also defines travel distances, settle thresholds and the 30-second registry
 lifetime.
 
-A spring integrates fixed 1/240 s substeps from an internal time accumulator.
-This is why the settle curve is independent of the render rate: 30, 60, 120 and
-144 Hz all advance the same physical substeps. Retargeting with
-`SetTarget(target, true)` preserves both the current value and velocity, so a
-hover can reverse mid-flight without a restart.
+Each preset is a duration, not a stiffness. A value moves from its current point
+to its target with `t * t * (3 - 2t)` smoothstep over that duration: slow at both
+ends, fastest in the middle, never past the target. Time is advanced from frame
+time, so 30, 60, 120 and 144 Hz sample the same curve. Retargeting starts a new
+curve from the value currently on screen, so a reversed hover continues without
+a jump or a change of direction at the old target.
 
 ## Profiles and config
 
 | Variable | Values | Behaviour |
 | --- | --- | --- |
 | `fex_ui_animations` | 0/1 | Master toggle for the kit |
-| `fex_ui_motion` | 0 Off, 1 Reduced, 2 Full | Off snaps every state; Reduced keeps opacity-only motion; Full uses spring travel |
-| `fex_ui_anim_speed` | 50–200% | Scales spring stiffness and damping |
+| `fex_ui_motion` | 0 Off, 1 Reduced, 2 Full | Off snaps every state; Reduced keeps opacity-only motion; Full uses eased travel |
+| `fex_ui_anim_speed` | 50–200% | Scales how fast animation time is consumed |
 | `fex_ui_anim_debug` | 0/1 | Small overlay with active/total animator count |
 | `ui_button_style` | 0 Soft, 1 Glass, 2 Outline | Surface painted by every FeX button |
 
@@ -55,13 +56,16 @@ capped at 50% in `CUiTheme::Style` regardless of the saved slider value.
 Settings are organised as four category buttons (Player, DDNet, TClient, FeX)
 in the rail. Each header has a chevron that turns from right to down while that
 category's page buttons unfold underneath it; the list height, row offsets and
-arrow share one spring per category. The rail search field filters every page by
-localized name and a small English keyword list.
+arrow share one eased value per category. The arrows are drawn after the rail
+rows, with a dark underlay, so no button or unfolding page covers them. The rail
+search field filters every page by localized name and a small English keyword
+list.
 
-The main-menu cards and the edit menu use clipped spring reveals: the right rail
+The main-menu cards and the edit menu use clipped eased reveals: the right rail
 unfolds from the top, and opening or closing the editor crossfades the two
-clipped regions. Buttons themselves draw no drop shadow; a lit edge and the
-glass pass provide depth without an opaque box behind accent controls.
+clipped regions. Buttons are solid and draw no glass pass or drop shadow, so a
+dark menu-map sample cannot leave a black band under them; cards keep the glass
+pass and controls use a lit edge and inset fill.
 
 ## Verification performed in this checkout
 
@@ -70,23 +74,28 @@ Build command (MSVC/Ninja, project-local `build/`): passed, linked `FeX.exe`.
 Offline harness:
 
 ```text
-[ui_anim] dt=1/30  settle=0.7250s peak=0.9990
-[ui_anim] dt=1/60  settle=0.7250s peak=0.9990
-[ui_anim] dt=1/120 settle=0.7250s peak=0.9990
-[ui_anim] dt=1/144 settle=0.7250s peak=0.9990
-[  PASSED  ] 5 tests.
+[ui_anim] dt=1/30  settle=0.2667s peak=1.0000
+[ui_anim] dt=1/60  settle=0.2500s peak=1.0000
+[ui_anim] dt=1/120 settle=0.2417s peak=1.0000
+[ui_anim] dt=1/144 settle=0.2431s peak=1.0000
+[  PASSED  ] 6 tests.
 ```
 
-The harness also asserts that retargeting preserves value and velocity, that a
-settled spring stays settled, that Off snaps instantly, and that
+The harness also asserts that the curve is monotonic without overshoot, that the
+midpoint of a smoothstep is halfway, that retargeting keeps the current value,
+that a settled value stays settled, that Off snaps instantly, and that
 `CAnimations::ActiveCount()` returns to zero after interactions settle.
+
+The Windows host rendered and captured the start menu with this build. The dark
+band under the top-right buttons was gone after removing the button glass pass,
+and the animation debug overlay sat in the top centre instead of behind them.
 
 ## Not verified here
 
-- No menu or in-game surface was rendered on a display or Xvfb in this checkout.
-  The Windows host used for the build has no menu renderer available, so the
-  visual result, hover reversal, popup reveal and glass appearance are
-  **unverified**.
+- The settings page itself was not opened in that capture session: the temporary
+  settings-preview window started minimised, and switching the user's desktop
+  windows was out of scope. The final chevron position and the accordion's live
+  feel are therefore **unverified** on screen.
 - Stock DDNet/TClient list boxes, scroll regions, popup helper widgets, tooltips,
   edit boxes, MOTD, chat, HUD, scoreboard and connecting screen do **not** yet use
   the kit. They inherit none of the new motion. This is the next integration

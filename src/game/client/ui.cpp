@@ -2064,16 +2064,9 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 		TopHighlight = ColorRGBA(1.0f, 1.0f, 1.0f, 0.07f * Theme.m_Shine);
 	}
 
-	// A real edge and an inset fill read as a physical control even over a busy
-	// menu map. The glass pass stays behind it for depth. It is deliberately
-	// limited to large or highlighted controls: a full framebuffer copy per small
-	// row would make a glass-style settings page much too expensive.
-	const bool GlassPass = Theme.m_Glass && (Hovered || Accent || (GlassStyle && Rect.h >= 30.0f && Rect.w >= 110.0f));
-	if(GlassPass)
-		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, Accent);
-	// No drop shadow under buttons: the hard-edged layers read as an opaque
-	// black box behind every primary action, especially on a busy menu map.
-	// The lit edge and the glass pass already lift the control off the panel.
+	// Buttons are solid, not glass: a framebuffer sample behind a translucent
+	// pill picks up the dark menu map and leaves a black band under the control.
+	// Cards keep the glass pass; controls keep a lit edge and an inset fill.
 	Rect.Draw(EdgeColor, IGraphics::CORNER_ALL, Rounding);
 
 	CUIRect Inner = Rect;

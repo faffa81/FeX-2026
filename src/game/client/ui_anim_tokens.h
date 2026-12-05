@@ -4,7 +4,7 @@
 #define GAME_CLIENT_UI_ANIM_TOKENS_H
 
 /**
- * All motion values live here. Keep durations, travel distances and spring
+ * All motion values live here. Keep durations, travel distances and easing
  * presets out of individual menus so the whole interface can be tuned in one
  * place and the reduced-motion profile can scale everything consistently.
  */
@@ -28,17 +28,18 @@ namespace UiAnim
 	constexpr float STAGGER_MS = 20.0f;
 	constexpr float STAGGER_WHOLE_MAX = 0.25f;
 
+	// Each preset is a duration for a smoothstep curve: slow at both ends and
+	// fastest in the middle. No overshoot, so a value never passes its target.
 	struct SSpringPreset
 	{
-		float m_Stiffness;
-		float m_DampingRatio;
+		float m_Duration;
 	};
 
-	constexpr SSpringPreset SPRING_SMOOTH{180.0f, 1.00f};
-	constexpr SSpringPreset SPRING_SNAPPY{420.0f, 0.72f};
-	constexpr SSpringPreset SPRING_GEL{90.0f, 1.20f};
-	constexpr SSpringPreset SPRING_BOUNCY{260.0f, 0.50f};
-	constexpr SSpringPreset SPRING_CALM{60.0f, 1.00f};
+	constexpr SSpringPreset SPRING_SMOOTH{0.24f};
+	constexpr SSpringPreset SPRING_SNAPPY{0.14f};
+	constexpr SSpringPreset SPRING_GEL{0.30f};
+	constexpr SSpringPreset SPRING_BOUNCY{0.32f};
+	constexpr SSpringPreset SPRING_CALM{0.38f};
 
 	enum class ESpringPreset
 	{

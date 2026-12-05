@@ -12,10 +12,11 @@
 #include <unordered_map>
 
 /**
- * A frame-rate independent spring. Integration is split into fixed 1/240 s
- * substeps, so 30, 60, 120 and 144 Hz follow the same trajectory. Retargeting
- * keeps both the current value and velocity, which makes it safe to reverse a
- * hover mid-flight.
+ * A frame-rate independent eased value. Each preset is a duration, and the
+ * value follows a smoothstep curve between where it is and its target. There
+ * is no velocity or overshoot: the graph is flat at both ends and fastest in
+ * the middle. Retargeting starts a new curve from the current value, so a
+ * reversed hover never jumps.
  */
 class CSpring
 {
@@ -42,9 +43,10 @@ private:
 
 	UiAnim::ESpringPreset m_Preset = UiAnim::ESpringPreset::SMOOTH;
 	float m_Value = 0.0f;
+	float m_Start = 0.0f;
 	float m_Target = 0.0f;
+	float m_Duration = 0.24f;
 	float m_Velocity = 0.0f;
-	float m_Accumulator = 0.0f;
 	float m_Elapsed = 0.0f;
 	float m_SettleTime = -1.0f;
 	float m_PeakValue = 0.0f;
@@ -53,7 +55,7 @@ private:
 
 /**
  * A small animated value for call sites that need a scalar, a 2D position or a
- * colour. It owns its springs, so it never allocates in Update().
+ * colour. It owns its eased values, so it never allocates in Update().
  */
 template<typename T>
 class CAnimValue;
@@ -170,7 +172,7 @@ private:
 };
 
 /**
- * The only spring driver. Call Update() once per frame from
+ * The only animation driver. Call Update() once per frame from
  * CGameClient::OnUpdate(); render code only changes targets.
  *
  * Ids are the stable addresses of CButtonContainer objects (or other static

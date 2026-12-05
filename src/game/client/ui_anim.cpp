@@ -12,26 +12,29 @@
 CSpring::CSpring(UiAnim::ESpringPreset Preset) :
 	m_Preset(Preset)
 {
+	m_Duration = UiAnim::Preset(m_Preset).m_Duration;
 }
 
 void CSpring::SetPreset(UiAnim::ESpringPreset Preset)
 {
 	m_Preset = Preset;
+	m_Duration = UiAnim::Preset(m_Preset).m_Duration;
 }
 
 void CSpring::SetTarget(float Target, bool PreserveVelocity)
 {
+	(void)PreserveVelocity;
 	if(m_Settled && absolute(Target - m_Target) <= UiAnim::SETTLE_EPSILON)
 		return;
-	if(m_Settled)
-	{
-		m_Elapsed = 0.0f;
-		m_Accumulator = 0.0f;
-		m_PeakValue = m_Value;
-	}
+	// Start the new curve at the value that is on screen right now. There is no
+	// velocity to carry, so a reversed hover continues from its current point
+	// instead of jumping back to where the previous curve began.
+	m_Start = m_Value;
 	m_Target = Target;
-	if(!PreserveVelocity)
-		m_Velocity = 0.0f;
+	m_Duration = std::max(0.001f, UiAnim::Preset(m_Preset).m_Duration);
+	m_Elapsed = 0.0f;
+	m_Velocity = 0.0f;
+	m_PeakValue = m_Value;
 	m_Settled = false;
 	m_SettleTime = -1.0f;
 }
@@ -39,9 +42,9 @@ void CSpring::SetTarget(float Target, bool PreserveVelocity)
 void CSpring::Snap(float Value)
 {
 	m_Value = Value;
+	m_Start = Value;
 	m_Target = Value;
 	m_Velocity = 0.0f;
-	m_Accumulator = 0.0f;
 	m_Elapsed = 0.0f;
 	m_SettleTime = -1.0f;
 	m_PeakValue = Value;
@@ -50,10 +53,11 @@ void CSpring::Snap(float Value)
 
 void CSpring::Set(float Value, float Velocity)
 {
+	(void)Velocity;
 	m_Value = Value;
+	m_Start = Value;
 	m_Target = Value;
-	m_Velocity = Velocity;
-	m_Accumulator = 0.0f;
+	m_Velocity = 0.0f;
 	m_Elapsed = 0.0f;
 	m_SettleTime = -1.0f;
 	m_PeakValue = Value;
@@ -63,9 +67,9 @@ void CSpring::Set(float Value, float Velocity)
 void CSpring::Settle()
 {
 	m_Value = m_Target;
+	m_Start = m_Target;
 	m_Velocity = 0.0f;
 	m_SettleTime = m_Elapsed;
-	m_Accumulator = 0.0f;
 	m_Settled = true;
 }
 
@@ -79,29 +83,20 @@ void CSpring::Update(float Dt, float SpeedScale)
 	if(m_Settled || Dt <= 0.0f)
 		return;
 
-	const UiAnim::SSpringPreset &Preset = UiAnim::Preset(m_Preset);
-	const float Stiffness = Preset.m_Stiffness * SpeedScale * SpeedScale;
-	const float Damping = 2.0f * Preset.m_DampingRatio * std::sqrt(Stiffness);
-
-	// Accumulate real time and only advance fixed substeps. This makes the
-	// trajectory depend on physical time, not on where a render frame happens to
-	// fall. A sub-step of latency is invisible and prevents 144 Hz from seeing a
-	// slightly different curve than 60 Hz.
-	m_Accumulator += std::clamp(Dt, 0.0f, UiAnim::MAX_DT);
-	while(m_Accumulator >= UiAnim::MAX_SUBSTEP)
+	// Time-based smoothstep: flat at both ends, fastest in the middle, never
+	// past the target. Advance by elapsed time so the same curve is shown at any
+	// frame rate; the speed setting simply scales how fast time is consumed.
+	m_Elapsed += std::clamp(Dt, 0.0f, UiAnim::MAX_DT) * std::max(0.01f, SpeedScale);
+	const float Progress = std::clamp(m_Elapsed / std::max(0.001f, m_Duration), 0.0f, 1.0f);
+	const float Eased = Progress * Progress * (3.0f - 2.0f * Progress);
+	m_Value = m_Start + (m_Target - m_Start) * Eased;
+	m_Velocity = 0.0f;
+	m_PeakValue = std::max(m_PeakValue, m_Value);
+	if(Progress >= 1.0f)
 	{
-		const float Step = UiAnim::MAX_SUBSTEP;
-		const float Acceleration = -Stiffness * (m_Value - m_Target) - Damping * m_Velocity;
-		m_Velocity += Acceleration * Step;
-		m_Value += m_Velocity * Step;
-		m_Accumulator -= Step;
-		m_Elapsed += Step;
-		m_PeakValue = std::max(m_PeakValue, m_Value);
-		if(absolute(m_Value - m_Target) < UiAnim::SETTLE_EPSILON && absolute(m_Velocity) < UiAnim::SETTLE_VELOCITY)
-		{
-			Settle();
-			break;
-		}
+		m_Value = m_Target;
+		m_SettleTime = m_Elapsed;
+		m_Settled = true;
 	}
 }
 
