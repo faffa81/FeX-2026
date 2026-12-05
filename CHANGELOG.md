@@ -90,8 +90,8 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 ### Changed
 
 - The server browser, LAN and favorites pages were rebuilt on one FeX layout: a
-  page title with the server count above the list, the list and its status bar
-  in separate cards, and labeled Filters, Info and Friends tabs. Server rows and
+  page title above the list, the list and its status bar in separate cards, and
+  labeled Filters, Info and Friends tabs. Server rows, sorted column headers and
   the other long lists use the FeX accent instead of the bright white highlight.
 - The escape menu was rebuilt to match: it leads with the server name, map,
   game type and live player count above the actions, and every action uses the

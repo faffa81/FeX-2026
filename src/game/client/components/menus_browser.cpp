@@ -827,7 +827,7 @@ void CMenus::RenderServerbrowserFilters(CUIRect View)
 	}
 
 	static CButtonContainer s_ResetButton;
-	if(DoButton_Menu(&s_ResetButton, Localize("Reset filter"), 0, &ResetButton))
+	if(Ui()->DoFeXButton(&s_ResetButton, ResetButton, FontIcon::ARROW_ROTATE_LEFT, Localize("Reset filter"), false, false, true, 8.5f))
 	{
 		ResetServerbrowserFilters();
 	}
@@ -1870,14 +1870,10 @@ void CMenus::RenderServerbrowser(CUIRect MainView)
 	CUIRect ListInner = ListCard;
 	ListInner.Margin(8.0f, &ListInner);
 	{
-		CUIRect TitleRow, Title, Count;
+		CUIRect TitleRow;
 		ListInner.HSplitTop(16.0f, &TitleRow, &ListInner);
 		ListInner.HSplitTop(6.0f, nullptr, &ListInner);
-		TitleRow.VSplitRight(200.0f, &Title, &Count);
-		Ui()->DoLabel(&Title, pTitle, 11.5f, TEXTALIGN_ML);
-		char aCount[128];
-		FormatServerCount(ServerBrowser(), aCount, sizeof(aCount));
-		Ui()->DoLabel(&Count, aCount, 8.0f, TEXTALIGN_MR);
+		Ui()->DoLabel(&TitleRow, pTitle, 11.5f, TEXTALIGN_ML);
 	}
 	bool WasListboxItemActivated;
 	RenderServerbrowserServerList(ListInner, WasListboxItemActivated);

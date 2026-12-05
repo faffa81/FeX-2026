@@ -229,10 +229,11 @@ int CMenus::DoButton_MenuTab(CButtonContainer *pButtonContainer, const char *pTe
 
 int CMenus::DoButton_GridHeader(const void *pId, const char *pText, int Checked, const CUIRect *pRect, int Align)
 {
+	const ColorRGBA Accent = CUiTheme::Accent();
 	if(Checked == 2)
-		pRect->Draw(ColorRGBA(1, 0.98f, 0.5f, 0.55f), IGraphics::CORNER_T, 5.0f);
+		pRect->Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.72f), IGraphics::CORNER_T, 5.0f);
 	else if(Checked)
-		pRect->Draw(ColorRGBA(1, 1, 1, 0.5f), IGraphics::CORNER_T, 5.0f);
+		pRect->Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.48f), IGraphics::CORNER_T, 5.0f);
 
 	CUIRect Temp;
 	pRect->VMargin(5.0f, &Temp);

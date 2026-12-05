@@ -74,10 +74,12 @@ void CMenus::RenderGame(CUIRect MainView)
 		int Latency = 0;
 		if(GameClient()->m_Snap.m_pLocalInfo)
 			Latency = GameClient()->m_Snap.m_pLocalInfo->m_Latency;
+		// The server info block is a cached browser entry; the snapshot is the
+		// population the player is actually in, so it follows joins and leaves.
 		if(Latency > 0)
-			str_format(aStatus, sizeof(aStatus), "%d / %d  ·  %d ms", Info.m_NumPlayers, Info.m_MaxPlayers, Latency);
+			str_format(aStatus, sizeof(aStatus), "%d / %d  ·  %d ms", GameClient()->m_Snap.m_NumPlayers, Info.m_MaxClients, Latency);
 		else
-			str_format(aStatus, sizeof(aStatus), "%d / %d", Info.m_NumPlayers, Info.m_MaxPlayers);
+			str_format(aStatus, sizeof(aStatus), "%d / %d", GameClient()->m_Snap.m_NumPlayers, Info.m_MaxClients);
 		Ui()->DoLabel(&Status, aStatus, 8.5f, TEXTALIGN_MR);
 	}
 
