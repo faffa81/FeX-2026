@@ -814,9 +814,6 @@ void CMenus::OnInit()
 	}
 	m_MenuPage = g_Config.m_UiPage;
 
-	m_RefreshButton.Init(Ui(), -1);
-	m_ConnectButton.Init(Ui(), -1);
-
 	Console()->Chain("add_favorite", ConchainFavoritesUpdate, this);
 	Console()->Chain("remove_favorite", ConchainFavoritesUpdate, this);
 	Console()->Chain("add_friend", ConchainFriendlistUpdate, this);
@@ -2480,8 +2477,10 @@ void CMenus::OnRender()
 	if(!WasActive && !ClickGuiVisible)
 	{
 		// The hotkey is consumed here, so the close branch below cannot see the
-		// same press and close the menu again in the frame it opened.
-		if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE)))
+		// same press and close the menu again in the frame it opened. Only the
+		// routed hotkey is used: the raw key would also open the menu when the
+		// console or the key binder has just consumed the same escape press.
+		if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 		{
 			SetActive(true);
 		}

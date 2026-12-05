@@ -211,9 +211,6 @@ protected:
 	char m_aMessageBody[512];
 	char m_aMessageButton[512];
 
-	CUIElement m_RefreshButton;
-	CUIElement m_ConnectButton;
-
 	// generic popups
 	typedef void (CMenus::*FPopupButtonCallback)();
 	void DefaultButtonCallback()

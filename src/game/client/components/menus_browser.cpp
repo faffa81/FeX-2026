@@ -1860,43 +1860,15 @@ void CMenus::RenderServerbrowser(CUIRect MainView)
 	constexpr float TOOL_WIDTH = 236.0f;
 	constexpr float CARD_ROUNDING = 12.0f;
 
-	// Page header: the browser used to have no title of its own, only the icon
-	// tabs in the menu bar. Name the page and show what the list contains.
-	{
-		CUIRect HeaderCard, HeaderInner;
-		MainView.HSplitTop(50.0f, &HeaderCard, &MainView);
-		MainView.HSplitTop(8.0f, nullptr, &MainView);
-		Ui()->RenderFeXCard(HeaderCard, CARD_ROUNDING);
-		HeaderInner = HeaderCard;
-		HeaderInner.Margin(12.0f, &HeaderInner);
-
-		const char *pTitle = Localize("Internet");
-		if(g_Config.m_UiPage == PAGE_LAN)
-			pTitle = Localize("LAN");
-		else if(g_Config.m_UiPage == PAGE_FAVORITES)
-			pTitle = Localize("Favorites");
-		else if(g_Config.m_UiPage >= PAGE_FAVORITE_COMMUNITY_1 && g_Config.m_UiPage <= PAGE_FAVORITE_COMMUNITY_5)
-			pTitle = Localize("Community");
-
-		CUIRect RefreshButton;
-		HeaderInner.VSplitRight(96.0f, &HeaderInner, &RefreshButton);
-		HeaderInner.VSplitRight(10.0f, &HeaderInner, nullptr);
-		CUIRect Title, Subtitle;
-		HeaderInner.HSplitTop(15.0f, &Title, &Subtitle);
-		Ui()->DoLabel(&Title, pTitle, 13.0f, TEXTALIGN_ML);
-
-		char aSubtitle[128];
-		if(ServerBrowser()->NumServers() != 1)
-			str_format(aSubtitle, sizeof(aSubtitle), Localize("%d of %d servers"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
-		else
-			str_format(aSubtitle, sizeof(aSubtitle), Localize("%d of %d server"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
-		Ui()->DoLabel(&Subtitle, aSubtitle, 8.0f, TEXTALIGN_ML);
-
-		static CButtonContainer s_PageRefreshButton;
-		if(Ui()->DoFeXButton(&s_PageRefreshButton, RefreshButton, FontIcon::ARROW_ROTATE_RIGHT, Localize("Refresh"), false, false, true, 8.5f))
-			RefreshBrowserTab(true);
-		GameClient()->m_Tooltips.DoToolTip(&s_PageRefreshButton, &RefreshButton, Localize("Refresh"));
-	}
+	// The page name and counts sit inside the list card instead of a bar above
+	// the cards: the toolbox needs its full height for the filter rows.
+	const char *pTitle = Localize("Internet");
+	if(g_Config.m_UiPage == PAGE_LAN)
+		pTitle = Localize("LAN");
+	else if(g_Config.m_UiPage == PAGE_FAVORITES)
+		pTitle = Localize("Favorites");
+	else if(g_Config.m_UiPage >= PAGE_FAVORITE_COMMUNITY_1 && g_Config.m_UiPage <= PAGE_FAVORITE_COMMUNITY_5)
+		pTitle = Localize("Community");
 
 	CUIRect ListCard, StatusCard, ToolCard;
 	MainView.VSplitRight(TOOL_WIDTH, &ListCard, &ToolCard);
@@ -1910,18 +1882,30 @@ void CMenus::RenderServerbrowser(CUIRect MainView)
 	Ui()->RenderFeXCard(ListCard, CARD_ROUNDING);
 	CUIRect ListInner = ListCard;
 	ListInner.Margin(8.0f, &ListInner);
+	{
+		CUIRect TitleRow, Title, Count;
+		ListInner.HSplitTop(16.0f, &TitleRow, &ListInner);
+		ListInner.HSplitTop(6.0f, nullptr, &ListInner);
+		TitleRow.VSplitRight(200.0f, &Title, &Count);
+		Ui()->DoLabel(&Title, pTitle, 11.5f, TEXTALIGN_ML);
+		char aCount[128];
+		if(ServerBrowser()->NumServers() != 1)
+			str_format(aCount, sizeof(aCount), Localize("%d of %d servers"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
+		else
+			str_format(aCount, sizeof(aCount), Localize("%d of %d server"), ServerBrowser()->NumSortedServers(), ServerBrowser()->NumServers());
+		Ui()->DoLabel(&Count, aCount, 8.0f, TEXTALIGN_MR);
+	}
 	bool WasListboxItemActivated;
 	RenderServerbrowserServerList(ListInner, WasListboxItemActivated);
 
 	Ui()->RenderFeXCard(StatusCard, CARD_ROUNDING);
 	CUIRect StatusInner = StatusCard;
 	StatusInner.Margin(9.0f, &StatusInner);
-	StatusInner.HSplitTop(3.0f, nullptr, &StatusInner);
 	RenderServerbrowserStatusBox(StatusInner, WasListboxItemActivated);
 
 	Ui()->RenderFeXCard(ToolCard, CARD_ROUNDING);
 	CUIRect ToolInner = ToolCard;
-	ToolInner.Margin(9.0f, &ToolInner);
+	ToolInner.Margin(8.0f, &ToolInner);
 	if(HasCommunities)
 	{
 		CUIRect CommunityFilter;
@@ -1931,8 +1915,8 @@ void CMenus::RenderServerbrowser(CUIRect MainView)
 	}
 
 	CUIRect TabBar;
-	ToolInner.HSplitTop(26.0f, &TabBar, &ToolInner);
-	ToolInner.HSplitTop(8.0f, nullptr, &ToolInner);
+	ToolInner.HSplitTop(24.0f, &TabBar, &ToolInner);
+	ToolInner.HSplitTop(6.0f, nullptr, &ToolInner);
 	RenderServerbrowserTabBar(TabBar);
 	RenderServerbrowserToolBox(ToolInner);
 }
