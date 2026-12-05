@@ -9,13 +9,19 @@
 
 namespace
 {
-	/** The configured lead in ticks, 1.00 .. 3.00. */
+	/** The lead is stored in hundredths of a tick and capped at 5.00. */
+	constexpr int MIN_TOTAL_TICKS = 100;
+	constexpr int MAX_TOTAL_TICKS = 500;
+	/** 1.00 of the lead is the normal lead, the rest is extra prediction. */
+	constexpr float EXTRA_TICKS = (MAX_TOTAL_TICKS - MIN_TOTAL_TICKS) / 100.0f;
+
+	/** The configured lead in ticks, 1.00 .. 5.00. */
 	float TargetTotalTicks()
 	{
-		return std::clamp(g_Config.m_FexFastInputTicks, 100, 300) / 100.0f;
+		return std::clamp(g_Config.m_FexFastInputTicks, MIN_TOTAL_TICKS, MAX_TOTAL_TICKS) / 100.0f;
 	}
 
-	/** Extra ticks on top of the normal one-tick lead. */
+	/** Extra ticks on top of the normal one-tick lead, 0 .. 4. */
 	float TargetExtraTicks()
 	{
 		return std::max(0.0f, TargetTotalTicks() - 1.0f);
@@ -51,7 +57,13 @@ int CFeXFastInput::PredictionTicks() const
 	// up. While the lead is still easing down to a lowered setting it keeps the
 	// window it currently needs, otherwise the camera would have to snap.
 	const float Needed = std::max(TargetExtraTicks(), m_ExtraLead);
-	return (int)std::min(2.0f, std::ceil(Needed - 1e-4f));
+	int Ticks = (int)std::ceil(Needed - 1e-4f);
+	// Auto margin: one spare predicted tick on top of the lead. Widening the
+	// window is what keeps the camera away from its edge, so the configured lead
+	// itself always reaches the camera instead of being trimmed short of it.
+	if(g_Config.m_FexFastInputAutoMargin)
+		Ticks++;
+	return std::min((int)EXTRA_TICKS + 1, Ticks);
 }
 
 int CFeXFastInput::ExtraLeadWholeTicks() const
@@ -72,15 +84,7 @@ void CFeXFastInput::Update(float Dt)
 		return;
 	}
 
-	float Target = TargetExtraTicks();
-
-	// Auto margin: never ask the camera for the very last predicted tick. That
-	// tick is the edge of the prediction window, where a lagging server snapshot
-	// would make the tee jump backwards, so the last 0.15 ticks stay untouched.
-	// The same clamp is what keeps a high setting usable on a bad connection: the
-	// lead simply cannot leave the window that is actually predicted.
-	if(g_Config.m_FexFastInputAutoMargin)
-		Target = std::min(Target, std::max(0.0f, (float)PredictionTicks() - 0.15f));
+	const float Target = TargetExtraTicks();
 
 	if(Dt <= 0.0f)
 		return;
@@ -100,5 +104,5 @@ void CFeXFastInput::Update(float Dt)
 	// Ease in both directions: clamping to the target would turn every lowered
 	// setting into a visible snap. The prediction window follows the decaying
 	// lead, so it stays valid on the way down.
-	m_ExtraLead = std::clamp(m_ExtraLead, 0.0f, 2.0f);
+	m_ExtraLead = std::clamp(m_ExtraLead, 0.0f, EXTRA_TICKS);
 }

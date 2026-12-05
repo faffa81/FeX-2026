@@ -54,10 +54,11 @@ MACRO_CONFIG_INT(FexUiAnimDebug, fex_ui_anim_debug, 0, 0, 1, CFGFLAG_CLIENT | CF
 MACRO_CONFIG_INT(FexUiAnimSpeed, fex_ui_anim_speed, 100, 50, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Scale all FeX spring speeds in percent")
 
 // 1.00 is the normal lead without fast input, every extra tick removes another
-// tick of visible input delay. Stored in hundredths so 1.25 is exact.
+// tick of visible input delay, up to the 5.00 cap (four extra ticks). Stored in
+// hundredths so 1.25 is exact.
 MACRO_CONFIG_INT(FexFastInput, fex_fastinput, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FeX Fast input: predict your input earlier than the next tick")
-MACRO_CONFIG_INT(FexFastInputTicks, fex_fastinput_ticks, 200, 100, 300, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Fast input lead in hundredths of a tick (100 = normal, 200 = one extra tick)")
+MACRO_CONFIG_INT(FexFastInputTicks, fex_fastinput_ticks, 200, 100, 500, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Fast input lead in hundredths of a tick (100 = normal, 200 = one extra tick, 500 = four)")
 MACRO_CONFIG_INT(FexFastInputSmoothing, fex_fastinput_smoothing, 65, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "How softly the fast input lead follows its target (0 = instant)")
-MACRO_CONFIG_INT(FexFastInputAutoMargin, fex_fastinput_auto_margin, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Automatically keep a safety margin to the predicted tick when the lead lags")
+MACRO_CONFIG_INT(FexFastInputAutoMargin, fex_fastinput_auto_margin, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Reserve one extra predicted tick so the lead stays inside the prediction window")
 MACRO_CONFIG_INT(FexFastInputOthers, fex_fastinput_others, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Apply the FeX fast input lead to other players too")
 MACRO_CONFIG_INT(FexFastInputRepredictHook, fex_fastinput_repredict_hook, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Repredict a hook when its direction changes inside the same tick")

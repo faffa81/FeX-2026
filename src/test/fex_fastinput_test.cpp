@@ -28,16 +28,22 @@ namespace
 TEST(FeXFastInput, TickMapping)
 {
 	g_Config.m_FexFastInput = 1;
+	g_Config.m_FexFastInputAutoMargin = 0;
 	CFeXFastInput FastInput;
 
 	// 1.00 tick is the normal lead, 2.00 adds one whole tick of prediction and
-	// 3.00 adds two. The prediction horizon stays on whole ticks.
+	// the 5.00 cap adds four. The prediction horizon stays on whole ticks.
 	g_Config.m_FexFastInputTicks = 100;
 	EXPECT_EQ(FastInput.PredictionTicks(), 0);
 	g_Config.m_FexFastInputTicks = 200;
 	EXPECT_EQ(FastInput.PredictionTicks(), 1);
 	g_Config.m_FexFastInputTicks = 300;
 	EXPECT_EQ(FastInput.PredictionTicks(), 2);
+	g_Config.m_FexFastInputTicks = 500;
+	EXPECT_EQ(FastInput.PredictionTicks(), 4);
+	// Above the cap the window does not grow any further.
+	g_Config.m_FexFastInputTicks = 700;
+	EXPECT_EQ(FastInput.PredictionTicks(), 4);
 
 	g_Config.m_FexFastInput = 0;
 	EXPECT_EQ(FastInput.PredictionTicks(), 0);
@@ -86,20 +92,34 @@ TEST(FeXFastInput, FrameRateIndependentSmoothing)
 	EXPECT_NEAR(At144, At60, 0.01f);
 }
 
-TEST(FeXFastInput, AutoMarginKeepsDistanceToHorizon)
+TEST(FeXFastInput, AutoMarginReservesThePredictedEdge)
 {
-	Configure(300, 0, true);
+	Configure(500, 0, true);
 	CFeXFastInput FastInput;
 	FastInput.Update(1.0f / 60.0f);
 
-	// Two extra ticks are predicted, so the visual lead stops 0.15 ticks before
-	// the edge of the prediction window.
-	EXPECT_EQ(FastInput.PredictionTicks(), 2);
-	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 1.85f, 0.001f);
+	// All four extra ticks are applied; the margin adds a fifth predicted tick
+	// instead of trimming the lead the player configured.
+	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 4.0f, 0.001f);
+	EXPECT_EQ(FastInput.PredictionTicks(), 5);
 
 	g_Config.m_FexFastInputAutoMargin = 0;
+	EXPECT_EQ(FastInput.PredictionTicks(), 4);
+}
+
+TEST(FeXFastInput, WholeSettingTicksReachTheCamera)
+{
+	// The default 2.00 must give a whole extra tick of lead, not 0.85 of one, so
+	// the extra predicted tick is actually used by the camera.
+	Configure(200, 0, true);
+	CFeXFastInput FastInput;
 	FastInput.Update(1.0f / 60.0f);
-	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 2.0f, 0.001f);
+	EXPECT_EQ(FastInput.ExtraLeadWholeTicks(), 1);
+	EXPECT_NEAR(FastInput.ExtraLeadIntra(), 0.0f, 0.001f);
+
+	Configure(300, 0, true);
+	FastInput.Update(1.0f / 60.0f);
+	EXPECT_EQ(FastInput.ExtraLeadWholeTicks(), 2);
 }
 
 TEST(FeXFastInput, LoweringTheSettingEasesTheLeadDown)

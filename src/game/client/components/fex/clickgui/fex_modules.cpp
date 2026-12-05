@@ -15,9 +15,9 @@ namespace
 	// -------------------------------------------------------------- Gameplay
 	const SFeXSetting s_aFastInputSettings[] = {
 		{"Fast input", "Predict your input before the next game tick. Replaces the TClient prediction.", EFeXSettingType::TOGGLE, &g_Config.m_FexFastInput, 0, 1, nullptr, nullptr, 0},
-		{"Lead", "1.00 is the normal lead, 2.00 removes one more tick of delay.", EFeXSettingType::TICKS, &g_Config.m_FexFastInputTicks, 100, 300, nullptr, nullptr, 0},
+		{"Lead", "1.00 is the normal lead, every extra tick removes another tick of delay, up to 5.00.", EFeXSettingType::TICKS, &g_Config.m_FexFastInputTicks, 100, 500, nullptr, nullptr, 0},
 		{"Smoothing", "How softly the lead follows its target.", EFeXSettingType::SLIDER, &g_Config.m_FexFastInputSmoothing, 0, 100, "%", nullptr, 0},
-		{"Auto margin", "Keep the lead inside the predicted window automatically.", EFeXSettingType::TOGGLE, &g_Config.m_FexFastInputAutoMargin, 0, 1, nullptr, nullptr, 0},
+		{"Auto margin", "Predict one spare tick so the lead never sits on the window edge.", EFeXSettingType::TOGGLE, &g_Config.m_FexFastInputAutoMargin, 0, 1, nullptr, nullptr, 0},
 		{"Apply to others", "Move other players with the same lead.", EFeXSettingType::TOGGLE, &g_Config.m_FexFastInputOthers, 0, 1, nullptr, nullptr, 0},
 		{"Repredict hooks", "Refresh the aim when a hook direction changes inside one tick.", EFeXSettingType::TOGGLE, &g_Config.m_FexFastInputRepredictHook, 0, 1, nullptr, nullptr, 0},
 	};

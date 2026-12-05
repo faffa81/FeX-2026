@@ -11,12 +11,17 @@
  * The lead is measured in game ticks instead of milliseconds, so it never
  * changes meaning with the tick speed: 1.00 tick is the normal lead of a client
  * without fast input, 2.00 ticks is one full tick of extra prediction (twice the
- * delay removed). The visual lead is eased towards its target, which keeps the
- * camera smooth when the setting or the prediction horizon changes.
+ * delay removed), and 5.00 ticks is the cap of four extra ticks. The visual lead
+ * is eased towards its target, which keeps the camera smooth when the setting or
+ * the prediction horizon changes.
  *
  * The prediction horizon always stays on whole ticks: only the camera and the
  * rendered position use the fractional part of the lead. Predicting a partial
  * tick would desynchronise the game world against the server.
+ *
+ * The auto margin never trims the lead the player configured: it reserves one
+ * spare predicted tick, so every whole tick of the setting reaches the camera
+ * instead of stopping 0.15 ticks short of the horizon.
  */
 class CFeXFastInput
 {
