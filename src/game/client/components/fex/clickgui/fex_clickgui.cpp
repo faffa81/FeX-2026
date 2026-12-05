@@ -695,7 +695,7 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient)
 	}
 	else if(MenuAction == MENU_ITEM_CHANGELOG)
 	{
-		pClient->ViewLink("https://github.com/faffa81/FeX-2026/blob/master/CHANGELOG.md");
+		pClient->ViewLink("https://faffa81.github.io/FeXSite/changelog");
 		m_MenuOpen = false;
 	}
 	else if(MenuAction == MENU_ITEM_CLOSE)

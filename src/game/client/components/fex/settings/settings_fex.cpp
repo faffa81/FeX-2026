@@ -150,7 +150,7 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 				else if(i == 2)
 					Client()->ViewLink("https://github.com/faffa81/FeX-2026");
 				else
-					Client()->ViewLink("https://github.com/faffa81/FeX-2026/blob/master/CHANGELOG.md");
+					Client()->ViewLink("https://faffa81.github.io/FeXSite/changelog");
 			}
 		}
 	}
@@ -804,7 +804,7 @@ void CMenus::RenderSettingsFeXInfo(CUIRect MainView)
 	if(s_ScrollRegion.AddRect(Releases))
 	{
 		if(Ui()->DoFeXButton(&s_ReleasesButton, Releases, FontIcon::NEWSPAPER, Localize("Open the changelog"), false, false, true, 8.5f))
-			Client()->ViewLink("https://github.com/faffa81/FeX-2026/blob/master/CHANGELOG.md");
+			Client()->ViewLink("https://faffa81.github.io/FeXSite/changelog");
 	}
 
 	s_ScrollRegion.End();
