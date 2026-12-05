@@ -1193,11 +1193,22 @@ void CPlayers::BuildRenderInfo(int i, bool IsTeamPlay, CTeeRenderInfo &Info)
 	}
 }
 
+CTeeRenderInfo &CPlayers::FrameRenderInfo(int ClientId, bool IsTeamPlay)
+{
+	if(!m_aFrameRenderInfoBuilt[ClientId])
+	{
+		BuildRenderInfo(ClientId, IsTeamPlay, m_aFrameRenderInfo[ClientId]);
+		m_aFrameRenderInfoBuilt[ClientId] = true;
+	}
+	return m_aFrameRenderInfo[ClientId];
+}
+
 void CPlayers::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
 
+	mem_zero(m_aFrameRenderInfoBuilt, sizeof(m_aFrameRenderInfoBuilt));
 	const bool IsTeamPlay = GameClient()->IsTeamPlay();
 
 	// get screen edges to avoid rendering offscreen
@@ -1217,15 +1228,13 @@ void CPlayers::OnRender()
 		{
 			continue;
 		}
-		CTeeRenderInfo Info;
-		BuildRenderInfo(ClientId, IsTeamPlay, Info);
+		CTeeRenderInfo &Info = FrameRenderInfo(ClientId, IsTeamPlay);
 		RenderHook(ScreenRect, &GameClient()->m_aClients[ClientId].m_RenderPrev, &GameClient()->m_aClients[ClientId].m_RenderCur, &Info, ClientId);
 	}
 	if(LocalClientId != -1 && IsPlayerInfoAvailable(LocalClientId))
 	{
 		const CGameClient::CClientData *pLocalClientData = &GameClient()->m_aClients[LocalClientId];
-		CTeeRenderInfo LocalInfo;
-		BuildRenderInfo(LocalClientId, IsTeamPlay, LocalInfo);
+		CTeeRenderInfo &LocalInfo = FrameRenderInfo(LocalClientId, IsTeamPlay);
 		RenderHook(ScreenRect, &pLocalClientData->m_RenderPrev, &pLocalClientData->m_RenderCur, &LocalInfo, LocalClientId);
 	}
 
@@ -1260,8 +1269,7 @@ void CPlayers::OnRender()
 
 		RenderHookCollLine(ScreenRect, &GameClient()->m_aClients[ClientId].m_RenderPrev, &GameClient()->m_aClients[ClientId].m_RenderCur, ClientId);
 
-		CTeeRenderInfo Info;
-		BuildRenderInfo(ClientId, IsTeamPlay, Info);
+		CTeeRenderInfo &Info = FrameRenderInfo(ClientId, IsTeamPlay);
 
 		const bool Frozen = GameClient()->m_aClients[ClientId].m_FreezeEnd > 0;
 		const bool HideGhost = (g_Config.m_TcHideFrozenGhosts && Frozen && !g_Config.m_TcSwapGhosts) ||
@@ -1276,8 +1284,7 @@ void CPlayers::OnRender()
 	{
 		const CGameClient::CClientData *pClientData = &GameClient()->m_aClients[RenderLastId];
 		RenderHookCollLine(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, RenderLastId);
-		CTeeRenderInfo LastInfo;
-		BuildRenderInfo(RenderLastId, IsTeamPlay, LastInfo);
+		CTeeRenderInfo &LastInfo = FrameRenderInfo(RenderLastId, IsTeamPlay);
 		RenderPlayer(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, &LastInfo, RenderLastId);
 	}
 }

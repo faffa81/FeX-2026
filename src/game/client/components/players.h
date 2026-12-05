@@ -38,13 +38,16 @@ class CPlayers : public CComponent
 		int ClientId);
 	bool IsPlayerInfoAvailable(int ClientId) const;
 	/**
-	 * Resolves the skin, flags and colors used to draw one player.
+	 * Resolves the skin, flags and colors used to draw one player, once per frame.
 	 *
 	 * This used to run for all MAX_CLIENTS slots on every frame, including empty
-	 * ones. It is now called only for players that are actually drawn, which is
-	 * a handful even on a full server.
+	 * ones. It now runs only for players that are actually drawn, and the hook
+	 * and tee passes share the result instead of resolving the same client twice.
 	 */
+	CTeeRenderInfo &FrameRenderInfo(int ClientId, bool IsTeamPlay);
 	void BuildRenderInfo(int ClientId, bool IsTeamPlay, CTeeRenderInfo &Out);
+	CTeeRenderInfo m_aFrameRenderInfo[MAX_CLIENTS];
+	bool m_aFrameRenderInfoBuilt[MAX_CLIENTS] = {};
 
 	int m_WeaponEmoteQuadContainerIndex;
 	int m_aWeaponSpriteMuzzleQuadContainerIndex[NUM_WEAPONS];
