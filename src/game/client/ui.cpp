@@ -1961,12 +1961,14 @@ void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding)
 	// translucent fill over the menu panel, which is why the liquid theme looked
 	// flat on the dashboard. A lighter opacity keeps nested glass readable.
 	if(Theme.m_Glass)
-		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::PANEL, false, -1, 0.62f);
+		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::PANEL, false, -1, 0.85f);
 
 	// A slightly lighter surface plus a 1 px lit edge on top of it, so the cards
 	// read as panels on the glass surface of the menu.
 	ColorRGBA CardFill = Theme.m_CardFill;
-	CardFill.a *= Theme.m_GlassOpacity;
+	// Let most of the glass pass show through. The old fill stacked on top of the
+	// glass and flattened the cards into opaque grey rectangles.
+	CardFill.a *= Theme.m_GlassOpacity * (Theme.m_Glass ? 0.55f : 1.0f);
 	Rect.Draw(CardFill, IGraphics::CORNER_ALL, Rounding);
 
 	// A very soft top-to-bottom shade gives the flat card depth without a second
@@ -2069,8 +2071,9 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 	const bool GlassPass = Theme.m_Glass && (Hovered || Accent || (GlassStyle && Rect.h >= 30.0f && Rect.w >= 110.0f));
 	if(GlassPass)
 		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, Accent);
-	if(Accent)
-		UiAnimDraw::DrawSoftShadow(Graphics(), Rect, Rounding, 0.26f + 0.05f * HoverAmount);
+	// No drop shadow under buttons: the hard-edged layers read as an opaque
+	// black box behind every primary action, especially on a busy menu map.
+	// The lit edge and the glass pass already lift the control off the panel.
 	Rect.Draw(EdgeColor, IGraphics::CORNER_ALL, Rounding);
 
 	CUIRect Inner = Rect;

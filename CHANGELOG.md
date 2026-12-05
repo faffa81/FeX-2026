@@ -9,9 +9,10 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
-- Settings search and a page tab strip. The rail has a search field that
-  matches every settings page by name and keyword, and the active category's
-  pages are shown as animated tabs with a sliding accent pill.
+- Settings use a four-button category accordion: Player, DDNet, TClient and FeX
+  each carry a chevron that turns from right to down while that category's page
+  buttons unfold beneath it. The rail still has a search field that matches
+  every settings page by name and keyword.
 - FeX settings now have separate **FeX**, **Theme** and **Info** tabs. All three
   pages scroll, and the Info tab links the GitHub repository, the changelog,
   Discord and the DDNet website.
@@ -19,23 +20,22 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   live in Settings → FeX → Theme with a preview.
 - Five main-menu backgrounds: the animated menu map plus Aurora, Dusk, Mint and
   an accent-tinted background. The dashboard editor controls the background,
-  dim, tee visibility and widgets; the accent background has its own colour
-  picker in Settings → FeX.
+  dim and widgets; the accent background has its own colour picker in Settings
+  → FeX.
 - Per-surface glass opacity for liquid, frosted and normal glass. Frosted glass
   strength is always capped at 50% while the saved slider can stay higher, so
   switching themes back and forth keeps the theme's own cap.
-- A settings category dropdown with the Player, DDNet, TClient and FeX groups.
-  The chevron rotates, the popup card unfolds from the trigger and its rows
-  pop in with a short stagger, while every existing settings page stays
-  reachable through the page tabs.
 - Reusable spring animation kit in `ui_anim.cpp`, `ui_anim_tokens.h` and
   `ui_anim_draw.cpp`: interruptible frame-rate-independent springs, a stable
   animator registry, fixed motion profiles, shared draw helpers and an offline
   GoogleTest harness for settle time, interruption and idle cost.
 - `fex_ui_animations`, `fex_ui_motion`, `fex_ui_anim_debug` and
   `fex_ui_anim_speed` configuration, plus a small active-animation debug overlay.
-- A FeX wordmark and version in the top-left corner, with the player card and a
-  compact navigation rail; Join Discord opens the FeX invite.
+- The real FeX app icon and version in the top-left corner. The player card
+  renders the actual skin, with its eyes following the cursor, and Join Discord
+  opens the FeX invite.
+- The dashboard cards and the edit menu unfold from the top with clipped spring
+  reveals instead of snapping between states.
 
 ### Changed
 
@@ -45,14 +45,14 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - The main menu no longer mirrors a selected server map. It renders the menu map
   with the player's tee, or one of the new generated backgrounds, and cannot show
   a stale "preview failed" state.
-- Buttons are denser and more tactile: an inset fill, a one-pixel lit edge, a
-  top highlight and a soft shadow on primary actions, with spring hover and
-  press. Labels are clipped instead of overflowing, and the main-menu rows
-  animate their accent bar, icon and label on hover and selection.
+- Buttons are denser and more tactile: an inset fill, a one-pixel lit edge and a
+  top highlight, with spring hover and press. Labels are clipped instead of
+  overflowing, and the main-menu rows animate their accent bar, icon and label
+  on hover and selection.
 - Dashboard cards use their own glass pass, so the liquid and frosted themes
   refract the scene under each card instead of only under the menu shell.
-- Settings pages are grouped by category; the rail only lists the active
-  category, and the header dropdown changes category with one click.
+- Settings pages are grouped by category; the rail lists all four categories at
+  once, and the active one expands its pages in place.
 - Page transitions use the shared spring driver instead of a per-frame timer.
 
 ### Fixed
@@ -65,6 +65,10 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   theme and info pages instead of clamping them away on load.
 - The news card's Read button no longer collapses to a 10 px tall strip, and
   primary button labels are centered as an icon-and-text group.
+- The edit menu's button-style row no longer slides underneath Reset and Done:
+  the footer is reserved first and the rows are compacted to fit it.
+- Accent buttons no longer paint hard black shadow boxes behind and over their
+  neighbours; the lit edge and glass pass carry the depth instead.
 - The animation driver stops requesting frames once its springs settle and snaps
   immediately when animations are off or reduced.
 

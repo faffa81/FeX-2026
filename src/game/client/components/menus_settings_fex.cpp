@@ -172,19 +172,11 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	}
 
 	static CButtonContainer s_aToggleIds[4];
-	for(int i = 0; i < 2; ++i)
 	{
 		CUIRect Row;
 		Left.HSplitTop(22.0f, &Row, &Left);
 		Left.HSplitTop(3.0f, nullptr, &Left);
-		if(!s_ScrollRegion.AddRect(Row))
-			continue;
-		if(i == 0)
-		{
-			if(DoFeXToggle(Ui(), &s_aToggleIds[0], Row, Localize("Show your tee"), &g_Config.m_UiMenuTee))
-				g_Config.m_UiMenuTee = g_Config.m_UiMenuTee ? 0 : 1;
-		}
-		else
+		if(s_ScrollRegion.AddRect(Row))
 		{
 			if(DoFeXToggle(Ui(), &s_aToggleIds[1], Row, Localize("Animated map camera"), &g_Config.m_UiMenuScene))
 				g_Config.m_UiMenuScene = g_Config.m_UiMenuScene ? 0 : 1;

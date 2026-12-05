@@ -255,6 +255,7 @@ protected:
 
 	// Settings quick search, shared by the rail and the category filter.
 	CLineInputBuffered<64> m_SettingsSearchInput;
+	bool m_SettingsCategoryCollapsed = false;
 
 	// for map download popup
 	int64_t m_DownloadLastCheckTime;

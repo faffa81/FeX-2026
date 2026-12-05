@@ -27,16 +27,13 @@
 namespace
 {
 	constexpr int SETTINGS_CATEGORY_COUNT = 4;
-	constexpr float SETTINGS_CATEGORY_ROW_HEIGHT = 31.0f;
+	constexpr float SETTINGS_CATEGORY_ROW_HEIGHT = 27.0f;
 	constexpr float SETTINGS_CATEGORY_ROW_GAP = 3.0f;
-	constexpr float SETTINGS_CATEGORY_PADDING = 5.0f;
-	constexpr float SETTINGS_CATEGORY_POPUP_HEIGHT = SETTINGS_CATEGORY_COUNT * SETTINGS_CATEGORY_ROW_HEIGHT +
-							  (SETTINGS_CATEGORY_COUNT - 1) * SETTINGS_CATEGORY_ROW_GAP +
-							  2.0f * SETTINGS_CATEGORY_PADDING;
+	constexpr float SETTINGS_PAGE_ROW_HEIGHT = 22.0f;
+	constexpr float SETTINGS_PAGE_ROW_GAP = 2.0f;
 
-	static const int s_SettingsCategoryPopupAnimId = 2; // unique address; values only distinguish folded constants
-	static const int s_SettingsCategoryChevronAnimId = 3;
-	static const int s_SettingsTabPillAnimId = 4;
+	// One spring per category so the opened list can be reversed mid-animation.
+	static const int s_aSettingsCategoryExpandAnimIds[SETTINGS_CATEGORY_COUNT] = {10, 11, 12, 13};
 
 	// The page enum stays stable; only the tab order inside each category lives
 	// here. Saved pages therefore keep pointing at the same page.
@@ -118,17 +115,6 @@ namespace
 				if(s_aCategories[Category].m_pPages[i] == Page)
 					return Category;
 			}
-		}
-		return 0;
-	}
-
-	int SettingsCategoryPageIndex(int Category, int Page)
-	{
-		const SSettingsCategoryInfo &Info = s_aCategories[SettingsCategoryClamped(Category)];
-		for(int i = 0; i < Info.m_PageCount; ++i)
-		{
-			if(Info.m_pPages[i] == Page)
-				return i;
 		}
 		return 0;
 	}
@@ -253,68 +239,6 @@ namespace
 		pGraphics->TrianglesEnd();
 	}
 
-	struct SSettingsCategoryPopupContext
-	{
-		CMenus *m_pMenus;
-		CUi *m_pUi;
-		int m_Current;
-	};
-
-	CUi::EPopupMenuFunctionResult SettingsCategoryPopup(void *pContext, CUIRect View, bool Active)
-	{
-		SSettingsCategoryPopupContext *pPopup = static_cast<SSettingsCategoryPopupContext *>(pContext);
-		CMenus *pMenus = pPopup->m_pMenus;
-		CUi *pUi = pPopup->m_pUi;
-		if(pMenus == nullptr || pUi == nullptr)
-			return CUi::POPUP_CLOSE_CURRENT;
-
-		CAnimator &PopupAnimator = CAnimations::Animator(&s_SettingsCategoryPopupAnimId);
-		PopupAnimator.Reveal(1.0f);
-		const bool Instant = CAnimations::Off() || CAnimations::ReducedMotion();
-		const float Reveal = Instant ? 1.0f : PopupAnimator.RevealValue();
-
-		// The popup window keeps its full size; the card grows from the trigger and
-		// clips the rows, so it reads like an iOS menu unfolding downwards.
-		const float CardHeight = View.h * std::clamp(Reveal, 0.0f, 1.0f);
-		CUIRect Card = View;
-		Card.h = CardHeight;
-		if(CardHeight > 2.0f)
-		{
-			UiAnimDraw::DrawSoftShadow(pUi->Graphics(), Card, 10.0f, 0.35f);
-			Card.Draw(ColorRGBA(0.02f, 0.025f, 0.035f, 0.84f), IGraphics::CORNER_ALL, 10.0f);
-			pUi->RenderFeXCard(Card, 10.0f);
-			pUi->ClipEnable(&Card);
-		}
-
-		static CButtonContainer s_aButtons[SETTINGS_CATEGORY_COUNT];
-		int Selected = -1;
-		for(int i = 0; i < SETTINGS_CATEGORY_COUNT && CardHeight > 2.0f; ++i)
-		{
-			const float RowTop = SETTINGS_CATEGORY_PADDING + i * (SETTINGS_CATEGORY_ROW_HEIGHT + SETTINGS_CATEGORY_ROW_GAP);
-			const float Progress = std::clamp((CardHeight - RowTop) / SETTINGS_CATEGORY_ROW_HEIGHT, 0.0f, 1.0f);
-			if(Progress <= 0.01f)
-				continue;
-
-			CUIRect Row;
-			Row.x = View.x + SETTINGS_CATEGORY_PADDING + (1.0f - Progress) * 7.0f;
-			Row.y = View.y + RowTop + (1.0f - Progress) * 5.0f;
-			Row.w = View.w - 2.0f * SETTINGS_CATEGORY_PADDING;
-			Row.h = SETTINGS_CATEGORY_ROW_HEIGHT * (0.92f + 0.08f * Progress);
-			if(pUi->DoFeXButton(&s_aButtons[i], Row, nullptr, SettingsCategoryName(i), pPopup->m_Current == i, false, false, 9.0f))
-				Selected = i;
-		}
-		if(CardHeight > 2.0f)
-			pUi->ClipDisable();
-
-		if(Selected >= 0)
-		{
-			g_Config.m_UiSettingsCategory = Selected;
-			pMenus->SetSettingsPage(SettingsCategoryPage(Selected, 0));
-			return CUi::POPUP_CLOSE_CURRENT;
-		}
-		(void)Active;
-		return CUi::POPUP_KEEP_OPEN;
-	}
 } // namespace
 
 void CMenus::SetNeedSendInfo()
@@ -374,45 +298,6 @@ void CMenus::RenderSettings(CUIRect MainView)
 	Ui()->DoEditBox_Search(&m_SettingsSearchInput, &Search, 8.5f, !Ui()->IsPopupOpen() && !GameClient()->m_GameConsole.IsActive() && !GameClient()->m_KeyBinder.IsActive());
 	const bool HasQuery = !m_SettingsSearchInput.IsEmpty();
 
-	static SPopupMenuId s_CategoryPopupId;
-	CUIRect CategoryButton;
-	Rail.HSplitTop(5.0f, nullptr, &Rail);
-	if(!HasQuery)
-	{
-		Rail.HSplitTop(27.0f, &CategoryButton, &Rail);
-
-		static CButtonContainer s_CategoryButton;
-		if(Ui()->DoFeXButton(&s_CategoryButton, CategoryButton, FontIcon::LAYER_GROUP, SettingsCategoryName(Category), false, false, false, 9.0f))
-		{
-			if(Ui()->IsPopupOpen(&s_CategoryPopupId))
-				Ui()->ClosePopupMenu(&s_CategoryPopupId);
-			else
-			{
-				static SSettingsCategoryPopupContext s_PopupContext;
-				s_PopupContext.m_pMenus = this;
-				s_PopupContext.m_pUi = Ui();
-				s_PopupContext.m_Current = Category;
-				CAnimations::Reset(&s_SettingsCategoryPopupAnimId);
-				SPopupMenuProperties Props;
-				Props.m_BorderColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
-				Props.m_BackgroundColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
-				Ui()->DoPopupMenu(&s_CategoryPopupId, CategoryButton.x, CategoryButton.y + CategoryButton.h + 4.0f,
-					CategoryButton.w, SETTINGS_CATEGORY_POPUP_HEIGHT, &s_PopupContext, SettingsCategoryPopup, Props);
-			}
-		}
-
-		const bool Open = Ui()->IsPopupOpen(&s_CategoryPopupId);
-		CAnimator &ChevronAnimator = CAnimations::Animator(&s_SettingsCategoryChevronAnimId);
-		ChevronAnimator.Select(Open);
-		const bool Instant = CAnimations::Off() || CAnimations::ReducedMotion();
-		const float Chevron = Instant ? (Open ? 1.0f : 0.0f) : ChevronAnimator.SelectValue();
-
-		CUIRect ChevronRect = CategoryButton;
-		ChevronRect.x = CategoryButton.x + CategoryButton.w - 22.0f;
-		ChevronRect.w = 13.0f;
-		DrawSettingsChevron(Ui(), ChevronRect, Chevron * 180.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.48f + 0.25f * Chevron));
-	}
-
 	Rail.HSplitTop(8.0f, nullptr, &Rail);
 
 	CUIRect BackButton, RailBody;
@@ -456,44 +341,84 @@ void CMenus::RenderSettings(CUIRect MainView)
 
 	if(!HasQuery)
 	{
-		SLabelProperties SectionProps;
-		SectionProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.38f));
-		SLabelProperties NameProps;
-		NameProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.86f));
+		// Four category rows, each with an arrow on the right. The active row
+		// unfolds its page buttons in place; the arrow turns from right to down
+		// while the list grows out of the header, so nothing pops into place.
+		const bool Instant = CAnimations::Off() || CAnimations::ReducedMotion();
+		static CButtonContainer s_aCategoryButtons[SETTINGS_CATEGORY_COUNT];
+		static CButtonContainer s_aCategoryPages[SETTINGS_LENGTH];
+		for(int CategoryIndex = 0; CategoryIndex < SETTINGS_CATEGORY_COUNT; ++CategoryIndex)
+		{
+			CUIRect Header;
+			RailBody.HSplitTop(SETTINGS_CATEGORY_ROW_HEIGHT, &Header, &RailBody);
+			RailBody.HSplitTop(SETTINGS_CATEGORY_ROW_GAP, nullptr, &RailBody);
+
+			const bool ActiveCategory = CategoryIndex == Category;
+			const bool Expanded = ActiveCategory && !m_SettingsCategoryCollapsed;
+			CAnimator &ExpandAnimator = CAnimations::Animator(&s_aSettingsCategoryExpandAnimIds[CategoryIndex]);
+			ExpandAnimator.Select(Expanded);
+			const float Expansion = Instant ? (Expanded ? 1.0f : 0.0f) : std::clamp(ExpandAnimator.SelectValue(), 0.0f, 1.0f);
+
+			if(Ui()->DoFeXButton(&s_aCategoryButtons[CategoryIndex], Header, nullptr, SettingsCategoryName(CategoryIndex), ActiveCategory, false, false, 9.0f))
+			{
+				if(ActiveCategory)
+				{
+					m_SettingsCategoryCollapsed = !m_SettingsCategoryCollapsed;
+				}
+				else
+				{
+					m_SettingsCategoryCollapsed = false;
+					g_Config.m_UiSettingsCategory = CategoryIndex;
+					SetSettingsPage(SettingsCategoryPage(CategoryIndex, 0));
+				}
+			}
+
+			CUIRect ChevronRect = Header;
+			ChevronRect.x = Header.x + Header.w - 20.0f;
+			ChevronRect.w = 12.0f;
+			DrawSettingsChevron(Ui(), ChevronRect, -90.0f + 90.0f * Expansion, ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f + 0.34f * Expansion));
+
+			if(!ActiveCategory)
+				continue;
+
+			// The page list reserves exactly as much height as the spring has
+			// unfolded, so the categories below glide down with it.
+			const int PageCount = SettingsCategoryPageCount(CategoryIndex);
+			const float PageStep = SETTINGS_PAGE_ROW_HEIGHT + SETTINGS_PAGE_ROW_GAP;
+			const float PagesHeight = PageCount * PageStep * Expansion;
+			CUIRect Pages, Rest;
+			RailBody.HSplitTop(PagesHeight, &Pages, &Rest);
+			if(PagesHeight > 1.0f)
+			{
+				Ui()->ClipEnable(&Pages);
+				for(int PageIndex = 0; PageIndex < PageCount; ++PageIndex)
+				{
+					const float RowProgress = std::clamp(Expansion * PageCount - (float)PageIndex, 0.0f, 1.0f);
+					CUIRect Row;
+					Row.x = Pages.x + (1.0f - RowProgress) * 7.0f;
+					Row.y = Pages.y + (float)PageIndex * PageStep;
+					Row.w = Pages.w - (1.0f - RowProgress) * 7.0f;
+					Row.h = SETTINGS_PAGE_ROW_HEIGHT;
+
+					const int Page = SettingsCategoryPage(CategoryIndex, PageIndex);
+					if(Ui()->DoFeXButton(&s_aCategoryPages[Page], Row, SettingsPageIcon(Page), SettingsPageName(Page, Sixup), Page == ActivePage, false, false, 8.5f))
+						SetSettingsPage(Page);
+				}
+				Ui()->ClipDisable();
+			}
+			RailBody = Rest;
+			RailBody.HSplitTop(4.0f, nullptr, &RailBody);
+		}
+
 		SLabelProperties DescriptionProps;
-		DescriptionProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.46f));
+		DescriptionProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f));
 		DescriptionProps.m_MaxWidth = RailBody.w;
 		DescriptionProps.m_EllipsisAtEnd = true;
 		DescriptionProps.m_EnableWidthCheck = false;
-
-		CUIRect Label, CategoryName;
-		RailBody.HSplitTop(15.0f, &Label, &RailBody);
-		Ui()->DoLabel(&Label, Localize("CATEGORY"), 7.5f, TEXTALIGN_ML, SectionProps);
-		RailBody.HSplitTop(3.0f, nullptr, &RailBody);
-		RailBody.HSplitTop(20.0f, &CategoryName, &RailBody);
-		Ui()->DoLabel(&CategoryName, SettingsCategoryName(Category), 12.0f, TEXTALIGN_ML, NameProps);
-		RailBody.HSplitTop(3.0f, nullptr, &RailBody);
+		CUIRect Label;
+		RailBody.HSplitTop(8.0f, nullptr, &RailBody);
 		RailBody.HSplitTop(14.0f, &Label, &RailBody);
 		Ui()->DoLabel(&Label, SettingsCategoryDescription(Category), 8.5f, TEXTALIGN_ML, DescriptionProps);
-
-		RailBody.HSplitTop(12.0f, nullptr, &RailBody);
-		RailBody.HSplitTop(14.0f, &Label, &RailBody);
-		char aPageCount[96];
-		str_format(aPageCount, sizeof(aPageCount), Localize("%d pages in this category"), SettingsCategoryPageCount(Category));
-		SLabelProperties FaintProps;
-		FaintProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.32f));
-		FaintProps.m_MaxWidth = RailBody.w;
-		FaintProps.m_EllipsisAtEnd = true;
-		FaintProps.m_EnableWidthCheck = false;
-		Ui()->DoLabel(&Label, aPageCount, 8.0f, TEXTALIGN_ML, FaintProps);
-
-		RailBody.HSplitTop(10.0f, nullptr, &RailBody);
-		static CButtonContainer s_SearchHintButton;
-		if(Ui()->DoFeXButton(&s_SearchHintButton, CUIRect{RailBody.x, RailBody.y, RailBody.w, 26.0f}, FontIcon::MAGNIFYING_GLASS, Localize("Search pages"), false, false, false, 8.5f))
-		{
-			Ui()->SetActiveItem(&m_SettingsSearchInput);
-			m_SettingsSearchInput.SelectAll();
-		}
 	}
 	else
 	{
@@ -543,6 +468,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 				if(s_SearchScrollRegion.AddRect(Row) && Ui()->DoFeXButton(&s_aSearchButtons[Page], Row, SettingsPageIcon(Page), SettingsPageName(Page, Sixup), Page == ActivePage, false, false, 8.5f))
 				{
 					g_Config.m_UiSettingsCategory = MatchCategory;
+					m_SettingsCategoryCollapsed = false;
 					SetSettingsPage(Page);
 				}
 			}
@@ -572,82 +498,16 @@ void CMenus::RenderSettings(CUIRect MainView)
 			m_GamePage = PAGE_GAME;
 	}
 
-	// The settings page itself: page tabs first, then the scrollable content.
-	CUIRect Tabs, Page;
+	// The page buttons live in the rail accordion, so the content card belongs
+	// entirely to the page itself.
+	CUIRect Page;
 	ContentPanel.Margin(8.0f, &Page);
-	Page.HSplitTop(32.0f, &Tabs, &Page);
-	Page.HSplitTop(10.0f, nullptr, &Page);
 
 	ActivePage = std::clamp(g_Config.m_UiSettingsPage, 0, SETTINGS_LENGTH - 1);
 	if(SettingsCategoryForPage(ActivePage) != Category)
 	{
 		Category = SettingsCategoryForPage(ActivePage);
 		g_Config.m_UiSettingsCategory = Category;
-	}
-
-	const int TabCount = SettingsCategoryPageCount(Category);
-	const int ActiveIndex = SettingsCategoryPageIndex(Category, ActivePage);
-	const float TabGap = 4.0f;
-	const float TabWidth = (Tabs.w - TabGap * (TabCount - 1)) / std::max(1, TabCount);
-
-	Tabs.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.035f), IGraphics::CORNER_ALL, 9.0f);
-
-	CAnimator &PillAnimator = CAnimations::Animator(&s_SettingsTabPillAnimId);
-	PillAnimator.Reveal((float)ActiveIndex);
-	const bool InstantTab = CAnimations::Off() || CAnimations::ReducedMotion();
-	const float PillIndex = std::clamp(InstantTab ? (float)ActiveIndex : PillAnimator.RevealValue(), 0.0f, (float)(TabCount - 1));
-	CUIRect Pill;
-	Pill.x = Tabs.x + PillIndex * (TabWidth + TabGap);
-	Pill.y = Tabs.y;
-	Pill.w = TabWidth;
-	Pill.h = Tabs.h;
-	const SUiThemeStyle TabTheme = CUiTheme::Style();
-	Pill.Draw(TabTheme.m_Accent.WithAlpha(0.22f), IGraphics::CORNER_ALL, 8.0f);
-	Pill.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.055f), IGraphics::CORNER_ALL, 8.0f);
-
-	SLabelProperties TabTextProps;
-	TabTextProps.m_EnableWidthCheck = false;
-	TabTextProps.m_EllipsisAtEnd = true;
-	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
-	for(int i = 0; i < TabCount; ++i)
-	{
-		const int PageIndex = SettingsCategoryPage(Category, i);
-		CUIRect Tab;
-		Tab.x = Tabs.x + i * (TabWidth + TabGap);
-		Tab.y = Tabs.y;
-		Tab.w = TabWidth;
-		Tab.h = Tabs.h;
-
-		const bool Hovered = Ui()->HotItem() == &s_aTabButtons[PageIndex];
-		CAnimator &TabAnimator = CAnimations::Animator(&s_aTabButtons[PageIndex]);
-		TabAnimator.Hover(Hovered);
-		const float Hover = InstantTab ? (Hovered ? 1.0f : 0.0f) : TabAnimator.HoverValue();
-
-		const bool Selected = PageIndex == ActivePage;
-		const ColorRGBA TextColor = Selected ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.48f + 0.22f * Hover);
-		const char *pIcon = SettingsPageIcon(PageIndex);
-		const char *pName = SettingsPageName(PageIndex, Sixup);
-
-		const float IconWidth = std::min(12.0f, Tab.h * 0.42f);
-		const float NameWidth = TextRender()->TextWidth(9.0f, pName);
-		const float GroupWidth = std::min(Tab.w - 8.0f, IconWidth + 4.0f + NameWidth);
-		CUIRect IconRect, NameRect;
-		IconRect.x = Tab.x + (Tab.w - GroupWidth) * 0.5f;
-		IconRect.y = Tab.y;
-		IconRect.w = IconWidth;
-		IconRect.h = Tab.h;
-		NameRect.x = IconRect.x + IconWidth + 4.0f;
-		NameRect.y = Tab.y;
-		NameRect.w = Tab.w - (NameRect.x - Tab.x) - 4.0f;
-		NameRect.h = Tab.h;
-
-		Ui()->RenderFeXFontIcon(IconRect, pIcon, IconWidth, TextColor);
-		TabTextProps.SetColor(TextColor);
-		TabTextProps.m_MaxWidth = NameRect.w;
-		Ui()->DoLabel(&NameRect, pName, 9.0f, TEXTALIGN_ML, TabTextProps);
-
-		if(Ui()->DoButtonLogic(&s_aTabButtons[PageIndex], 0, &Tab, BUTTONFLAG_LEFT))
-			SetSettingsPage(PageIndex);
 	}
 
 	ActivePage = std::clamp(g_Config.m_UiSettingsPage, 0, SETTINGS_LENGTH - 1);

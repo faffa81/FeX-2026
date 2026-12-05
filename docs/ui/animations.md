@@ -10,13 +10,13 @@ UI toolkit and it does not change gameplay or the network protocol.
 | --- | --- | --- |
 | Spring tokens and presets | `src/game/client/ui_anim_tokens.h` | Implemented |
 | Spring, animator registry and driver | `src/game/client/ui_anim.h`, `ui_anim.cpp` | Implemented |
-| Shared draw helpers (soft shadow, check mark, pill/blob) | `src/game/client/ui_anim_draw.h`, `.cpp` | Implemented; call sites use the shadow |
+| Shared draw helpers (check mark, pill/blob) | `src/game/client/ui_anim_draw.h`, `.cpp` | Implemented; buttons no longer draw a hard shadow |
 | Menu shell and page slide | `src/game/client/components/menus.cpp` (`CMenus::Render`, `SetSettingsPage`, `SetMenuPage`, `SetShowStart`) | Implemented |
 | FeX buttons, cards, nav, player card, toggles | `src/game/client/ui.cpp` (`CUi::RenderFeXButtonSurface`, `DoFeXButton`), `menus_start.cpp` | Implemented |
-| Settings search, page tabs and animated category popup | `src/game/client/components/menus_settings.cpp` | Implemented |
+| Settings search and the animated category accordion | `src/game/client/components/menus_settings.cpp` | Implemented |
 | FeX, Theme and Info pages with scroll regions | `src/game/client/components/menus_settings_fex.cpp` | Implemented |
 | Glass opacity and frosted cap | `src/game/client/ui_theme.cpp` (`CUiTheme::Style`) | Implemented |
-| Backgrounds, dim and tee | `src/game/client/components/menu_background.cpp` | Implemented |
+| Backgrounds and dim | `src/game/client/components/menu_background.cpp` | Implemented |
 | Offline harness | `src/test/ui_anim_test.cpp` | Implemented |
 
 The per-frame driver is `CAnimations::Get().Update(Client()->RenderFrameTime())`
@@ -48,14 +48,20 @@ hover can reverse mid-flight without a restart.
 
 The UI theme settings under **Settings → FeX → Theme** expose theme, glass
 strength, liquid/frosted/normal opacity, shine and the button style. The **FeX**
-tab holds the main-menu background, dim, tee, camera and motion profile; the
+tab holds the main-menu background, dim, camera and motion profile; the
 **Info** tab holds the version, feature list and links. Frosted glass strength is
 capped at 50% in `CUiTheme::Style` regardless of the saved slider value.
 
-Settings are organised as four categories (Player, DDNet, TClient, FeX) in an
-animated dropdown, with the pages of the active category as a tab strip whose
-accent pill is driven by one spring. The rail search field filters every page by
+Settings are organised as four category buttons (Player, DDNet, TClient, FeX)
+in the rail. Each header has a chevron that turns from right to down while that
+category's page buttons unfold underneath it; the list height, row offsets and
+arrow share one spring per category. The rail search field filters every page by
 localized name and a small English keyword list.
+
+The main-menu cards and the edit menu use clipped spring reveals: the right rail
+unfolds from the top, and opening or closing the editor crossfades the two
+clipped regions. Buttons themselves draw no drop shadow; a lit edge and the
+glass pass provide depth without an opaque box behind accent controls.
 
 ## Verification performed in this checkout
 

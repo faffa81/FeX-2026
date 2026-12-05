@@ -442,11 +442,10 @@ void CMenuBackground::RenderScene()
 	CMapLayers::OnRender();
 	RenderMenuBackgroundDim(Graphics());
 
-	if(g_Config.m_UiMenuTee)
-		RenderSceneTee();
+	// The scene tee was removed: the player's skin now lives in the profile card,
+	// so the center of the dashboard stays clean.
 
-	// The UI draws with its own mapping, which the map renderer and the tee pass
-	// both replace while they render.
+	// The UI draws with its own mapping, which the map renderer replaces.
 	Graphics()->MapScreenToSize(Graphics()->ScreenAspect() * 600.0f, 600.0f);
 }
 
@@ -537,20 +536,6 @@ void CMenuBackground::RenderCustomBackground()
 		IGraphics::CQuadItem Full(0.0f, 0.0f, W, H);
 		Graphics()->QuadsDrawTL(&Full, 1);
 		Graphics()->QuadsEnd();
-	}
-
-	if(g_Config.m_UiMenuTee)
-	{
-		const vec2 SavedFocus = m_SceneFocus;
-		const vec2 SavedCenter = m_Camera.m_Center;
-		const float SavedZoom = m_Camera.m_Zoom;
-		m_SceneFocus = vec2(W * 0.5f, H * 0.72f);
-		m_Camera.m_Center = m_SceneFocus;
-		m_Camera.m_Zoom = 0.70f;
-		RenderSceneTee();
-		m_SceneFocus = SavedFocus;
-		m_Camera.m_Center = SavedCenter;
-		m_Camera.m_Zoom = SavedZoom;
 	}
 }
 

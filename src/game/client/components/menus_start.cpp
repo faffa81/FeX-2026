@@ -11,11 +11,15 @@
 #include <engine/graphics.h>
 #include <engine/keys.h>
 #include <engine/shared/config.h>
+#include <engine/storage.h>
 #include <engine/textrender.h>
 
 #include <generated/client_data.h>
 
+#include <game/client/animstate.h>
+#include <game/client/components/skins.h>
 #include <game/client/gameclient.h>
+#include <game/client/render.h>
 #include <game/client/ui.h>
 #include <game/client/ui_anim.h>
 #include <game/client/ui_theme.h>
@@ -111,7 +115,29 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 
 	Avatar.Draw(AccentColor().WithAlpha((0.22f + 0.10f * Hover) * Reveal), IGraphics::CORNER_ALL, 8.0f);
 	Avatar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f * Reveal), IGraphics::CORNER_ALL, 8.0f);
-	Ui()->RenderFeXFontIcon(Avatar, FontIcon::USER, std::min(Avatar.h * 0.5f, 16.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f * Reveal));
+
+	// The profile card shows the real skin instead of a generic user glyph, and
+	// the eyes follow the pointer like the tee preview in the Tee settings.
+	const CSkin *pSkin = GameClient()->m_Skins.Find(g_Config.m_ClPlayerSkin);
+	if(pSkin != nullptr)
+	{
+		CTeeRenderInfo TeeInfo;
+		TeeInfo.Apply(pSkin);
+		TeeInfo.ApplyColors(g_Config.m_ClPlayerUseCustomColor, g_Config.m_ClPlayerColorBody, g_Config.m_ClPlayerColorFeet);
+		TeeInfo.m_Size = Avatar.h * 1.05f;
+
+		vec2 OffsetToMid;
+		CRenderTools::GetRenderTeeOffsetToRenderedTee(CAnimState::GetIdle(), &TeeInfo, OffsetToMid);
+		const vec2 TeePos = vec2(Avatar.Center().x, Avatar.Center().y + OffsetToMid.y);
+		const vec2 Delta = Ui()->MousePos() - TeePos;
+		const float Distance = length(Delta);
+		const vec2 TeeDirection = Distance > 0.5f ? normalize(Delta) : vec2(1.0f, 0.0f);
+		RenderTools()->RenderTee(CAnimState::GetIdle(), &TeeInfo, Distance < 22.0f ? EMOTE_HAPPY : EMOTE_NORMAL, TeeDirection, TeePos, Reveal);
+	}
+	else
+	{
+		Ui()->RenderFeXFontIcon(Avatar, FontIcon::USER, std::min(Avatar.h * 0.5f, 16.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f * Reveal));
+	}
 
 	Chevron.x += Hover * 2.5f;
 	Ui()->RenderFeXFontIcon(Chevron, FontIcon::CHEVRON_RIGHT, 8.0f, ColorRGBA(1.0f, 1.0f, 1.0f, (0.26f + 0.34f * Hover) * Reveal));
@@ -211,7 +237,7 @@ bool CMenusStart::DoLogo(CButtonContainer *pId, const CUIRect &HeaderRect)
 	Logo.h = std::min(44.0f, HeaderRect.h);
 
 	const float Scale = 1.0f + Hover * 0.035f;
-	const float MarkSize = std::min(32.0f, Logo.h - 4.0f) * Scale;
+	const float MarkSize = std::min(34.0f, Logo.h - 2.0f) * Scale;
 	const float CenterY = Logo.y + Logo.h * 0.5f;
 	CUIRect Mark;
 	Mark.x = Logo.x;
@@ -220,10 +246,25 @@ bool CMenusStart::DoLogo(CButtonContainer *pId, const CUIRect &HeaderRect)
 	Mark.h = MarkSize;
 
 	if(Hover > 0.01f)
-		Mark.Draw(AccentColor().WithAlpha(0.10f * Hover), IGraphics::CORNER_ALL, 12.0f);
-	Mark.Draw(AccentColor().WithAlpha(0.22f + 0.12f * Hover), IGraphics::CORNER_ALL, 10.0f);
-	Mark.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.055f), IGraphics::CORNER_ALL, 10.0f);
-	Ui()->DoLabel(&Mark, "F", 17.0f, TEXTALIGN_MC, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f)));
+		Mark.Draw(AccentColor().WithAlpha(0.12f * Hover), IGraphics::CORNER_ALL, 12.0f);
+
+	// The real FeX app icon, not a letter tile. The png carries its own rounded
+	// shape and glow, so it only needs a quiet dark seat to sit on.
+	Mark.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.16f), IGraphics::CORNER_ALL, 9.0f);
+	static IGraphics::CTextureHandle s_FeXLogo = Graphics()->LoadTexture("fex_logo.png", IStorage::TYPE_ALL);
+	if(s_FeXLogo.IsValid())
+	{
+		Graphics()->TextureSet(s_FeXLogo);
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.97f);
+		IGraphics::CQuadItem LogoQuad(Mark.x, Mark.y, Mark.w, Mark.h);
+		Graphics()->QuadsDrawTL(&LogoQuad, 1);
+		Graphics()->QuadsEnd();
+	}
+	else
+	{
+		Ui()->DoLabel(&Mark, "F", 17.0f, TEXTALIGN_MC, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f)));
+	}
 
 	CUIRect Wordmark, Version;
 	Wordmark.x = Mark.x + Mark.w + 9.0f;
@@ -281,54 +322,51 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 {
 	Ui()->RenderFeXCard(Rect);
 	CUIRect Inner;
-	Rect.Margin(13.0f, &Inner);
+	Rect.Margin(12.0f, &Inner);
 
 	CUIRect Title, Subtitle, Rows, Footer;
 	Inner.HSplitTop(18.0f, &Title, &Inner);
 	Ui()->DoLabel(&Title, Localize("Edit main menu"), 12.0f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.94f)));
-	Inner.HSplitTop(4.0f, nullptr, &Inner);
-	Inner.HSplitTop(15.0f, &Subtitle, &Inner);
+	Inner.HSplitTop(3.0f, nullptr, &Inner);
+	Inner.HSplitTop(14.0f, &Subtitle, &Inner);
 	SLabelProperties SubProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.48f));
 	SubProps.m_MaxWidth = Subtitle.w;
 	SubProps.m_EllipsisAtEnd = true;
 	SubProps.m_EnableWidthCheck = false;
 	Ui()->DoLabel(&Subtitle, Localize("Make the dashboard yours."), 8.0f, TEXTALIGN_ML, SubProps);
 
-	Inner.HSplitTop(8.0f, nullptr, &Inner);
-	Inner.HSplitBottom(34.0f, &Rows, &Footer);
+	Inner.HSplitTop(6.0f, nullptr, &Inner);
+	// The footer is reserved before the rows are laid out, so no control can
+	// ever slide underneath the Reset/Done pair again.
+	Inner.HSplitBottom(32.0f, &Rows, &Footer);
 
-	static CButtonContainer s_aToggles[4];
+	static CButtonContainer s_aToggles[3];
 	bool Clock = (g_Config.m_UiMenuWidgets & WIDGET_CLOCK) != 0;
 	bool Play = (g_Config.m_UiMenuWidgets & WIDGET_PLAY) != 0;
 	bool News = (g_Config.m_UiMenuWidgets & WIDGET_NEWS) != 0;
-	bool Tee = g_Config.m_UiMenuTee != 0;
 
 	CUIRect Toggle;
-	Rows.HSplitTop(23.0f, &Toggle, &Rows);
+	Rows.HSplitTop(22.0f, &Toggle, &Rows);
 	if(DoEditToggle(&s_aToggles[0], Toggle, Localize("Clock widget"), Clock))
 		g_Config.m_UiMenuWidgets ^= WIDGET_CLOCK;
-	Rows.HSplitTop(4.0f, nullptr, &Rows);
-	Rows.HSplitTop(23.0f, &Toggle, &Rows);
+	Rows.HSplitTop(3.0f, nullptr, &Rows);
+	Rows.HSplitTop(22.0f, &Toggle, &Rows);
 	if(DoEditToggle(&s_aToggles[1], Toggle, Localize("Play card"), Play))
 		g_Config.m_UiMenuWidgets ^= WIDGET_PLAY;
-	Rows.HSplitTop(4.0f, nullptr, &Rows);
-	Rows.HSplitTop(23.0f, &Toggle, &Rows);
+	Rows.HSplitTop(3.0f, nullptr, &Rows);
+	Rows.HSplitTop(22.0f, &Toggle, &Rows);
 	if(DoEditToggle(&s_aToggles[2], Toggle, Localize("News card"), News))
 		g_Config.m_UiMenuWidgets ^= WIDGET_NEWS;
-	Rows.HSplitTop(4.0f, nullptr, &Rows);
-	Rows.HSplitTop(23.0f, &Toggle, &Rows);
-	if(DoEditToggle(&s_aToggles[3], Toggle, Localize("Show tee"), Tee))
-		g_Config.m_UiMenuTee = Tee ? 1 : 0;
 
-	Rows.HSplitTop(8.0f, nullptr, &Rows);
+	Rows.HSplitTop(5.0f, nullptr, &Rows);
 	Rows.HSplitTop(12.0f, &Title, &Rows);
 	Ui()->DoLabel(&Title, Localize("BACKGROUND"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
-	Rows.HSplitTop(3.0f, nullptr, &Rows);
+	Rows.HSplitTop(2.0f, nullptr, &Rows);
 	static CButtonContainer s_aBackgroundButtons[5];
 	for(int Row = 0; Row < 2; ++Row)
 	{
 		CUIRect Buttons;
-		Rows.HSplitTop(22.0f, &Buttons, &Rows);
+		Rows.HSplitTop(21.0f, &Buttons, &Rows);
 		if(Row == 0)
 		{
 			for(int i = 0; i < 3; ++i)
@@ -353,18 +391,18 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 					g_Config.m_UiMenuBackground = i;
 			}
 		}
-		Rows.HSplitTop(3.0f, nullptr, &Rows);
+		Rows.HSplitTop(2.0f, nullptr, &Rows);
 	}
 
 	CUIRect Dim;
 	Rows.HSplitTop(18.0f, &Dim, &Rows);
 	Ui()->DoScrollbarOption(&g_Config.m_UiMenuBackgroundDim, &g_Config.m_UiMenuBackgroundDim, &Dim, Localize("Background dim"), 0, 80, &CUi::ms_LinearScrollbarScale, 0, "%");
 
-	Rows.HSplitTop(5.0f, nullptr, &Rows);
+	Rows.HSplitTop(3.0f, nullptr, &Rows);
 	Rows.HSplitTop(12.0f, &Title, &Rows);
 	Ui()->DoLabel(&Title, Localize("CLOCK SURFACE"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
-	Rows.HSplitTop(3.0f, nullptr, &Rows);
-	Rows.HSplitTop(22.0f, &Title, &Rows);
+	Rows.HSplitTop(2.0f, nullptr, &Rows);
+	Rows.HSplitTop(21.0f, &Title, &Rows);
 	static CButtonContainer s_aClockButtons[4];
 	const char *apClockLabels[4] = {Localize("Auto"), Localize("Liquid"), Localize("Frost"), Localize("Solid")};
 	for(int i = 0; i < 4; ++i)
@@ -377,11 +415,11 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 			g_Config.m_UiWidgetClockTheme = i;
 	}
 
-	Rows.HSplitTop(4.0f, nullptr, &Rows);
+	Rows.HSplitTop(3.0f, nullptr, &Rows);
 	Rows.HSplitTop(12.0f, &Title, &Rows);
 	Ui()->DoLabel(&Title, Localize("BUTTON STYLE"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
-	Rows.HSplitTop(3.0f, nullptr, &Rows);
-	Rows.HSplitTop(22.0f, &Title, &Rows);
+	Rows.HSplitTop(2.0f, nullptr, &Rows);
+	Rows.HSplitTop(21.0f, &Title, &Rows);
 	{
 		const char *apStyleLabels[3] = {Localize("Soft"), Localize("Glass"), Localize("Outline")};
 		static CButtonContainer s_aStyleButtons[3];
@@ -403,10 +441,10 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 	if(Ui()->DoFeXButton(&s_ResetButton, Reset, nullptr, Localize("Reset"), false, false, true, 8.5f))
 	{
 		g_Config.m_UiMenuWidgets = 11;
-		g_Config.m_UiMenuTee = 1;
 		g_Config.m_UiMenuBackground = 0;
 		g_Config.m_UiMenuBackgroundDim = 12;
 		g_Config.m_UiWidgetClockTheme = 0;
+		g_Config.m_UiButtonStyle = 0;
 	}
 	if(Ui()->DoFeXButton(&s_DoneButton, Done, nullptr, Localize("Done"), true, false, true, 8.5f))
 		m_EditMenu = false;
@@ -448,6 +486,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	View.HSplitTop(44.0f, &Header, &Body);
 	Body.HSplitTop(12.0f, nullptr, &Body);
 
+	// Keep every header control inside its own band. Without this, a stray
+	// glass or shadow layer can paint a dark rectangle just below the buttons.
+	Ui()->ClipEnable(&Header);
 	{
 		CUIRect Utilities, EditButton, ConsoleButton;
 		Header.VSplitRight(std::min(140.0f, Header.w * 0.40f), &Header, &Utilities);
@@ -467,6 +508,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		if(Ui()->DoFeXButton(&s_ConsoleButton, ConsoleButton, FontIcon::TERMINAL, nullptr, false, false, true, 11.0f))
 			GameClient()->m_GameConsole.Toggle(CGameConsole::CONSOLETYPE_LOCAL);
 	}
+	Ui()->ClipDisable();
 
 	// Left rail: quiet navigation rows on the background, no enclosing card.
 	CUIRect Rail, Content;
@@ -554,12 +596,29 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		CUiWidgets::Clock(Ui(), Clock, g_Config.m_UiWidgetClockTheme);
 	}
 
-	if(m_EditMenu)
+	// Both the dashboard cards and the editor unfold from the top with a clipped
+	// reveal instead of swapping instantly. The two clips crossfade, so opening
+	// and closing the edit menu feel like one continuous motion.
+	const CUIRect RevealArea = Cursor;
+	const bool Instant = CAnimations::Off() || CAnimations::ReducedMotion();
+	static const int s_CardsRevealAnimId = 5;
+	static const int s_EditorRevealAnimId = 6;
+	CAnimator &CardsAnimator = CAnimations::Animator(&s_CardsRevealAnimId);
+	CardsAnimator.Reveal(m_EditMenu ? 0.0f : 1.0f);
+	CAnimator &EditorAnimator = CAnimations::Animator(&s_EditorRevealAnimId);
+	EditorAnimator.Reveal(m_EditMenu ? 1.0f : 0.0f);
+	const float CardsReveal = Instant ? (m_EditMenu ? 0.0f : 1.0f) : std::clamp(CardsAnimator.RevealValue(), 0.0f, 1.0f);
+	const float EditorReveal = Instant ? (m_EditMenu ? 1.0f : 0.0f) : std::clamp(EditorAnimator.RevealValue(), 0.0f, 1.0f);
+	auto RevealEase = [](float Value) {
+		const float T = std::clamp(Value, 0.0f, 1.0f);
+		return 1.0f - (1.0f - T) * (1.0f - T) * (1.0f - T);
+	};
+
+	if(CardsReveal > 0.001f)
 	{
-		RenderMenuEditor(Cursor);
-	}
-	else
-	{
+		CUIRect Clip = RevealArea;
+		Clip.h *= RevealEase(CardsReveal);
+		Ui()->ClipEnable(&Clip);
 		if(g_Config.m_UiMenuWidgets & WIDGET_PLAY)
 		{
 			CUIRect PlayCard = TakeTop(&Cursor, 118.0f);
@@ -615,6 +674,16 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			if(Ui()->DoFeXButton(&s_ReadNewsButton, NewsButton, nullptr, Localize("Read"), false, false, true, 8.0f))
 				NewsAction = true;
 		}
+		Ui()->ClipDisable();
+	}
+
+	if(EditorReveal > 0.001f)
+	{
+		CUIRect Clip = RevealArea;
+		Clip.h *= RevealEase(EditorReveal);
+		Ui()->ClipEnable(&Clip);
+		RenderMenuEditor(RevealArea);
+		Ui()->ClipDisable();
 	}
 
 	// Center: deliberately empty. The background scene is the content.
