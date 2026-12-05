@@ -2708,6 +2708,7 @@ if(CLIENT)
     demoedit.cpp
     demoedit.h
     discord.cpp
+    discord_presence.cpp
     enums.h
     favorites.cpp
     friends.cpp

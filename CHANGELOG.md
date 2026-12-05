@@ -9,6 +9,12 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
+- Discord rich presence shows the FeX logo, the client version, the map, your
+  name and clan, the tee you play with and how full the server is. The text is
+  built from format strings (`fex_rpc_details`, `fex_rpc_state`,
+  `fex_rpc_large_text`) with `%map%`, `%players%`, `%name%`, `%skin%` and
+  friends, so you decide what your profile shows; `fex_rpc_large_image` picks
+  the picture.
 - Settings use a four-button category accordion: Player, DDNet, TClient and FeX
   each carry a chevron that turns from right to down while that category's page
   buttons unfold beneath it. The rail still has a search field that matches
