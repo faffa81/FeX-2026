@@ -7,7 +7,7 @@ FeX is a DDNet client, forked from [Tater Client (TClient)](https://github.com/T
 > [!IMPORTANT]
 > **Agents and contributors: read [AGENTS.md](AGENTS.md) first.** It defines how updates, commits and versioning work here.
 >
-> Current version: **2026.1-beta** · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+> Current version: **2026.1-beta** · [Changelog](https://faffa81.github.io/FeXSite/changelog) · [Roadmap](ROADMAP.md)
 
 [![Build status](https://github.com/TaterClient/TClient/workflows/Build/badge.svg)](https://github.com/TaterClient/TClient/actions/workflows/build.yml)
 

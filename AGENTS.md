@@ -8,7 +8,8 @@ agent — working in this repository. Read it before touching any code.
 
 1. `AGENTS.md` (this file)
 2. [`ROADMAP.md`](ROADMAP.md) — features that are planned, **not implemented**
-3. [`CHANGELOG.md`](CHANGELOG.md) — what already shipped
+3. [`../website/CHANGELOG.md`](../website/CHANGELOG.md) — what already shipped
+   (it lives in the website repository, not here)
 
 ## Non-negotiable rules
 
@@ -25,9 +26,10 @@ git fetch upstream master
 git merge upstream/master
 ```
 
-Resolve conflicts, keep the FeX branding and versioning intact, add a
-`CHANGELOG.md` entry if behaviour changes, and commit the result. If the update
-is a release, bump `VERSION` in the same commit.
+Resolve conflicts, keep the FeX branding and versioning intact, add an entry
+to `../website/CHANGELOG.md` if behaviour changes (its own commit inside the
+website repository), and commit the result. If the update is a release, bump
+`VERSION` in the same commit.
 
 ### 2. Commit after every feature
 
@@ -83,16 +85,24 @@ change them just to bump FeX.
 roadmap item unless the maintainer explicitly asks for it. Never mark an item
 done before it ships.
 
-### 6. The changelog is the website changelog
+### 6. The changelog lives in the website repository
 
-[`CHANGELOG.md`](CHANGELOG.md) is the changelog, and the website page
-`docs/changelog/` renders that same file. There is no second list: write the
-entry in `CHANGELOG.md` and it is on the site.
+The changelog is **not** in this repository. It is
+[`../website/CHANGELOG.md`](../website/CHANGELOG.md), and the site's
+`/changelog` page and homepage "What's new" card render that same file. There
+is no second list and no copy to sync.
 
-**Every user-visible addition or change gets its entry in the same commit as the
-code.** Not at release time, not in a later "changelog pass", not only for the
-big features. If a commit changes what a player sees, reads or can do, it has a
-line in `[Unreleased]`.
+**Working on the changelog means working in `../website`.** Go into that
+folder, edit `CHANGELOG.md` there, build the site, and commit and push the
+website repository on its own. Never create a `CHANGELOG.md` in this
+repository again, and never stage a file from `../website` into a client
+commit — the two repositories have separate histories.
+
+**Every user-visible addition or change gets its entry in the same working
+session as the code**, as its own `content: …` commit in the website
+repository. Not at release time, not in a later "changelog pass", not only
+for the big features. If a commit changes what a player sees, reads or can do,
+it gets a line in `[Unreleased]`.
 
 Write for players, not for us:
 
@@ -103,10 +113,9 @@ Write for players, not for us:
   abbreviations or internal jargon. A key binding, slider range or file name is
   only worth naming when the player needs it to use the change.
 - Past tense, capital letter, no trailing period, no marketing adjectives
-  ("blazingly", "revolutionary"). "The dashboard cards fade while they drop"
-  beats "Improved animation system implementation".
+  ("blazingly", "revolutionary").
 
-Categories (Keep a Changelog) and what belongs in them:
+Categories (Keep a Changelog), and what belongs in them:
 
 - `Added` — a new feature, option, screen, command or widget.
 - `Changed` — something that already existed now behaves differently.
@@ -119,9 +128,14 @@ Categories (Keep a Changelog) and what belongs in them:
 
 Never use `Fixed` for a feature that is still being built in the current
 unreleased cycle, and never for "the new thing I just added did not work
-yet". That is `Added` or `Changed`: edit the existing line instead of stacking a
-`Fixed` entry under it. A `Fixed` line means a player who already had the
+yet". That is `Added` or `Changed`: edit the existing line instead of stacking
+a `Fixed` entry under it. A `Fixed` line means a player who already had the
 previous version was hurt by it.
+
+The first FeX release is a special case: FeX starts from plain Tater Client,
+so `2026.1-beta` lists additions only. Nothing from FeX has reached a player
+before it, so it has no `Changed`, `Improved` or `Fixed` sections — a release
+that has not shipped yet never gets them.
 
 ### 7. Releases and packaging happen only on request
 
@@ -133,8 +147,8 @@ committed change.
 When they do ask, in this order, in one day's work:
 
 1. Bump `VERSION` to the calendar version they asked for.
-2. In `CHANGELOG.md`, rename `[Unreleased]` to the new version with today's
-   date, e.g. `## [2026.1-beta] - 2026-12-06`, and leave a fresh empty
+2. In `../website/CHANGELOG.md`, rename `[Unreleased]` to the new version with
+   today's date, e.g. `## [2026.1-beta] - 2026-12-06`, and leave a fresh empty
    `[Unreleased]` above it.
 3. Build and package inside the MSVC environment:
    `cpack --config build/CPackConfig.cmake`, which produces
@@ -142,8 +156,8 @@ When they do ask, in this order, in one day's work:
 4. Create the GitHub release tagged `v<version>` (the tag is always `v` plus the
    `VERSION` file, never invented), with the changelog section as its body and
    the zip attached.
-5. Commit `VERSION` and `CHANGELOG.md` together as
-   `chore(release): 2026.1-beta`.
+5. Commit `VERSION` here and `../website/CHANGELOG.md` in the website
+   repository as `chore(release): 2026.1-beta`, one commit per repository.
 
 The release body is the player-facing changelog section, not a diff summary.
 

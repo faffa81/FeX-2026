@@ -19,7 +19,7 @@ one unless the maintainer explicitly asks for it (see [`AGENTS.md`](AGENTS.md)).
 | 8 | Adjustable cursor size | — | — | Inherited (Tater Client) |
 | 9 | Joining entries | — | — | Planned |
 
-Inherited features ship as part of the Tater Client base; `CHANGELOG.md` only
-lists work done in this fork. When a planned item ships, move it to
-`CHANGELOG.md`, mark it done here with the version that delivered it, and update
-the summary above.
+Inherited features ship as part of the Tater Client base; the changelog in
+`../website/CHANGELOG.md` only lists work done in this fork. When a planned item
+ships, move it there, mark it done here with the version that delivered it, and
+update the summary above.
