@@ -521,26 +521,46 @@ void CScrollRegion::DrawRail(const CUIRect &Rail, float Split)
 		pGraphics->QuadsDrawFreeform(&Item, 1);
 	};
 
-	// Only the part the list has already passed is lit, fading from the bright
-	// top down to the handle. Everything below the handle stays unlit, so the
-	// rail reads as progress along the list instead of one full-height fill.
-	constexpr int Slices = 20;
-	const float LitLength = Split - Start;
+	// The gradient always runs across the whole track, bright at the top and
+	// fading down, but only the part above the handle is highlighted. Below the
+	// handle it keeps the same shape at a fraction of the alpha, so the track
+	// reads as one gradient instead of two different lines.
+	constexpr int Slices = 24;
+	auto ColorAt = [&](float T) {
+		ColorRGBA Color(
+			Top.r + (Bottom.r - Top.r) * T,
+			Top.g + (Bottom.g - Top.g) * T,
+			Top.b + (Bottom.b - Top.b) * T,
+			Top.a + (Bottom.a - Top.a) * T);
+		return Color;
+	};
+	auto FadeBelow = [&](const ColorRGBA &Color) {
+		ColorRGBA Faded = Color;
+		Faded.a *= 0.28f;
+		return Faded;
+	};
+
 	for(int i = 0; i < Slices; i++)
 	{
 		const float T0 = (float)i / (float)Slices;
 		const float T1 = (float)(i + 1) / (float)Slices;
-		const ColorRGBA Color(
-			Top.r + (Bottom.r - Top.r) * T1,
-			Top.g + (Bottom.g - Top.g) * T1,
-			Top.b + (Bottom.b - Top.b) * T1,
-			Top.a + (Bottom.a - Top.a) * T1);
-		DrawBand(Start + LitLength * T0, Start + LitLength * T1, Color);
+		const float BandStart = Start + Length * T0;
+		const float BandEnd = Start + Length * T1;
+
+		if(BandEnd <= Split)
+		{
+			DrawBand(BandStart, BandEnd, ColorAt(T1));
+		}
+		else if(BandStart >= Split)
+		{
+			DrawBand(BandStart, BandEnd, FadeBelow(ColorAt(T1)));
+		}
+		else
+		{
+			const float Fraction = (Split - Start) / Length;
+			DrawBand(BandStart, Split, ColorAt(Fraction));
+			DrawBand(Split, BandEnd, FadeBelow(ColorAt(T1)));
+		}
 	}
 
-	ColorRGBA Unlit = Bottom;
-	Unlit.a *= 0.28f;
-	DrawBand(Split, End, Unlit);
-
-	pGraphics->QuadsEnd();
 }
