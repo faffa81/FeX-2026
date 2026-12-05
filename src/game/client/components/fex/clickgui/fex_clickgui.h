@@ -58,7 +58,6 @@ private:
 	CButtonContainer m_aChoiceButtons[FeXModules::MAX_MODULES * FeXModules::MAX_SETTINGS * 4];
 	CButtonContainer m_CloseButton;
 	CButtonContainer m_CategoryHeaderButton;
-	CButtonContainer m_BackdropButton;
 };
 
 #endif

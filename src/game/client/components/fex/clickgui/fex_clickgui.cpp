@@ -342,7 +342,9 @@ bool CFeXClickGui::DoSettingRow(CUi *pUi, const CUIRect &Row, const SFeXSetting 
 	Knob.y = Track.y + (Track.h - Knob.h) * 0.5f;
 	Knob.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f), IGraphics::CORNER_ALL, 4.5f);
 
-	if(pUi->MouseInside(&Track) && pUi->MouseButton(0))
+	// MouseHovered also respects the scroll clip, so a track scrolled under the
+	// footer cannot be dragged through it.
+	if(pUi->MouseHovered(&Track) && pUi->MouseButton(0))
 	{
 		const float Mouse01 = std::clamp((pUi->MouseX() - Track.x) / std::max(1.0f, Track.w), 0.0f, 1.0f);
 		int NewValue = Setting.m_Min + (int)std::lround(Mouse01 * Range);
