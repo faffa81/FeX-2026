@@ -815,10 +815,4 @@ MACRO_CONFIG_INT(UiMenuWidgets, ui_menu_widgets, 11, 0, 11, CFGFLAG_SAVE | CFGFL
 MACRO_CONFIG_INT(UiSettingsCategory, ui_settings_category, 0, 0, 3, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Last opened settings category")
 MACRO_CONFIG_INT(UiWidgetClockTheme, ui_widget_clock_theme, 0, 0, 3, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Clock widget surface: 0 = follow UI theme, 1 = liquid, 2 = frosted, 3 = normal")
 
-// FeX motion kit
-MACRO_CONFIG_INT(FexUiAnimations, fex_ui_animations, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Enable the FeX spring animation kit")
-MACRO_CONFIG_INT(FexUiMotion, fex_ui_motion, 2, 0, 2, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Motion profile: 0 = off, 1 = reduced, 2 = full")
-MACRO_CONFIG_INT(FexUiAnimDebug, fex_ui_anim_debug, 0, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Show the FeX animation debug overlay")
-MACRO_CONFIG_INT(FexUiAnimSpeed, fex_ui_anim_speed, 100, 50, 200, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Scale all FeX spring speeds in percent")
-
 MACRO_CONFIG_INT(ClVideoRecorderFPS, cl_video_recorder_fps, 60, 1, 1000, CFGFLAG_SAVE | CFGFLAG_CLIENT, "At which FPS the videorecorder should record demos.")

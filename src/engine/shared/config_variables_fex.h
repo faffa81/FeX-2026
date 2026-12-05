@@ -25,6 +25,13 @@ MACRO_CONFIG_INT(FexClickGuiGlass, fex_clickgui_glass, 0, 0, 2, CFGFLAG_CLIENT |
 MACRO_CONFIG_INT(FexClickGuiDynamics, fex_clickgui_dynamics, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate the ClickGUI gradient and its opening motion")
 
 // FeX Fast input. The value is measured in game ticks instead of milliseconds:
+// FeX motion kit. Shared by the menu, the ClickGUI and the HUD, so it belongs
+// next to the other FeX settings.
+MACRO_CONFIG_INT(FexUiAnimations, fex_ui_animations, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable the FeX spring animation kit")
+MACRO_CONFIG_INT(FexUiMotion, fex_ui_motion, 2, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Motion profile: 0 = off, 1 = reduced, 2 = full")
+MACRO_CONFIG_INT(FexUiAnimDebug, fex_ui_anim_debug, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the FeX animation debug overlay")
+MACRO_CONFIG_INT(FexUiAnimSpeed, fex_ui_anim_speed, 100, 50, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Scale all FeX spring speeds in percent")
+
 // 1.00 is the normal lead without fast input, every extra tick removes another
 // tick of visible input delay. Stored in hundredths so 1.25 is exact.
 MACRO_CONFIG_INT(FexFastInput, fex_fastinput, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FeX Fast input: predict your input earlier than the next tick")

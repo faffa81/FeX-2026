@@ -65,6 +65,14 @@ namespace
 	};
 	const SFeXModule s_aFrozenModule = {"Frozen tees", "How frozen players look.", EFeXCategory::VISUALS, s_aFrozenSettings, (int)std::size(s_aFrozenSettings), false};
 
+	const SFeXSetting s_aMotionSettings[] = {
+		{"Animations", "The shared FeX spring animation kit.", EFeXSettingType::TOGGLE, &g_Config.m_FexUiAnimations, 0, 1, nullptr, nullptr, 0},
+		{"Motion profile", "How much movement the interface uses: 0 = off, 1 = reduced, 2 = full.", EFeXSettingType::SLIDER, &g_Config.m_FexUiMotion, 0, 2, nullptr, nullptr, 0},
+		{"Animation speed", "Scales every FeX spring speed.", EFeXSettingType::SLIDER, &g_Config.m_FexUiAnimSpeed, 50, 200, "%", nullptr, 0},
+		{"Motion debug", "Draw the animation debug overlay.", EFeXSettingType::TOGGLE, &g_Config.m_FexUiAnimDebug, 0, 1, nullptr, nullptr, 0},
+	};
+	const SFeXModule s_aMotionModule = {"UI motion", "The spring animations shared by the menu, the HUD and this panel.", EFeXCategory::VISUALS, s_aMotionSettings, (int)std::size(s_aMotionSettings), false};
+
 	const SFeXSetting s_aNameplateSettings[] = {
 		{"Ping circle", "Show a ping colored circle in nameplates.", EFeXSettingType::TOGGLE, &g_Config.m_TcNameplatePingCircle, 0, 1, nullptr, nullptr, 0},
 		{"Country flags", "Show country flags in nameplates.", EFeXSettingType::TOGGLE, &g_Config.m_TcNameplateCountry, 0, 1, nullptr, nullptr, 0},
@@ -80,6 +88,7 @@ namespace
 		s_aAntiPingModule,
 		s_aPresenceModule,
 		s_aFrozenModule,
+		s_aMotionModule,
 		s_aNameplateModule,
 	};
 	static_assert((int)std::size(s_aModules) <= FeXModules::MAX_MODULES, "FeX module registry is full");
