@@ -185,14 +185,20 @@ SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
 	// The rail is always visible on FeX lists, so a long module list reads as
 	// scrollable at a glance instead of only after the first wheel event.
 	Params.m_ForceShowScrollbar = true;
-	Params.m_ScrollbarThickness = 9.0f;
+	Params.m_ScrollbarThickness = 13.0f;
 	Params.m_ScrollbarMargin = 5.0f;
-	Params.m_SliderMinSize = 34.0f;
-	Params.m_ScrollbarBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f);
-	Params.m_RailBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f);
-	Params.m_SliderColor = ColorRGBA(0.91f, 0.16f, 0.22f, 0.85f);
-	Params.m_SliderColorHover = ColorRGBA(1.0f, 0.32f, 0.36f, 1.0f);
-	Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f);
+	Params.m_SliderMinSize = 9.0f;
+	Params.m_ScrollbarBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+	Params.m_RailBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+	// The FeX track is a hairline that goes from an unlit top to a glowing red
+	// bottom, with a white dot as the handle.
+	Params.m_GradientRail = true;
+	Params.m_DotSlider = true;
+	Params.m_RailColorTop = ColorRGBA(0.42f, 0.05f, 0.10f, 0.30f);
+	Params.m_RailColorBottom = ColorRGBA(0.95f, 0.16f, 0.22f, 0.92f);
+	Params.m_SliderColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f);
+	Params.m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+	Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
 	m_Scroll.Begin(&Native, &Params);
 	return SFeXRect(Native);
 }

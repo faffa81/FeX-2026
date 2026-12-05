@@ -532,7 +532,6 @@ void CMenus::PopupConfirmOpenWiki()
 void CMenus::RenderPlayers(CUIRect MainView)
 {
 	CUIRect Button, Button2, ButtonBar, PlayerList, Player;
-	Ui()->RenderFeXCard(MainView, 12.0f);
 
 	// list background color
 	MainView.Margin(10.0f, &PlayerList);
@@ -671,7 +670,6 @@ void CMenus::RenderServerInfo(CUIRect MainView)
 	const CServerInfo &CurrentServerInfo = Client()->ServerInfo();
 
 	CUIRect ServerInfo, GameInfo, Motd;
-	Ui()->RenderFeXCard(MainView, 12.0f);
 	MainView.Margin(10.0f, &MainView);
 	MainView.HSplitMid(&ServerInfo, &Motd, 10.0f);
 	ServerInfo.VSplitMid(&ServerInfo, &GameInfo, 10.0f);
@@ -1006,7 +1004,6 @@ void CMenus::RenderServerControl(CUIRect MainView)
 	// full-width strip of tabbar colour above the page was the leftover UI that
 	// showed through the new surface.
 	CUIRect Bottom, RconExtension, TabBar, Button;
-	Ui()->RenderFeXCard(MainView, 12.0f);
 	MainView.Margin(10.0f, &MainView);
 	MainView.HSplitTop(24.0f, &TabBar, &MainView);
 	MainView.HSplitTop(8.0f, nullptr, &MainView);
@@ -1200,7 +1197,6 @@ void CMenus::RenderServerControl(CUIRect MainView)
 
 void CMenus::RenderInGameNetwork(CUIRect MainView)
 {
-	Ui()->RenderFeXCard(MainView, 12.0f);
 
 	CUIRect TabBar, Button;
 	MainView.HSplitTop(24.0f, &TabBar, &MainView);
@@ -1404,7 +1400,6 @@ void CMenus::SortGhostlist()
 
 void CMenus::RenderGhost(CUIRect MainView)
 {
-	Ui()->RenderFeXCard(MainView, 12.0f);
 	MainView.Margin(12.0f, &MainView);
 
 	int NumActivated = 0;

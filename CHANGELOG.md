@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 FeX versions use a calendar year and a release counter, so `2026.1-beta` is the
 first beta release of 2026.
 
-## [2026.1-beta] - 2026-12-05
+## [2026.1-beta] - 2026-12-06
 
 ### Added
 
@@ -63,8 +63,11 @@ first beta release of 2026.
 
 ### Improved
 
-- The ClickGUI has a themed scrollbar and search field, no stray glow behind the
-  panel, and opens on Gameplay instead of an empty category.
+- The ClickGUI has a themed search field, no stray glow behind the panel, and
+  opens on Gameplay instead of an empty category.
+- The ClickGUI scrollbar is a hairline track that fades from an unlit top to a
+  glowing red bottom, with a white dot as its handle. The wheel scrolls it, and
+  the whole scrollbar column can be dragged.
 - The ghost page uses the FeX card layout, with sortable columns, striped rows,
   an active marker and the refresh, directory and activate actions.
 - Pill switches share one geometry, so the knob never overlaps its track, and
@@ -86,3 +89,8 @@ first beta release of 2026.
   button-style row slid underneath Reset and Done.
 - Buttons sampled the scene through their glass pass and left a dark band under
   them.
+- Scrolling the ClickGUI was ignored until its scrollbar had been hovered for a
+  frame, so the wheel did nothing right after the panel opened.
+- The in-game menu drew its page card on top of the animated frame, so switching
+  between Game, Players and Server info showed two frames at once. The animated
+  frame is now the only one.

@@ -19,6 +19,12 @@ struct CScrollRegionParams
 	ColorRGBA m_SliderColorHover;
 	ColorRGBA m_SliderColorGrabbed;
 	bool m_ForceShowScrollbar;
+	// FeX track: a hairline that fades from its dark top to a lit red bottom,
+	// with a dot marking the scroll position instead of a proportional grip.
+	bool m_GradientRail;
+	bool m_DotSlider;
+	ColorRGBA m_RailColorTop;
+	ColorRGBA m_RailColorBottom;
 	bool m_ScrollHorizontal;
 
 	CScrollRegionParams()
@@ -35,6 +41,10 @@ struct CScrollRegionParams
 		m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
 		m_SliderColorGrabbed = ColorRGBA(0.9f, 0.9f, 0.9f, 1.0f);
 		m_ForceShowScrollbar = false;
+		m_GradientRail = false;
+		m_DotSlider = false;
+		m_RailColorTop = ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f);
+		m_RailColorBottom = ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f);
 		m_ScrollHorizontal = false;
 	}
 
@@ -121,6 +131,7 @@ private:
 
 	CUIRect m_ContentAreaRect;
 	CUIRect m_RailRect;
+	CUIRect m_ScrollbarRect; // whole column, used as the grab area
 	CUIRect m_LastAddedRect; // saved for ScrollHere()
 	float m_SliderGrabPos; // where did user grab the slider
 	float m_ContentScrollOffset;
@@ -160,6 +171,7 @@ private:
 	void UpdateHotScrollRegion();
 	void AdvanceAnimation();
 	void DoSlider();
+	void DrawRail(const CUIRect &Rail);
 };
 
 #endif
