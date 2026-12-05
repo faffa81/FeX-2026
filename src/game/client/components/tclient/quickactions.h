@@ -1,0 +1,151 @@
+#ifndef GAME_CLIENT_COMPONENTS_TCLIENT_QUICKACTIONS_H
+#define GAME_CLIENT_COMPONENTS_TCLIENT_QUICKACTIONS_H
+
+#include <base/str.h>
+
+#include <engine/console.h>
+
+#include <game/client/component.h>
+
+#include <string>
+#include <vector>
+
+class IConfigManager;
+
+/**
+ * Quick Actions: named sequences of client console lines.
+ *
+ * Actions are authored with the `quickaction_begin` ... `quickaction_end`
+ * console statements, which the TClient config save callback also emits, so the
+ * settings file is the single source of persistence. Every line still runs
+ * through IConsole::ExecuteLine.
+ */
+class CQuickActions : public CComponent
+{
+public:
+	enum
+	{
+		MAX_ACTIONS = 64,
+		MAX_STEPS = 32,
+		MAX_LABEL = 64,
+		MAX_STEP = 1024,
+		MAX_TOGGLES = 32,
+	};
+
+	enum
+	{
+		WHEN_INGAME = 1 << 0,
+		WHEN_TEAM = 1 << 1,
+		WHEN_SPEC_TEAM = 1 << 2,
+		WHEN_SPECTATE = 1 << 3,
+	};
+
+	struct SStep
+	{
+		char m_aLine[MAX_STEP] = "";
+		/** Only run when this named toggle is on. Empty means always. */
+		char m_aToggle[MAX_LABEL] = "";
+		/** Release the matching -command when the action is released. */
+		bool m_Hold = false;
+		int m_DelayMs = 0;
+	};
+
+	struct SAction
+	{
+		char m_aLabel[MAX_LABEL] = "";
+		char m_aColor[16] = "00C8FF";
+		char m_aIcon[32] = "";
+		int m_When = 0;
+		int m_MinPlayers = 0;
+		char m_aToggle[MAX_LABEL] = "";
+		bool m_Confirm = false;
+		int m_Feedback = 1;
+		int m_CooldownMs = 250;
+		std::vector<SStep> m_vSteps;
+		int64_t m_LastRun = 0;
+
+		bool operator==(const SAction &Other) const { return str_comp(m_aLabel, Other.m_aLabel) == 0; }
+	};
+
+	struct SToggle
+	{
+		char m_aName[MAX_LABEL] = "";
+		bool m_On = false;
+	};
+
+private:
+	struct SPending
+	{
+		int m_Action = -1;
+		int m_Step = -1;
+		int64_t m_Due = 0;
+	};
+
+	std::vector<SAction> m_vActions;
+	std::vector<SToggle> m_vToggles;
+	std::vector<SPending> m_vPending;
+	std::vector<std::string> m_vHeld;
+
+	// Authoring state for the block form.
+	bool m_Building = false;
+	SAction m_BuildAction;
+
+	static void ConBegin(IConsole::IResult *pResult, void *pUserData);
+	static void ConColor(IConsole::IResult *pResult, void *pUserData);
+	static void ConIcon(IConsole::IResult *pResult, void *pUserData);
+	static void ConWhen(IConsole::IResult *pResult, void *pUserData);
+	static void ConMinPlayers(IConsole::IResult *pResult, void *pUserData);
+	static void ConToggle(IConsole::IResult *pResult, void *pUserData);
+	static void ConConfirm(IConsole::IResult *pResult, void *pUserData);
+	static void ConFeedback(IConsole::IResult *pResult, void *pUserData);
+	static void ConCooldown(IConsole::IResult *pResult, void *pUserData);
+	static void ConStep(IConsole::IResult *pResult, void *pUserData);
+	static void ConStepHold(IConsole::IResult *pResult, void *pUserData);
+	static void ConStepIf(IConsole::IResult *pResult, void *pUserData);
+	static void ConStepDelay(IConsole::IResult *pResult, void *pUserData);
+	static void ConEnd(IConsole::IResult *pResult, void *pUserData);
+	static void ConOneLiner(IConsole::IResult *pResult, void *pUserData);
+	static void ConState(IConsole::IResult *pResult, void *pUserData);
+
+	static void ConList(IConsole::IResult *pResult, void *pUserData);
+	static void ConRun(IConsole::IResult *pResult, void *pUserData);
+	static void ConSimulate(IConsole::IResult *pResult, void *pUserData);
+	static void ConExport(IConsole::IResult *pResult, void *pUserData);
+	static void ConImportBindwheel(IConsole::IResult *pResult, void *pUserData);
+	static void ConRemoveAll(IConsole::IResult *pResult, void *pUserData);
+	static void ConRelease(IConsole::IResult *pResult, void *pUserData);
+
+	static void ConfigSaveCallback(IConfigManager *pConfigManager, void *pUserData);
+
+	int FindAction(const char *pLabel) const;
+	int FindToggle(const char *pName) const;
+	bool EnsureToggle(const char *pName);
+	void AddError(const char *pMessage) const;
+
+	/** Replaces $name/$clan/$team/$map and \$ escapes. */
+	void Substitute(const char *pIn, char *pOut, int OutSize);
+	/** Checks the condition clause, player count and cooldown. */
+	bool CanRun(const SAction &Action) const;
+	bool IsDestructive(const char *pLine) const;
+	bool ExecuteStep(int ActionIndex, const SStep &Step, bool Simulate, std::string *pOut);
+	void ReleaseHeld();
+
+public:
+	CQuickActions();
+	int Sizeof() const override { return sizeof(*this); }
+
+	void OnConsoleInit() override;
+	void OnUpdate() override;
+	void OnReset() override;
+	void OnRelease() override;
+
+	/** Runs one action. With Simulate only the resolved lines are collected. */
+	bool RunAction(int Index, bool Simulate, std::string *pOut = nullptr);
+	bool RunAction(const char *pLabel, bool Simulate, std::string *pOut = nullptr);
+	void ImportBindwheel();
+
+	const std::vector<SAction> &Actions() const { return m_vActions; }
+	static const char *WhenName(int When);
+};
+
+#endif

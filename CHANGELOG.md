@@ -9,6 +9,15 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
+- TClient Quick Actions run named sequences of local console lines: any number
+  of steps in order, quoted arguments, `$name`/`$clan`/`$team`/`$map` values,
+  conditions, persistent toggles, cooldowns, delayed steps and paired
+  `+`/`-` commands. Actions are authored with the `quickaction_*` console
+  statements (also what the settings file stores), `quickaction_simulate`
+  prints the resolved lines without running them, and
+  `quickaction_import_bindwheel` turns existing bindwheel entries into
+  one-liners. A safety gate blocks `rcon`, `quit`, `exit`, `restart` and
+  `exec` while `tc_qa_safe_mode` is on.
 - Discord rich presence shows the FeX logo, the client version, the map, your
   name and clan, the tee you play with and how full the server is. The text is
   built from format strings (`fex_rpc_details`, `fex_rpc_state`,
@@ -76,9 +85,10 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   colour and size, picked in Settings → FeX → Theme.
 - FeX Fast input: input prediction measured in ticks instead of milliseconds.
   1.00 tick is the normal lead and every extra tick removes another tick of
-  visible delay, with a smoothing slider, an automatic safety margin and an
-  option to apply the same lead to other players. Turning it on turns the
-  TClient fast input off, so the two predictions never run against each other.
+  visible delay, up to five ticks, with a smoothing slider, an automatic safety
+  margin and an option to apply the same lead to other players. The lead you set
+  is the lead you see, and turning it on turns the TClient fast input off, so the
+  two predictions never run against each other.
 - Liquid and frosted glass text. Labels can be drawn with a glossy liquid fill
   or a frosted halo from the text renderer itself, so the treatment follows the
   glyphs instead of a plate behind them.
