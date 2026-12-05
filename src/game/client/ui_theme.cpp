@@ -25,6 +25,13 @@ SUiThemeStyle CUiTheme::Style(int ThemeOverride)
 	Style.m_Glass = Style.m_Theme != EUiTheme::SOLID;
 	Style.m_GlassMode = Style.m_Theme == EUiTheme::FROSTED_GLASS ? IGraphics::GLASS_MODE_FROSTED : IGraphics::GLASS_MODE_LIQUID;
 	Style.m_GlassStrength = std::clamp(g_Config.m_UiGlassStrength / 100.0f, 0.0f, 2.0f);
+	// Frosted glass gets blurry and starts copying too much of the scene at high
+	// strengths. Keep the cap independent of the saved slider value.
+	if(Style.m_Theme == EUiTheme::FROSTED_GLASS)
+		Style.m_GlassStrength = std::min(Style.m_GlassStrength, 0.50f);
+	Style.m_GlassOpacity = std::clamp(Style.m_Theme == EUiTheme::FROSTED_GLASS ? g_Config.m_UiGlassOpacityFrosted / 100.0f :
+			(Style.m_Theme == EUiTheme::SOLID ? g_Config.m_UiGlassOpacitySolid / 100.0f : g_Config.m_UiGlassOpacityLiquid / 100.0f),
+		0.0f, 1.0f);
 	Style.m_Shine = std::clamp(g_Config.m_UiShine / 100.0f, 0.0f, 1.0f);
 
 	Style.m_Accent = Accent();
@@ -39,15 +46,15 @@ SUiThemeStyle CUiTheme::Style(int ThemeOverride)
 	{
 		Style.m_PanelTint = ColorRGBA(0.035f, 0.045f, 0.070f, 0.20f);
 		Style.m_PanelFallback = ColorRGBA(0.03f, 0.04f, 0.06f, 0.62f);
-		Style.m_CardFill = ColorRGBA(0.02f, 0.03f, 0.05f, 0.22f);
-		Style.m_PanelSolid = ColorRGBA(0.07f, 0.08f, 0.10f, 0.62f);
+		Style.m_CardFill = ColorRGBA(0.02f, 0.03f, 0.05f, 0.30f);
+		Style.m_PanelSolid = ColorRGBA(0.07f, 0.08f, 0.10f, 0.68f);
 	}
 	else if(Style.m_Theme == EUiTheme::FROSTED_GLASS)
 	{
 		Style.m_PanelTint = ColorRGBA(0.05f, 0.05f, 0.06f, 0.26f);
 		Style.m_PanelFallback = ColorRGBA(0.04f, 0.04f, 0.05f, 0.70f);
-		Style.m_CardFill = ColorRGBA(0.02f, 0.02f, 0.03f, 0.28f);
-		Style.m_PanelSolid = ColorRGBA(0.08f, 0.08f, 0.09f, 0.62f);
+		Style.m_CardFill = ColorRGBA(0.02f, 0.02f, 0.03f, 0.34f);
+		Style.m_PanelSolid = ColorRGBA(0.08f, 0.08f, 0.09f, 0.70f);
 	}
 	else
 	{
@@ -60,8 +67,8 @@ SUiThemeStyle CUiTheme::Style(int ThemeOverride)
 	Style.m_CardEdgeTop = ColorRGBA(1.0f, 1.0f, 1.0f, Style.m_Glass ? 0.16f : 0.10f);
 	Style.m_CardEdgeSide = ColorRGBA(1.0f, 1.0f, 1.0f, Style.m_Glass ? 0.08f : 0.05f);
 
-	Style.m_ButtonFill = ColorRGBA(0.0f, 0.0f, 0.0f, 0.22f);
-	Style.m_ButtonHover = ColorRGBA(1.0f, 1.0f, 1.0f, 0.12f);
+	Style.m_ButtonFill = ColorRGBA(0.02f, 0.03f, 0.05f, 0.42f);
+	Style.m_ButtonHover = ColorRGBA(1.0f, 1.0f, 1.0f, 0.16f);
 	Style.m_ButtonActive = Style.m_Accent.WithAlpha(0.30f);
 	Style.m_ButtonAccent = Style.m_Accent.WithAlpha(0.30f);
 	Style.m_ButtonAccentHover = Style.m_Accent.WithAlpha(0.42f);

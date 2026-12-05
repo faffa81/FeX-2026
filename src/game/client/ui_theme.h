@@ -28,6 +28,7 @@ struct SUiThemeStyle
 	bool m_Glass;
 	int m_GlassMode;
 	float m_GlassStrength;
+	float m_GlassOpacity;
 	float m_Shine;
 
 	ColorRGBA m_Accent;

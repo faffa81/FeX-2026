@@ -12,8 +12,6 @@
 #include <string>
 #include <vector>
 
-class IHttpRequest;
-
 // themes
 class CTheme
 {
@@ -98,39 +96,11 @@ private:
 
 	bool m_IsInit;
 	bool m_Loading;
-
-	// Reusable server-map preview. The menu requests a map from the selected
-	// quick play server; the server browser can use the same entry point later.
-	enum class EServerMapState
-	{
-		NONE,
-		PENDING,
-		DOWNLOADING,
-		ACTIVE,
-		FAILED,
-	};
-	EServerMapState m_ServerMapState = EServerMapState::NONE;
-	char m_aServerMapName[MAX_MAP_LENGTH] = "";
-	int m_ServerMapCrc = 0;
-	int m_ServerMapSize = 0;
-	int64_t m_ServerMapRequestedAt = 0;
-	char m_aServerMapFile[IO_MAX_PATH_LENGTH] = "";
-	char m_aServerMapTempFile[IO_MAX_PATH_LENGTH] = "";
-	std::shared_ptr<IHttpRequest> m_pServerMapDownload;
-	int m_ServerMapToast = -1;
-	float m_MapSwapFade = 0.0f;
 	bool m_SuppressScene = false;
-
-	void UpdateServerMapPreview();
-	bool TryLoadServerMap();
-	bool LoadServerMapFile(const char *pFile);
-	void StartServerMapDownload();
-	void FinishServerMapDownload();
-	void FailServerMap(const char *pReason);
-	void RestoreMenuMap();
 
 	void ResetPositions();
 	void RenderScene();
+	void RenderCustomBackground();
 	void ClampSceneCamera();
 	void RenderSceneTee();
 
@@ -153,33 +123,7 @@ public:
 	bool Render();
 	bool IsLoading() const { return m_Loading; }
 
-	/**
-	 * Requests a real map for the menu scene. The request is debounced and the
-	 * map is loaded from maps/ or downloadedmaps/ first; a miss is fetched from
-	 * the configured DDNet map mirror and checked against the server CRC.
-	 *
-	 * This is intentionally a menu-scene API, not a dashboard one. The server
-	 * browser can call the same function when its selection changes.
-	 */
-	void RequestServerMap(const char *pMap, int Crc, int Size);
-
-	/** Cancels a pending preview and returns to the configured menu map. */
-	void ClearServerMap();
-
-	/** True after all local candidates and the mirror download have failed. */
-	bool IsServerMapFailed() const { return m_ServerMapState == EServerMapState::FAILED; }
-
-	/** Clears the failed state so the next selection can try the mirror again. */
-	void RetryServerMap();
-
-	bool IsServerMapActive() const { return m_ServerMapState == EServerMapState::ACTIVE; }
-
-	/**
-	 * Hides just the scene, keeping the map and camera state intact. Settings
-	 * pages use this so their own shell is not drawn over the dashboard map.
-	 * The preview request/update still runs while hidden, so a selected server
-	 * is ready when the dashboard is shown again.
-	 */
+	/** Hides the scene so settings pages can draw their own shell. */
 	void SetSceneSuppressed(bool Suppressed) { m_SuppressScene = Suppressed; }
 
 	class CCamera *GetCurCamera() override;

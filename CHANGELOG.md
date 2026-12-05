@@ -9,91 +9,55 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Added
 
-- The main menu now previews the real map of the selected quick-play server. The
-  map is looked up locally first and otherwise downloaded from the DDNet mirror
-  after a short debounce, cached in `downloadedmaps/` and checked against the
-  server CRC. The camera starts at a normal spawn instead of an arbitrary point.
-  `CMenuBackground::RequestServerMap` is a reusable entry point for the server
-  browser's future full-window preview.
-- A liquid-glass toast stack for map downloads, menu feedback and preview
-  results. Toasts slide and pop in, show a progress bar when an operation
-  reports progress, and slide out instead of disappearing.
-- Reusable dashboard widgets and a clock widget. The clock can follow the UI
-  theme or use its own liquid, frosted or normal surface, and an Edit menu panel
-  toggles the clock, quick play, browse and news widgets.
-- A FeX wordmark and version in the top-left corner replaces the TClient banner,
-  with a hover animation and a direct link to the FeX settings page.
-- A Join Discord entry in the dashboard rail that opens the FeX invite
-  `gH4Qhgjtah`.
-- A FeX settings page with a live theme picker, glass strength and shine sliders,
-  the menu scene switches and the FeX about/links section.
-- Reusable `ui_theme` module behind the UI: liquid glass, frosted glass and normal
-  panels resolve to one `SUiThemeStyle`, so the menus and a future click GUI can
-  share the same surfaces.
-- Animated map scene for the main menu: the selected server map is rendered with
-  the player's tee and a camera that eases from the mirror download or local map
-  to a normal spawn. `ui_menu_scene=0` restores the classic camera orbit.
-- Quick play rows on the dashboard, filled from the internet server list, which
-  connect on click and select the real map preview on hover.
-- `docs/plans/server-browser-map.md`: a plan for a DDNet-style server browser with
-  a full-window map preview and a spawn expansion on Play.
+- Five main-menu backgrounds: the animated menu map plus Aurora, Dusk, Mint and
+  an accent-tinted background. The dashboard editor controls the background,
+  dim, tee visibility and widgets; the accent background has its own colour
+  picker in Settings → FeX.
+- Per-surface glass opacity for liquid, frosted and normal glass. Frosted glass
+  strength is always capped at 50% while the saved slider can stay higher, so
+  switching themes back and forth keeps the theme's own cap.
+- A settings category dropdown. Game, Display & audio, Network & assets, TClient
+  and FeX groups keep the rail short while every existing settings page stays
+  reachable, with a spring-revealed popup and the same category model available
+  for the upcoming categorized click GUI.
+- Reusable spring animation kit in `ui_anim.cpp`, `ui_anim_tokens.h` and
+  `ui_anim_draw.cpp`: interruptible frame-rate-independent springs, a stable
+  animator registry, fixed motion profiles, shared draw helpers and an offline
+  GoogleTest harness for settle time, interruption and idle cost.
+- `fex_ui_animations`, `fex_ui_motion`, `fex_ui_anim_debug` and
+  `fex_ui_anim_speed` configuration, plus a small active-animation debug overlay.
+- A FeX wordmark and version in the top-left corner, with the player card and a
+  compact navigation rail; Join Discord opens the FeX invite.
 
 ### Changed
 
-- The main menu is now a clear-center dashboard: a slim navigation rail on the
-  left and a minimal play/browse/widget rail on the right, with the map scene
-  left uncovered. Cards use flat translucent surfaces on top of the glass shell
-  instead of nesting another frosted layer.
-- The tab strip is a thin icon row with hover and active underlines instead of
-  boxed buttons. The accent PLAY button is a tinted green glass surface, not a
-  solid neon block.
-- Buttons have a small hover/press pop and a light band that follows the cursor
-  when it is near them. Changing dashboard pages or settings pages slides the
-  content in.
-- Connection and map-download feedback moved from a centered overlay to compact
-  glass cards in the bottom-right corner, so the map stays visible.
-- Settings pages suppress the menu scene entirely instead of drawing the settings
-  shell over the dashboard map.
-- Reworked the liquid glass shader: clear center with edge-only refraction, a
-  tight frosted blur, a thin cool-top/warm-bottom rim and a subtle sheen. This
-  removes the large ghosted copy of the scene inside frosted panels.
-- TClient-specific UI labels, the settings rail tab and the config domain are
-  back to "TClient"; FeX has its own settings page instead.
-- The FeX page describes the real server-map preview and offers a shortcut to
-  the menu editor.
-- Replaced `cl_glass_ui`, `cl_glass_mode` and `cl_glass_strength` with `ui_theme`
-  (`0` liquid, `1` frosted, `2` normal), `ui_glass_strength` and `ui_shine`.
-- The glass panel is themed and can fall back to a flat surface when the shader is
-  unavailable; hovered buttons keep a visible hover fill in that case.
+- PLAY, Enter and P now open the server browser directly. The separate browse
+  card and the quick-play row list are gone, so there is one obvious path from
+  the dashboard to the server list instead of a preview that could fail.
+- The main menu no longer mirrors a selected server map. It renders the menu map
+  with the player's tee, or one of the new generated backgrounds, and cannot show
+  a stale "preview failed" state.
+- Buttons are denser and more tactile: an inset fill, a one-pixel lit edge, a top
+  highlight and a soft shadow on primary actions, with spring hover and press.
+- Settings pages are grouped by category; the rail only lists the active
+  category, and the header dropdown changes category with one click.
+- Page transitions use the shared spring driver instead of a per-frame timer.
 
 ### Fixed
 
-- Returning to the dashboard after settings now restarts the selected server's
-  map preview instead of leaving the previous scene cleared.
-- Stale map-download progress toasts are removed when the selection changes, a
-  preview is cancelled or a connection starts, so they cannot pile up.
-- The map mirror is now requested with the CRC-suffixed filename DDNet actually
-  stores (`<map>_<crc>.map`); the bare map name returned 404, so uncached previews
-  could never load.
-- A cached map with the wrong CRC now falls through to the next local candidate
-  or the mirror instead of failing the preview immediately.
-- Switching between maps snaps the fading scene to the new spawn instead of
-  easing the camera across thousands of units of empty map space.
-- The quick play server list is warmed up on the start page even when scene
-  previews are disabled, and quick play guards against servers without an address.
-- Leaving the start page while a quick play row is hovered now ends the scene
-  preview instead of leaving the background stuck on the server preview.
-- The classic menu camera orbit behind `ui_menu_scene=0` advances again. Page
-  changes no longer restart its animation every frame, and the scene preview
-  stays inside the menu map instead of showing the void past its edges.
-- Quick play rows and dashboard buttons now share one surface painter, so rows
-  keep a visible hover fill in the normal theme. The FeX page shortens its notes
-  and warns when the glass shader is unavailable.
-- Switching from the map scene back to the classic orbit no longer jumps across
-  the rotation center, and opening the FeX page clears a quick play preview that
-  was still active when the dashboard was left.
-- Toggling `ui_menu_scene` in either direction now eases from the current camera
-  instead of snapping between the scene and the classic orbit.
+- The menu background dim now applies to the classic menu map as well as the
+  generated backgrounds, and switching between backgrounds no longer reuses a
+  stale camera focus.
+- Settings categories clamp an unknown or old config value to a real category
+  and keep the active page in sync.
+- The animation driver stops requesting frames once its springs settle and snaps
+  immediately when animations are off or reduced.
+
+### Notes
+
+- The spring maths is verified offline at 30, 60, 120 and 144 Hz. Menu and
+  in-game surfaces still need visual verification on a display; this repository's
+  current build host has no menu renderer available.
 
 ## [2026.1-beta] - 2026-12-04
 

@@ -35,6 +35,7 @@
 #include <game/client/components/menu_background.h>
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
+#include <game/client/ui_anim.h>
 #include <game/client/ui_listbox.h>
 #include <game/client/ui_theme.h>
 #include <game/localization.h>
@@ -45,6 +46,8 @@
 #include <vector>
 
 using namespace std::chrono_literals;
+
+static const int s_PageAnimatorId = 1; // unique address; values only distinguish folded constants
 
 ColorRGBA CMenus::ms_GuiColor;
 ColorRGBA CMenus::ms_ColorTabbarInactiveOutgame;
@@ -1011,11 +1014,13 @@ void CMenus::Render()
 	if(ClientState != IClient::STATE_DEMOPLAYBACK)
 		Ui()->RenderFeXGlass(Screen, 10.0f);
 
-	// A small slide-in whenever the page changes. Hit rectangles move with the
-	// content, so controls never animate away from the mouse.
-	const float PageDt = std::clamp(Client()->RenderFrameTime(), 0.0f, 0.1f);
-	m_PageChangeAnim = std::clamp(m_PageChangeAnim + PageDt * 3.6f, 0.0f, 1.0f);
-	const float PageSlide = (1.0f - std::pow(1.0f - m_PageChangeAnim, 3.0f)) * 9.0f;
+	// A small slide-in whenever the page changes. The spring is interruptible and
+	// the hit rectangles move with the content, so controls never animate away
+	// from the mouse.
+	CAnimator &PageAnimator = CAnimations::Animator(&s_PageAnimatorId);
+	PageAnimator.Reveal(1.0f);
+	const float PageProgress = (CAnimations::Off() || CAnimations::ReducedMotion()) ? 1.0f : PageAnimator.RevealValue();
+	const float PageSlide = (1.0f - PageProgress) * 9.0f;
 	CUIRect Content = Screen;
 	if(ClientState == IClient::STATE_OFFLINE && m_Popup == POPUP_NONE)
 		Content.y += PageSlide;
@@ -1140,6 +1145,21 @@ void CMenus::Render()
 
 	Ui()->RenderPopupMenus();
 	m_Toasts.Render(Ui(), *Ui()->Screen());
+
+	if(g_Config.m_FexUiAnimDebug)
+	{
+		CUIRect Debug;
+		Debug.x = Ui()->Screen()->x + Ui()->Screen()->w - 168.0f;
+		Debug.y = Ui()->Screen()->y + 18.0f;
+		Debug.w = 152.0f;
+		Debug.h = 18.0f;
+		Debug.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.55f), IGraphics::CORNER_ALL, 6.0f);
+		char aDebug[96];
+		str_format(aDebug, sizeof(aDebug), "anim %d/%d  speed %d%%", CAnimations::ActiveCount(), CAnimations::TotalCount(), g_Config.m_FexUiAnimSpeed);
+		SLabelProperties DebugProps;
+		DebugProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.78f));
+		Ui()->DoLabel(&Debug, aDebug, 8.0f, TEXTALIGN_MC, DebugProps);
+	}
 
 	// Prevent UI elements from being hovered while a key reader is active
 	if(GameClient()->m_KeyBinder.IsActive())
@@ -2580,11 +2600,20 @@ const CMenus::CMenuImage *CMenus::FindMenuImage(const char *pName)
 	return nullptr;
 }
 
+void CMenus::SetSettingsPage(int NewPage)
+{
+	if(NewPage < 0 || NewPage >= SETTINGS_LENGTH)
+		return;
+	if(g_Config.m_UiSettingsPage != NewPage)
+		CAnimations::Reset(&s_PageAnimatorId);
+	g_Config.m_UiSettingsPage = NewPage;
+}
+
 void CMenus::SetMenuPage(int NewPage)
 {
 	const int OldPage = m_MenuPage;
 	if(OldPage != NewPage)
-		m_PageChangeAnim = 0.0f;
+		CAnimations::Reset(&s_PageAnimatorId);
 	m_MenuPage = NewPage;
 	if(NewPage >= PAGE_INTERNET && NewPage <= PAGE_FAVORITE_COMMUNITY_5)
 	{
@@ -2659,7 +2688,7 @@ void CMenus::ForceRefreshLanPage()
 void CMenus::SetShowStart(bool ShowStart)
 {
 	if(m_ShowStart != ShowStart)
-		m_PageChangeAnim = 0.0f;
+		CAnimations::Reset(&s_PageAnimatorId);
 	m_ShowStart = ShowStart;
 }
 

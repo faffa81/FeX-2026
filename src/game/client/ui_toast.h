@@ -12,7 +12,7 @@ class CUi;
 /**
  * Small, reusable notification stack.
  *
- * The menu uses it for connection/download feedback and for map preview
+ * The menu uses it for connection/download feedback and other menu notices.
  * loading. It is deliberately independent of CMenus so the server browser and
  * future pages can add messages without owning a second notification system.
  */

@@ -2,6 +2,8 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "ui.h"
 
+#include "ui_anim.h"
+#include "ui_anim_draw.h"
 #include "ui_scrollregion.h"
 #include "ui_theme.h"
 
@@ -1845,12 +1847,13 @@ void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Su
 	const SUiThemeStyle Theme = CUiTheme::Style(ThemeOverride);
 	const bool Panel = Surface == EUiGlassSurface::PANEL;
 
+	const float SurfaceOpacity = std::clamp(Opacity, 0.0f, 1.0f) * Theme.m_GlassOpacity;
 	if(!Theme.m_Glass)
 	{
 		// Normal theme: the menu is one flat panel and buttons paint their own
 		// fills. A non-panel call is a hovered button, so it gets the hover fill.
 		ColorRGBA Fill = Panel ? Theme.m_PanelSolid : Theme.m_ButtonHover;
-		Fill.a *= std::clamp(Opacity, 0.0f, 1.0f);
+		Fill.a *= SurfaceOpacity;
 		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
 		return;
 	}
@@ -1861,7 +1864,7 @@ void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Su
 		// letting the scene shine through the text. Hovered buttons fall back to
 		// their normal hover fill, so they never become invisible.
 		ColorRGBA Fill = Panel ? Theme.m_PanelFallback : Theme.m_ButtonHover;
-		Fill.a *= std::clamp(Opacity, 0.0f, 1.0f);
+		Fill.a *= SurfaceOpacity;
 		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
 		return;
 	}
@@ -1881,7 +1884,7 @@ void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Su
 
 	m_pGraphics->DrawGlassPanel(
 		vec2(Rect.x, Rect.y), vec2(Rect.w, Rect.h), Rounding,
-		Theme.m_GlassMode, Strength, Tint, Shine, std::clamp(Opacity, 0.0f, 1.0f));
+		Theme.m_GlassMode, Strength, Tint, Shine, SurfaceOpacity);
 }
 
 void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered)
@@ -1955,7 +1958,9 @@ void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding) const
 	// A slightly lighter surface plus a 1 px lit edge on top of it, so the cards
 	// read as panels on the glass surface of the menu.
 	const SUiThemeStyle Theme = CUiTheme::Style();
-	Rect.Draw(Theme.m_CardFill, IGraphics::CORNER_ALL, Rounding);
+	ColorRGBA CardFill = Theme.m_CardFill;
+	CardFill.a *= Theme.m_GlassOpacity;
+	Rect.Draw(CardFill, IGraphics::CORNER_ALL, Rounding);
 
 	const float EdgeWidth = std::max(0.0f, Rect.w - 2.0f * Rounding);
 	const float EdgeHeight = std::max(0.0f, Rect.h - 2.0f * Rounding);
@@ -1965,19 +1970,23 @@ void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding) const
 	Edge.y = Rect.y;
 	Edge.w = EdgeWidth;
 	Edge.h = 1.0f;
-	Edge.Draw(Theme.m_CardEdgeTop, IGraphics::CORNER_NONE, 0.0f);
+	ColorRGBA EdgeTop = Theme.m_CardEdgeTop;
+	EdgeTop.a *= Theme.m_GlassOpacity;
+	ColorRGBA EdgeSide = Theme.m_CardEdgeSide;
+	EdgeSide.a *= Theme.m_GlassOpacity;
+	Edge.Draw(EdgeTop, IGraphics::CORNER_NONE, 0.0f);
 
 	Edge.y = Rect.y + Rect.h - 1.0f;
-	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.04f), IGraphics::CORNER_NONE, 0.0f);
+	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.04f * Theme.m_GlassOpacity), IGraphics::CORNER_NONE, 0.0f);
 
 	Edge.x = Rect.x;
 	Edge.y = Rect.y + Rounding;
 	Edge.w = 1.0f;
 	Edge.h = EdgeHeight;
-	Edge.Draw(Theme.m_CardEdgeSide, IGraphics::CORNER_NONE, 0.0f);
+	Edge.Draw(EdgeSide, IGraphics::CORNER_NONE, 0.0f);
 
 	Edge.x = Rect.x + Rect.w - 1.0f;
-	Edge.Draw(Theme.m_CardEdgeSide, IGraphics::CORNER_NONE, 0.0f);
+	Edge.Draw(EdgeSide, IGraphics::CORNER_NONE, 0.0f);
 }
 
 void CUi::RenderFeXFontIcon(const CUIRect &Rect, const char *pIcon, float Size, ColorRGBA Color) const
@@ -1996,50 +2005,51 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 {
 	const SUiThemeStyle Theme = CUiTheme::Style();
 
+	CAnimator &Animator = CAnimations::Animator(pId);
+	Animator.Hover(Hovered);
+	const float HoverAmount = CAnimations::ReducedMotion() ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
+
 	ColorRGBA Fill;
 	ColorRGBA LabelColor;
 	if(Accent)
 	{
-		// iOS-like action tint: the glass stays visible and a restrained green
-		// wash sits inside it instead of a flat saturated rectangle.
-		Fill = ColorRGBA(Theme.m_Accent.r * 0.72f, Theme.m_Accent.g, Theme.m_Accent.b * 0.72f,
-			Hovered ? 0.38f : 0.28f);
-		LabelColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f);
+		// The primary action is a dense accent glass pill with a lit edge, not a
+		// transparent coloured rectangle.
+		Fill = Theme.m_Accent.WithAlpha(0.68f + 0.12f * HoverAmount);
+		LabelColor = Theme.m_AccentText;
 	}
 	else if(Active)
 	{
-		Fill = Hovered ? Theme.m_ButtonActive.WithAlpha(0.45f) : Theme.m_ButtonActive;
+		Fill = Theme.m_ButtonActive;
+		Fill.a = 0.34f + 0.14f * HoverAmount;
 		LabelColor = Theme.m_Text;
 	}
 	else
 	{
-		Fill = Hovered ? Theme.m_ButtonHover : Theme.m_ButtonFill;
-		LabelColor = Hovered ? Theme.m_Text : ColorRGBA(1.0f, 1.0f, 1.0f, 0.75f);
+		Fill = Theme.m_ButtonFill;
+		Fill.a = std::clamp(Fill.a + 0.06f * HoverAmount, 0.0f, 1.0f);
+		LabelColor = Hovered ? Theme.m_Text : ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f);
 	}
 
+	// A real edge and an inset fill read as a physical control even over a busy
+	// menu map. The glass pass stays behind it for depth.
+	const ColorRGBA EdgeColor = Accent ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.24f + 0.10f * HoverAmount) :
+		ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f + 0.08f * HoverAmount);
 	if(Theme.m_Glass && (Hovered || Accent))
-	{
-		// Hovered buttons become a small glass panel of their own: the scene behind
-		// them is refracted and the moving highlight runs over the surface.
 		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, Accent);
-		Fill.a *= ButtonColorMul(pId);
-		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
-	}
-	else
-	{
-		// pressed buttons get darker, hovered buttons brighter
-		Fill.a = std::clamp(Fill.a * ButtonColorMul(pId), 0.0f, 1.0f);
-		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
-	}
-
 	if(Accent)
-	{
-		CUIRect Edge = Rect;
-		Edge.Margin(1.0f, &Edge);
-		CUIRect TopEdge;
-		Edge.HSplitTop(1.0f, &TopEdge, nullptr);
-		TopEdge.Draw(Theme.m_Accent.WithAlpha(Hovered ? 0.65f : 0.45f), IGraphics::CORNER_NONE, 0.0f);
-	}
+		UiAnimDraw::DrawSoftShadow(Graphics(), Rect, Rounding, 0.26f);
+	Rect.Draw(EdgeColor, IGraphics::CORNER_ALL, Rounding);
+
+	CUIRect Inner = Rect;
+	Inner.Margin(1.0f, &Inner);
+	Fill.a *= std::clamp(Theme.m_GlassOpacity, 0.0f, 1.0f);
+	Inner.Draw(Fill, IGraphics::CORNER_ALL, std::max(0.0f, Rounding - 1.0f));
+
+	// Top highlight: a single quiet light source shared by every control.
+	CUIRect Top = Inner;
+	Top.HSplitTop(std::min(1.0f, Inner.h * 0.5f), &Top, nullptr);
+	Top.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Accent ? 0.11f : 0.07f), IGraphics::CORNER_ALL, std::max(0.0f, Rounding - 1.0f));
 
 	RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
 	return LabelColor;
@@ -2050,20 +2060,19 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 	if(Rect.w < 8.0f || Rect.h < 8.0f)
 		return false;
 
-	// A deliberately small pop: 2% growth on hover and a short 1.5% squash while
-	// pressed. Big enough to feel alive, small enough to keep the layout calm.
-	static std::unordered_map<const void *, float> s_aHoverMotion;
-	static std::unordered_map<const void *, float> s_aPressMotion;
-	const float Dt = std::clamp(m_pClient->RenderFrameTime(), 0.0f, 0.1f);
+	// A deliberately small pop: 1.2% growth on hover and a short 1.5% squash while
+	// pressed. The springs keep velocity when the pointer reverses mid-flight.
 	const bool Hovered = HotItem() == pId;
 	const bool Pressed = Hovered && MouseButton(0);
-	float &HoverMotion = s_aHoverMotion[pId];
-	float &PressMotion = s_aPressMotion[pId];
-	HoverMotion += ((Hovered ? 1.0f : 0.0f) - HoverMotion) * (1.0f - std::exp(-Dt * 18.0f));
-	PressMotion += ((Pressed ? 1.0f : 0.0f) - PressMotion) * (1.0f - std::exp(-Dt * 26.0f));
+	CAnimator &Animator = CAnimations::Animator(pId);
+	Animator.Hover(Hovered);
+	Animator.Press(Pressed);
+	const bool Instant = CAnimations::ReducedMotion() || CAnimations::Off();
+	const float HoverMotion = Instant ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
+	const float PressMotion = Instant ? (Pressed ? 1.0f : 0.0f) : Animator.PressValue();
 
 	CUIRect SurfaceRect = Rect;
-	const float Scale = 1.0f + HoverMotion * 0.018f - PressMotion * 0.016f;
+	const float Scale = Instant ? 1.0f : 1.0f + HoverMotion * 0.012f - PressMotion * 0.015f;
 	const float CenterX = Rect.x + Rect.w * 0.5f;
 	const float CenterY = Rect.y + Rect.h * 0.5f;
 	SurfaceRect.w *= Scale;

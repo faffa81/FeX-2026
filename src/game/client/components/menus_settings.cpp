@@ -13,9 +13,106 @@
 #include <game/client/components/menu_background.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
+#include <game/client/ui_anim.h>
 #include <game/localization.h>
 
 #include <algorithm>
+
+namespace
+{
+	constexpr int SETTINGS_CATEGORY_COUNT = 5;
+	static const int s_SettingsCategoryPopupAnimId = 2; // unique address; values only distinguish folded constants
+
+	int SettingsCategoryFirst(int Category)
+	{
+		switch(Category)
+		{
+		case 0: return CMenus::SETTINGS_LANGUAGE;
+		case 1: return CMenus::SETTINGS_GRAPHICS;
+		case 2: return CMenus::SETTINGS_DDNET;
+		case 3: return CMenus::SETTINGS_TCLIENT;
+		case 4: return CMenus::SETTINGS_FEX;
+		default: return CMenus::SETTINGS_LANGUAGE;
+		}
+	}
+
+	int SettingsCategoryCount(int Category)
+	{
+		switch(Category)
+		{
+		case 0: return 6;
+		case 1: return 2;
+		case 2: return 2;
+		case 3: return 3;
+		case 4: return 2;
+		default: return 1;
+		}
+	}
+
+	const char *SettingsCategoryName(int Category)
+	{
+		switch(Category)
+		{
+		case 0: return Localize("Game");
+		case 1: return Localize("Display & audio");
+		case 2: return Localize("Network & assets");
+		case 3: return Localize("TClient");
+		case 4: return Localize("FeX");
+		default: return Localize("Game");
+		}
+	}
+
+	int SettingsCategoryForPage(int Page)
+	{
+		for(int Category = 0; Category < SETTINGS_CATEGORY_COUNT; ++Category)
+		{
+			if(Page >= SettingsCategoryFirst(Category) && Page < SettingsCategoryFirst(Category) + SettingsCategoryCount(Category))
+				return Category;
+		}
+		return 0;
+	}
+
+	struct SSettingsCategoryPopupContext
+	{
+		CMenus *m_pMenus;
+		CUi *m_pUi;
+		int m_Current;
+	};
+
+	CUi::EPopupMenuFunctionResult SettingsCategoryPopup(void *pContext, CUIRect View, bool Active)
+	{
+		SSettingsCategoryPopupContext *pPopup = static_cast<SSettingsCategoryPopupContext *>(pContext);
+		CMenus *pMenus = pPopup->m_pMenus;
+		CUi *pUi = pPopup->m_pUi;
+		if(pMenus == nullptr || pUi == nullptr)
+			return CUi::POPUP_CLOSE_CURRENT;
+
+		CAnimator &PopupAnimator = CAnimations::Animator(&s_SettingsCategoryPopupAnimId);
+		PopupAnimator.Reveal(1.0f);
+		const float Reveal = (CAnimations::Off() || CAnimations::ReducedMotion()) ? 1.0f : PopupAnimator.RevealValue();
+		View.y += (1.0f - Reveal) * 4.0f;
+
+		static CButtonContainer s_aButtons[SETTINGS_CATEGORY_COUNT];
+		pUi->RenderFeXCard(View, 10.0f);
+
+		CUIRect Rows = View;
+		Rows.Margin(5.0f, &Rows);
+		for(int i = 0; i < SETTINGS_CATEGORY_COUNT; ++i)
+		{
+			CUIRect Row;
+			Rows.HSplitTop(27.0f, &Row, &Rows);
+			Rows.HSplitTop(3.0f, nullptr, &Rows);
+			if(pUi->DoFeXButton(&s_aButtons[i], Row, nullptr, SettingsCategoryName(i), pPopup->m_Current == i, false, false, 9.0f))
+			{
+				g_Config.m_UiSettingsCategory = i;
+				pMenus->SetSettingsPage(SettingsCategoryFirst(i));
+				return CUi::POPUP_CLOSE_CURRENT;
+			}
+		}
+		(void)Active;
+		return CUi::POPUP_KEEP_OPEN;
+	}
+} // namespace
 
 void CMenus::SetNeedSendInfo()
 {
@@ -96,7 +193,39 @@ void CMenus::RenderSettings(CUIRect MainView)
 	Rail.HSplitTop(28.0f, &RailTitle, &Rail);
 	Ui()->DoLabel(&RailTitle, Localize("Settings"), 18.0f, TEXTALIGN_ML, TitleProps);
 
-	Rail.HSplitTop(14.0f, &RailCrumb, &Rail);
+	// Categories are a real dropdown so the rail stays short and the next
+	// click GUI can reuse the same grouping model.
+	int Category = std::clamp(g_Config.m_UiSettingsCategory, 0, SETTINGS_CATEGORY_COUNT - 1);
+	if(SettingsCategoryForPage(ActivePage) != Category)
+	{
+		Category = SettingsCategoryForPage(ActivePage);
+		g_Config.m_UiSettingsCategory = Category;
+	}
+	CUIRect CategoryButton;
+	Rail.HSplitTop(5.0f, nullptr, &Rail);
+	Rail.HSplitTop(27.0f, &CategoryButton, &Rail);
+	static CButtonContainer s_CategoryButton;
+	if(Ui()->DoFeXButton(&s_CategoryButton, CategoryButton, FontIcon::LAYER_GROUP, SettingsCategoryName(Category), false, false, false, 9.0f))
+	{
+		static SPopupMenuId s_CategoryPopupId;
+		if(Ui()->IsPopupOpen(&s_CategoryPopupId))
+			Ui()->ClosePopupMenu(&s_CategoryPopupId);
+		else
+		{
+			static SSettingsCategoryPopupContext s_PopupContext;
+			s_PopupContext.m_pMenus = this;
+			s_PopupContext.m_pUi = Ui();
+			s_PopupContext.m_Current = Category;
+			CAnimations::Reset(&s_SettingsCategoryPopupAnimId);
+			SPopupMenuProperties Props;
+			Props.m_BorderColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+			Props.m_BackgroundColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+			Ui()->DoPopupMenu(&s_CategoryPopupId, CategoryButton.x, CategoryButton.y + CategoryButton.h + 4.0f,
+				CategoryButton.w, SETTINGS_CATEGORY_COUNT * 30.0f + 10.0f, &s_PopupContext, SettingsCategoryPopup, Props);
+		}
+	}
+
+	Rail.HSplitTop(10.0f, &RailCrumb, &Rail);
 	Rail.HSplitTop(8.0f, nullptr, &Rail);
 
 	CUIRect BackButton, RailBody;
@@ -139,7 +268,10 @@ void CMenus::RenderSettings(CUIRect MainView)
 	}
 
 	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
-	for(int i = 0; i < SETTINGS_LENGTH; i++)
+	const int CategoryFirst = SettingsCategoryFirst(Category);
+	const int CategoryCount = SettingsCategoryCount(Category);
+	const int LastPage = std::min(CategoryFirst + CategoryCount, (int)SETTINGS_LENGTH);
+	for(int i = CategoryFirst; i < LastPage; i++)
 	{
 		CUIRect Item, Rest;
 		RailBody.HSplitTop(24.0f, &Item, &Rest);
@@ -147,11 +279,7 @@ void CMenus::RenderSettings(CUIRect MainView)
 		RailBody = Rest;
 
 		if(Ui()->DoFeXButton(&s_aTabButtons[i], Item, apIcons[i], apTabs[i], ActivePage == i, false, false, 9.5f))
-		{
-			if(g_Config.m_UiSettingsPage != i)
-				m_PageChangeAnim = 0.0f;
-			g_Config.m_UiSettingsPage = i;
-		}
+			SetSettingsPage(i);
 	}
 
 	// Drawn after the rail so a click in the same frame already shows the new

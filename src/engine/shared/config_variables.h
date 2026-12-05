@@ -800,12 +800,24 @@ MACRO_CONFIG_INT(GfxDriverIsBlocked, gfx_driver_is_blocked, 0, 0, 1, CFGFLAG_SAV
 
 // FeX UI theme
 MACRO_CONFIG_INT(UiTheme, ui_theme, 0, 0, 2, CFGFLAG_SAVE | CFGFLAG_CLIENT, "UI theme: 0 = liquid glass, 1 = frosted glass, 2 = normal")
-MACRO_CONFIG_INT(UiGlassStrength, ui_glass_strength, 80, 0, 200, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Glass refraction and blur strength in percent")
+MACRO_CONFIG_INT(UiGlassStrength, ui_glass_strength, 80, 0, 200, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Glass refraction and blur strength in percent; frosted glass is capped at 50%")
+MACRO_CONFIG_INT(UiGlassOpacityLiquid, ui_glass_opacity_liquid, 100, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Opacity of liquid glass surfaces in percent")
+MACRO_CONFIG_INT(UiGlassOpacityFrosted, ui_glass_opacity_frosted, 100, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Opacity of frosted glass surfaces in percent")
+MACRO_CONFIG_INT(UiGlassOpacitySolid, ui_glass_opacity_solid, 100, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Opacity of normal (solid) surfaces in percent")
 MACRO_CONFIG_INT(UiShine, ui_shine, 65, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Strength of the animated light on glass panels and buttons in percent")
+MACRO_CONFIG_INT(UiMenuBackground, ui_menu_background, 0, 0, 4, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Main menu background: 0 = menu map, 1 = aurora, 2 = dusk, 3 = mint, 4 = accent")
+MACRO_CONFIG_COL(UiMenuBackgroundColor, ui_menu_background_color, 0xFF5B8DFF, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Accent colour used by the accent menu background")
+MACRO_CONFIG_INT(UiMenuBackgroundDim, ui_menu_background_dim, 12, 0, 80, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Dim the main menu background by this percentage")
 MACRO_CONFIG_INT(UiMenuScene, ui_menu_scene, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Use the animated map scene as the menu background instead of the classic camera orbit")
 MACRO_CONFIG_INT(UiMenuTee, ui_menu_tee, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Show your tee in the menu scene")
-MACRO_CONFIG_INT(UiMenuPreview, ui_menu_preview, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Load the selected quick play server's map into the menu after a short delay")
-MACRO_CONFIG_INT(UiMenuWidgets, ui_menu_widgets, 15, 0, 15, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Main menu widgets bitmask: 1 = clock, 2 = quick play, 4 = browse, 8 = news")
+MACRO_CONFIG_INT(UiMenuWidgets, ui_menu_widgets, 11, 0, 11, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Main menu widgets bitmask: 1 = clock, 2 = play card, 8 = news")
+MACRO_CONFIG_INT(UiSettingsCategory, ui_settings_category, 0, 0, 4, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Last opened settings category")
 MACRO_CONFIG_INT(UiWidgetClockTheme, ui_widget_clock_theme, 0, 0, 3, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Clock widget surface: 0 = follow UI theme, 1 = liquid, 2 = frosted, 3 = normal")
+
+// FeX motion kit
+MACRO_CONFIG_INT(FexUiAnimations, fex_ui_animations, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Enable the FeX spring animation kit")
+MACRO_CONFIG_INT(FexUiMotion, fex_ui_motion, 2, 0, 2, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Motion profile: 0 = off, 1 = reduced, 2 = full")
+MACRO_CONFIG_INT(FexUiAnimDebug, fex_ui_anim_debug, 0, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Show the FeX animation debug overlay")
+MACRO_CONFIG_INT(FexUiAnimSpeed, fex_ui_anim_speed, 100, 50, 200, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Scale all FeX spring speeds in percent")
 
 MACRO_CONFIG_INT(ClVideoRecorderFPS, cl_video_recorder_fps, 60, 1, 1000, CFGFLAG_SAVE | CFGFLAG_CLIENT, "At which FPS the videorecorder should record demos.")

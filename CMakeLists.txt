@@ -2942,6 +2942,11 @@ if(CLIENT)
     sixup_translate_snapshot.cpp
     skin.cpp
     skin.h
+    ui_anim.cpp
+    ui_anim.h
+    ui_anim_draw.cpp
+    ui_anim_draw.h
+    ui_anim_tokens.h
     ui.cpp
     ui.h
     ui_listbox.cpp
@@ -3663,6 +3668,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     thread_test.cpp
     time_test.cpp
     timestamp_test.cpp
+    ui_anim_test.cpp
     unix_test.cpp
     uuid_test.cpp
     vmath_test.cpp
@@ -3682,6 +3688,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     src/engine/client/sqlite.cpp
     src/game/client/components/censor.cpp
     src/game/client/components/censor.h
+    src/game/client/ui_anim.cpp
     # tidy-alphabetical-end
   )
 

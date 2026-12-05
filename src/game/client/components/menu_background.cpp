@@ -6,7 +6,6 @@
 #include <base/time.h>
 
 #include <engine/graphics.h>
-#include <engine/http.h>
 #include <engine/map.h>
 #include <engine/shared/config.h>
 #include <engine/storage.h>
@@ -18,7 +17,6 @@
 #include <game/client/components/skins.h>
 #include <game/client/gameclient.h>
 #include <game/client/render.h>
-#include <game/client/ui_toast.h>
 #include <game/layers.h>
 #include <game/localization.h>
 #include <game/mapitems.h>
@@ -28,6 +26,21 @@
 #include <cmath>
 
 using namespace std::chrono_literals;
+
+static void RenderMenuBackgroundDim(IGraphics *pGraphics)
+{
+	const float Dim = std::clamp(g_Config.m_UiMenuBackgroundDim / 100.0f, 0.0f, 0.8f) * 0.48f;
+	if(Dim <= 0.001f)
+		return;
+	const float W = pGraphics->ScreenAspect() * 600.0f;
+	pGraphics->MapScreenToSize(W, 600.0f);
+	pGraphics->TextureClear();
+	pGraphics->QuadsBegin();
+	pGraphics->SetColor(0.0f, 0.0f, 0.0f, Dim);
+	IGraphics::CQuadItem Full(0.0f, 0.0f, W, 600.0f);
+	pGraphics->QuadsDrawTL(&Full, 1);
+	pGraphics->QuadsEnd();
+}
 
 std::array<vec2, CMenuBackground::NUM_POS> GenerateMenuBackgroundPositions()
 {
@@ -79,8 +92,6 @@ CMenuBackground::CMenuBackground() :
 
 	m_IsInit = false;
 	m_Loading = false;
-	m_ServerMapState = EServerMapState::NONE;
-	m_aServerMapName[0] = '\0';
 }
 
 void CMenuBackground::OnInterfacesInit(CGameClient *pClient)
@@ -182,26 +193,6 @@ void CMenuBackground::LoadMenuBackground(bool HasDayHint, bool HasNightHint)
 {
 	if(!m_IsInit)
 		return;
-
-	// Replacing the menu map invalidates any active server preview. Keep the
-	// selected map name/CRC so a caller that is about to restart the download can
-	// still build its URL, but abort the old transfer and drop its feedback.
-	if(m_pServerMapDownload)
-	{
-		m_pServerMapDownload->Abort();
-		m_pServerMapDownload = nullptr;
-	}
-	if(m_ServerMapToast >= 0)
-	{
-		GameClient()->m_Menus.Toasts().Remove(m_ServerMapToast);
-		m_ServerMapToast = -1;
-	}
-	if(m_aServerMapTempFile[0] != '\0')
-	{
-		Storage()->RemoveFile(m_aServerMapTempFile, IStorage::TYPE_SAVE);
-		m_aServerMapTempFile[0] = '\0';
-	}
-	m_ServerMapState = EServerMapState::NONE;
 
 	if(m_Loaded && m_pMap == m_pBackgroundMap.get())
 		m_pMap->Unload();
@@ -346,10 +337,14 @@ void CMenuBackground::OnRender()
 
 bool CMenuBackground::Render()
 {
-	UpdateServerMapPreview();
-
 	if(m_SuppressScene)
 		return false;
+
+	if(g_Config.m_UiMenuBackground != 0)
+	{
+		RenderCustomBackground();
+		return true;
+	}
 
 	if(!m_Loaded)
 		return false;
@@ -423,6 +418,7 @@ bool CMenuBackground::Render()
 	}
 
 	CMapLayers::OnRender();
+	RenderMenuBackgroundDim(Graphics());
 
 	return true;
 }
@@ -438,13 +434,13 @@ void CMenuBackground::RenderScene()
 	m_SceneZoom += (m_SceneZoomTarget - m_SceneZoom) * Ease;
 
 	const float Time = (float)((double)time_get() / (double)time_freq());
-	const float DriftScale = m_ServerMapState == EServerMapState::ACTIVE ? 0.4f : 1.0f;
-	const vec2 Drift = vec2(std::sin(Time * 0.13f), std::cos(Time * 0.11f)) * 26.0f * DriftScale;
+	const vec2 Drift = vec2(std::sin(Time * 0.13f), std::cos(Time * 0.11f)) * 26.0f;
 	m_Camera.m_Center = m_SceneFocus + Drift;
 	m_Camera.m_Zoom = m_SceneZoom;
 	ClampSceneCamera();
 
 	CMapLayers::OnRender();
+	RenderMenuBackgroundDim(Graphics());
 
 	if(g_Config.m_UiMenuTee)
 		RenderSceneTee();
@@ -452,21 +448,110 @@ void CMenuBackground::RenderScene()
 	// The UI draws with its own mapping, which the map renderer and the tee pass
 	// both replace while they render.
 	Graphics()->MapScreenToSize(Graphics()->ScreenAspect() * 600.0f, 600.0f);
+}
 
-	// A short dim after a real map swap hides the unavoidable moment where the
-	// camera is still standing in the old map.
-	if(m_MapSwapFade > 0.001f)
+void CMenuBackground::RenderCustomBackground()
+{
+	const float W = Graphics()->ScreenAspect() * 600.0f;
+	const float H = 600.0f;
+
+	ColorRGBA Top(0.035f, 0.10f, 0.13f, 1.0f);
+	ColorRGBA Bottom(0.015f, 0.025f, 0.055f, 1.0f);
+	ColorRGBA Glow(0.18f, 0.72f, 0.54f, 1.0f);
+	if(g_Config.m_UiMenuBackground == 2)
 	{
-		const float Alpha = m_MapSwapFade * 0.42f;
-		Graphics()->TextureClear();
-		Graphics()->QuadsBegin();
-		Graphics()->SetColor(0.0f, 0.0f, 0.0f, Alpha);
-		IGraphics::CQuadItem Fade(0.0f, 0.0f, Graphics()->ScreenAspect() * 600.0f, 600.0f);
-		Graphics()->QuadsDrawTL(&Fade, 1);
-		Graphics()->QuadsEnd();
-		m_MapSwapFade = std::max(0.0f, m_MapSwapFade - std::clamp(Client()->RenderFrameTime(), 0.0f, 0.1f) * 2.4f);
+		Top = ColorRGBA(0.15f, 0.065f, 0.19f, 1.0f);
+		Bottom = ColorRGBA(0.025f, 0.025f, 0.065f, 1.0f);
+		Glow = ColorRGBA(0.74f, 0.34f, 0.90f, 1.0f);
+	}
+	else if(g_Config.m_UiMenuBackground == 3)
+	{
+		Top = ColorRGBA(0.035f, 0.15f, 0.12f, 1.0f);
+		Bottom = ColorRGBA(0.012f, 0.035f, 0.035f, 1.0f);
+		Glow = ColorRGBA(0.38f, 0.92f, 0.70f, 1.0f);
+	}
+	else if(g_Config.m_UiMenuBackground == 4)
+	{
+		const ColorRGBA Accent = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_UiMenuBackgroundColor, true));
+		Top = ColorRGBA(Accent.r * 0.20f, Accent.g * 0.20f, Accent.b * 0.20f, 1.0f);
+		Bottom = ColorRGBA(0.012f, 0.018f, 0.045f, 1.0f);
+		Glow = Accent.WithAlpha(1.0f);
 	}
 
+	Graphics()->MapScreenToSize(W, H);
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor4(Top, Top, Bottom, Bottom);
+	{
+		IGraphics::CFreeformItem Full(0.0f, 0.0f, W, 0.0f, 0.0f, H, W, H);
+		Graphics()->QuadsDrawFreeform(&Full, 1);
+	}
+	Graphics()->QuadsEnd();
+
+	const double Now = (double)time_get() / (double)time_freq();
+	const bool Animate = g_Config.m_FexUiAnimations && g_Config.m_FexUiMotion == 2;
+	const float Drift = Animate ? (float)Now : 0.0f;
+	auto DrawGlow = [&](float X, float Y, float Radius, float Alpha) {
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		constexpr int Segments = 48;
+		for(int Layer = 4; Layer >= 1; --Layer)
+		{
+			const float LayerRadius = Radius * (0.35f + 0.65f * (float)Layer / 4.0f);
+			Graphics()->SetColor(Glow.WithAlpha(Alpha * (0.30f / (float)Layer)));
+			for(int i = 0; i < Segments; ++i)
+			{
+				const float A0 = 2.0f * pi * (float)i / (float)Segments;
+				const float A1 = 2.0f * pi * (float)(i + 1) / (float)Segments;
+				IGraphics::CFreeformItem Fan(
+					X, Y,
+					X + std::cos(A0) * LayerRadius, Y + std::sin(A0) * LayerRadius,
+					X + std::cos(A1) * LayerRadius, Y + std::sin(A1) * LayerRadius,
+					X, Y);
+				Graphics()->QuadsDrawFreeform(&Fan, 1);
+			}
+		}
+		Graphics()->QuadsEnd();
+	};
+
+	DrawGlow(W * 0.72f + std::sin(Drift * 0.11f) * 42.0f, H * 0.27f + std::cos(Drift * 0.08f) * 24.0f, 240.0f, 0.48f);
+	DrawGlow(W * 0.26f + std::cos(Drift * 0.09f) * 36.0f, H * 0.68f + std::sin(Drift * 0.07f) * 22.0f, 260.0f, 0.30f);
+
+	// Soft edge vignette keeps the center luminous without drawing a hard frame.
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor4(ColorRGBA(0.0f, 0.0f, 0.0f, 0.34f), ColorRGBA(0.0f, 0.0f, 0.0f, 0.34f), ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f));
+	IGraphics::CFreeformItem TopVignette(0, 0, W, 0, 0, H * 0.32f, W, H * 0.32f);
+	Graphics()->QuadsDrawFreeform(&TopVignette, 1);
+	Graphics()->SetColor4(ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f), ColorRGBA(0.0f, 0.0f, 0.0f, 0.38f), ColorRGBA(0.0f, 0.0f, 0.0f, 0.38f));
+	IGraphics::CFreeformItem BottomVignette(0, H * 0.68f, W, H * 0.68f, 0, H, W, H);
+	Graphics()->QuadsDrawFreeform(&BottomVignette, 1);
+	Graphics()->QuadsEnd();
+
+	const float Dim = std::clamp(g_Config.m_UiMenuBackgroundDim / 100.0f, 0.0f, 0.8f) * 0.48f;
+	if(Dim > 0.001f)
+	{
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(0.0f, 0.0f, 0.0f, Dim);
+		IGraphics::CQuadItem Full(0.0f, 0.0f, W, H);
+		Graphics()->QuadsDrawTL(&Full, 1);
+		Graphics()->QuadsEnd();
+	}
+
+	if(g_Config.m_UiMenuTee)
+	{
+		const vec2 SavedFocus = m_SceneFocus;
+		const vec2 SavedCenter = m_Camera.m_Center;
+		const float SavedZoom = m_Camera.m_Zoom;
+		m_SceneFocus = vec2(W * 0.5f, H * 0.72f);
+		m_Camera.m_Center = m_SceneFocus;
+		m_Camera.m_Zoom = 0.70f;
+		RenderSceneTee();
+		m_SceneFocus = SavedFocus;
+		m_Camera.m_Center = SavedCenter;
+		m_Camera.m_Zoom = SavedZoom;
+	}
 }
 
 void CMenuBackground::ClampSceneCamera()
@@ -537,18 +622,6 @@ void CMenuBackground::ChangePosition(int PositionNumber)
 {
 	const int Target = PositionNumber >= POS_START && PositionNumber < NUM_POS ? PositionNumber : POS_START;
 
-	// A real server map belongs to the dashboard. Leaving it restores the themed
-	// menu map; settings pages explicitly hide the scene but keep their own shell.
-	if(Target != POS_START && m_ServerMapState != EServerMapState::NONE)
-		ClearServerMap();
-
-	if(m_ServerMapState == EServerMapState::ACTIVE)
-	{
-		m_CurrentPosition = Target;
-		m_RotationCenter = m_aPositions[m_CurrentPosition];
-		return;
-	}
-
 	if(Target != m_CurrentPosition)
 	{
 		m_CurrentPosition = Target;
@@ -563,401 +636,6 @@ void CMenuBackground::ChangePosition(int PositionNumber)
 
 	m_SceneTarget = m_aPositions[m_CurrentPosition];
 	m_SceneZoomTarget = 0.7f;
-}
-
-namespace
-{
-	void SanitizeServerMapName(const char *pMap, char *pOut, int OutSize)
-	{
-		str_copy(pOut, pMap != nullptr ? pMap : "", OutSize);
-		char *pSuffix = const_cast<char *>(str_endswith(pOut, ".map"));
-		if(pSuffix != nullptr)
-			*pSuffix = '\0';
-		if(!str_valid_filename(pOut))
-		{
-			// Server browser strings are untrusted. Keep valid names byte-for-byte
-			// so the mirror filename matches; only repair names that cannot be a
-			// file on disk.
-			str_sanitize_filename(pOut);
-			for(char *p = pOut; *p != '\0'; ++p)
-			{
-				if(*p == '/' || *p == '\\' || *p == ':')
-					*p = '_';
-			}
-		}
-		if(pOut[0] == '\0')
-			str_copy(pOut, "preview", OutSize);
-	}
-} // namespace
-
-void CMenuBackground::RequestServerMap(const char *pMap, int Crc, int Size)
-{
-	if(!g_Config.m_UiMenuPreview || !g_Config.m_UiMenuScene || pMap == nullptr || pMap[0] == '\0')
-	{
-		ClearServerMap();
-		return;
-	}
-
-	if(str_comp(m_aServerMapName, pMap) == 0 && m_ServerMapCrc == Crc)
-	{
-		// Pending, downloading and active requests are already the selection.
-		// A failed request needs the explicit retry affordance instead of a
-		// per-frame download loop. NONE means the menu map was reloaded underneath
-		// an active preview, so fall through and start the selected map again.
-		if(m_ServerMapState != EServerMapState::NONE)
-			return;
-	}
-
-	if(m_ServerMapToast >= 0)
-	{
-		GameClient()->m_Menus.Toasts().Remove(m_ServerMapToast);
-		m_ServerMapToast = -1;
-	}
-	if(m_pServerMapDownload)
-	{
-		m_pServerMapDownload->Abort();
-		m_pServerMapDownload = nullptr;
-	}
-	if(m_aServerMapTempFile[0] != '\0')
-		Storage()->RemoveFile(m_aServerMapTempFile, IStorage::TYPE_SAVE);
-
-	str_copy(m_aServerMapName, pMap, sizeof(m_aServerMapName));
-	m_ServerMapCrc = Crc;
-	m_ServerMapSize = Size;
-	m_ServerMapRequestedAt = time_get();
-	m_ServerMapState = EServerMapState::PENDING;
-	m_aServerMapFile[0] = '\0';
-	m_aServerMapTempFile[0] = '\0';
-	m_ServerMapToast = -1;
-}
-
-void CMenuBackground::RetryServerMap()
-{
-	if(m_ServerMapState != EServerMapState::FAILED)
-		return;
-	m_ServerMapState = EServerMapState::NONE;
-	m_aServerMapName[0] = '\0';
-	m_ServerMapCrc = 0;
-	m_ServerMapSize = 0;
-}
-
-void CMenuBackground::ClearServerMap()
-{
-	if(m_ServerMapState == EServerMapState::NONE)
-		return;
-
-	const bool WasActive = m_ServerMapState == EServerMapState::ACTIVE;
-	if(m_ServerMapToast >= 0)
-	{
-		GameClient()->m_Menus.Toasts().Remove(m_ServerMapToast);
-		m_ServerMapToast = -1;
-	}
-	if(m_pServerMapDownload)
-	{
-		m_pServerMapDownload->Abort();
-		m_pServerMapDownload = nullptr;
-	}
-	if(m_aServerMapTempFile[0] != '\0')
-		Storage()->RemoveFile(m_aServerMapTempFile, IStorage::TYPE_SAVE);
-
-	m_ServerMapState = EServerMapState::NONE;
-	m_aServerMapName[0] = '\0';
-	m_ServerMapCrc = 0;
-	m_ServerMapSize = 0;
-	m_ServerMapToast = -1;
-
-	if(WasActive)
-		RestoreMenuMap();
-}
-
-void CMenuBackground::RestoreMenuMap()
-{
-	if(m_pMap != nullptr && m_pMap->IsLoaded())
-		m_pMap->Unload();
-	m_Loaded = false;
-	m_ShowLoadProgress = true;
-	m_ServerMapState = EServerMapState::NONE;
-	m_MapSwapFade = 1.0f;
-	LoadMenuBackground();
-}
-
-void CMenuBackground::UpdateServerMapPreview()
-{
-	if(m_ServerMapState == EServerMapState::PENDING)
-	{
-		const double Elapsed = (double)(time_get() - m_ServerMapRequestedAt) / (double)time_freq();
-		if(Elapsed < 0.35)
-			return;
-		if(TryLoadServerMap())
-			return;
-		StartServerMapDownload();
-	}
-	else if(m_ServerMapState == EServerMapState::DOWNLOADING && m_pServerMapDownload)
-	{
-		if(!m_pServerMapDownload->Done())
-		{
-			if(m_ServerMapToast >= 0 && m_pServerMapDownload->Size() > 0.0)
-			{
-				const float Progress = (float)(m_pServerMapDownload->Current() / m_pServerMapDownload->Size());
-				GameClient()->m_Menus.Toasts().SetProgress(m_ServerMapToast, Progress);
-				char aBody[256];
-				str_format(aBody, sizeof(aBody), "%s  ·  %d%%", m_aServerMapName, (int)(Progress * 100.0f));
-				GameClient()->m_Menus.Toasts().SetBody(m_ServerMapToast, aBody);
-			}
-			return;
-		}
-
-		if(m_pServerMapDownload->State() == EHttpState::DONE)
-			FinishServerMapDownload();
-		else
-			FailServerMap(Localize("Download failed"));
-	}
-}
-
-bool CMenuBackground::TryLoadServerMap()
-{
-	char aSafe[MAX_MAP_LENGTH];
-	SanitizeServerMapName(m_aServerMapName, aSafe, sizeof(aSafe));
-
-	char aCandidate[IO_MAX_PATH_LENGTH];
-	auto TryPath = [&](const char *pPath, int StorageType) {
-		if(pPath == nullptr || pPath[0] == '\0' || !Storage()->FileExists(pPath, StorageType))
-			return false;
-		str_copy(m_aServerMapFile, pPath, sizeof(m_aServerMapFile));
-		// A bad local candidate falls through to the next one, and finally to the
-		// mirror. The failure is only terminal once the download path is exhausted.
-		return LoadServerMapFile(pPath);
-	};
-
-	str_format(aCandidate, sizeof(aCandidate), "maps/%s.map", aSafe);
-	if(TryPath(aCandidate, IStorage::TYPE_ALL))
-		return true;
-
-	char aFound[IO_MAX_PATH_LENGTH];
-	char aSearch[IO_MAX_PATH_LENGTH];
-	str_format(aSearch, sizeof(aSearch), "%s.map", aSafe);
-	if(Storage()->FindFile(aSearch, "maps", IStorage::TYPE_ALL, aFound, sizeof(aFound)) &&
-		str_comp(aFound, aCandidate) != 0 && TryPath(aFound, IStorage::TYPE_ALL))
-		return true;
-
-	str_format(aCandidate, sizeof(aCandidate), "downloadedmaps/%s_%08x.map", aSafe, m_ServerMapCrc);
-	if(TryPath(aCandidate, IStorage::TYPE_SAVE))
-		return true;
-
-	str_format(aCandidate, sizeof(aCandidate), "downloadedmaps/%s.map", aSafe);
-	if(TryPath(aCandidate, IStorage::TYPE_SAVE))
-		return true;
-
-	return false;
-}
-
-bool CMenuBackground::LoadServerMapFile(const char *pFile)
-{
-	if(pFile == nullptr || pFile[0] == '\0')
-		return false;
-
-	// Changing maps must not ease the camera across the old map's coordinates,
-	// which could cross thousands of units of void. Same-map previews keep their
-	// current focus so moving between two servers on one map still glides.
-	const bool SameMap = m_pMap != nullptr && m_pMap->IsLoaded() && str_comp(m_pMap->BaseName(), m_aServerMapName) == 0;
-
-	if(m_pMap != nullptr && m_pMap->IsLoaded())
-		m_pMap->Unload();
-	m_Loaded = false;
-
-	if(!m_pMap->Load(m_aServerMapName, Storage(), pFile, IStorage::TYPE_ALL))
-	{
-		m_Loaded = false;
-		m_ShowLoadProgress = true;
-		return false;
-	}
-
-	// Server info carries a CRC. A cache entry from another map version must not
-	// silently replace the preview, or players would plan a route on the wrong map.
-	// Keep looking at the other local candidates and the mirror instead of treating
-	// an outdated cache file as terminal.
-	if(m_ServerMapCrc != 0 && (int)m_pMap->Crc() != m_ServerMapCrc)
-	{
-		m_pMap->Unload();
-		m_Loaded = false;
-		m_ShowLoadProgress = true;
-		return false;
-	}
-
-	m_pLayers->Init(m_pMap, true, true);
-	m_pImages->LoadBackground(m_pLayers, m_pMap);
-	m_ShowLoadProgress = false;
-	CMapLayers::OnMapLoad();
-	m_ShowLoadProgress = true;
-
-	m_Loaded = true;
-	m_MapSwapFade = 1.0f;
-
-	m_SceneTarget = vec2(500.0f, 500.0f);
-	const CMapItemLayerTilemap *pGameLayer = m_pLayers->GameLayer();
-	if(pGameLayer != nullptr && pGameLayer->m_Data != 0 && pGameLayer->m_Width > 0 && pGameLayer->m_Height > 0)
-	{
-		const CTile *pTiles = static_cast<const CTile *>(m_pMap->GetData(pGameLayer->m_Data));
-		if(pTiles != nullptr)
-		{
-			bool FoundNormal = false;
-			vec2 NormalSpawn(0.0f, 0.0f);
-			vec2 FirstSpawn(0.0f, 0.0f);
-			bool FoundAny = false;
-			for(int y = 0; y < pGameLayer->m_Height && !FoundNormal; ++y)
-			{
-				for(int x = 0; x < pGameLayer->m_Width; ++x)
-				{
-					const unsigned char Index = pTiles[y * pGameLayer->m_Width + x].m_Index;
-					if(Index == ENTITY_OFFSET + ENTITY_SPAWN || Index == ENTITY_OFFSET + ENTITY_SPAWN_RED || Index == ENTITY_OFFSET + ENTITY_SPAWN_BLUE)
-					{
-						const vec2 Spawn(x * 32.0f + 16.0f, y * 32.0f + 16.0f);
-						if(!FoundAny)
-						{
-							FirstSpawn = Spawn;
-							FoundAny = true;
-						}
-						if(Index == ENTITY_OFFSET + ENTITY_SPAWN)
-						{
-							NormalSpawn = Spawn;
-							FoundNormal = true;
-							break;
-						}
-					}
-				}
-			}
-			if(FoundNormal)
-				m_SceneTarget = NormalSpawn;
-			else if(FoundAny)
-				m_SceneTarget = FirstSpawn;
-			else
-				m_SceneTarget = vec2(pGameLayer->m_Width * 16.0f, pGameLayer->m_Height * 16.0f);
-		}
-	}
-
-	if(!SameMap)
-	{
-		m_SceneFocus = m_SceneTarget;
-		m_SceneZoom = 0.70f;
-	}
-	m_SceneZoomTarget = 0.86f;
-	m_ServerMapState = EServerMapState::ACTIVE;
-	if(m_ServerMapToast >= 0)
-	{
-		GameClient()->m_Menus.Toasts().Remove(m_ServerMapToast);
-		m_ServerMapToast = -1;
-	}
-	return true;
-}
-
-void CMenuBackground::StartServerMapDownload()
-{
-	char aSafe[MAX_MAP_LENGTH];
-	SanitizeServerMapName(m_aServerMapName, aSafe, sizeof(aSafe));
-
-	// A failed local candidate may have left the menu map unloaded. Restore the
-	// normal scene before the mirror delay so the dashboard never goes blank.
-	if(!m_Loaded)
-		RestoreMenuMap();
-
-	str_format(m_aServerMapFile, sizeof(m_aServerMapFile), "downloadedmaps/%s_%08x.map", aSafe, m_ServerMapCrc);
-	str_format(m_aServerMapTempFile, sizeof(m_aServerMapTempFile), "%s.part", m_aServerMapFile);
-
-	if(Storage()->FileExists(m_aServerMapFile, IStorage::TYPE_SAVE))
-	{
-		if(LoadServerMapFile(m_aServerMapFile))
-			return;
-	}
-
-	// The cached copy was unusable, so `LoadServerMapFile` unloaded the scene
-	// again. Restore the menu map for the network wait and rebuild the temp path
-	// that the restore cleanup just removed.
-	if(!m_Loaded)
-	{
-		RestoreMenuMap();
-		str_format(m_aServerMapTempFile, sizeof(m_aServerMapTempFile), "%s.part", m_aServerMapFile);
-	}
-
-	// The DDNet mirror stores downloaded maps under the same `<map>_<crc>.map`
-	// name as the client cache. Requesting only the bare map name returns 404.
-	char aRemoteName[MAX_MAP_LENGTH + 16];
-	str_format(aRemoteName, sizeof(aRemoteName), "%s_%08x.map", aSafe, (unsigned)m_ServerMapCrc);
-	char aEscaped[MAX_MAP_LENGTH * 2 + 32];
-	EscapeUrl(aEscaped, sizeof(aEscaped), aRemoteName);
-	char aUrl[512];
-	str_format(aUrl, sizeof(aUrl), "%s/%s", g_Config.m_ClMapDownloadUrl, aEscaped);
-
-	m_pServerMapDownload = HttpGetFile(aUrl, Storage(), m_aServerMapTempFile, IStorage::TYPE_SAVE);
-	if(!m_pServerMapDownload)
-	{
-		FailServerMap(Localize("Could not start the map download"));
-		return;
-	}
-	m_pServerMapDownload->MaxResponseSize(m_ServerMapSize > 0 ? m_ServerMapSize : 64 * 1024 * 1024);
-	m_pServerMapDownload->Timeout(CTimeout{g_Config.m_ClMapDownloadConnectTimeoutMs, 0, g_Config.m_ClMapDownloadLowSpeedLimit, g_Config.m_ClMapDownloadLowSpeedTime});
-	m_ServerMapState = EServerMapState::DOWNLOADING;
-	m_ServerMapToast = GameClient()->m_Menus.Toasts().AddProgress(Localize("Downloading map"), m_aServerMapName);
-	GameClient()->m_Menus.Toasts().SetProgress(m_ServerMapToast, 0.0f);
-	Http()->Run(m_pServerMapDownload);
-}
-
-void CMenuBackground::FinishServerMapDownload()
-{
-	if(!m_pServerMapDownload || m_pServerMapDownload->State() != EHttpState::DONE)
-	{
-		FailServerMap(Localize("Download failed"));
-		return;
-	}
-
-	if(Storage()->FileExists(m_aServerMapFile, IStorage::TYPE_SAVE))
-		Storage()->RemoveFile(m_aServerMapFile, IStorage::TYPE_SAVE);
-	if(!Storage()->RenameFile(m_aServerMapTempFile, m_aServerMapFile, IStorage::TYPE_SAVE))
-	{
-		FailServerMap(Localize("Could not save the downloaded map"));
-		return;
-	}
-
-	m_pServerMapDownload = nullptr;
-	if(!LoadServerMapFile(m_aServerMapFile))
-	{
-		FailServerMap(Localize("Could not load the downloaded server map"));
-		return;
-	}
-
-	if(m_ServerMapToast >= 0)
-	{
-		GameClient()->m_Menus.Toasts().Remove(m_ServerMapToast);
-		m_ServerMapToast = -1;
-	}
-}
-
-void CMenuBackground::FailServerMap(const char *pReason)
-{
-	// A new preview can fail while the previous server's map is still loaded.
-	// Keep only a scene that actually belongs to the requested map, otherwise
-	// restore the configured menu map so the caption never points at the wrong
-	// server's world.
-	const bool CurrentMapMatches = m_Loaded && m_pMap != nullptr && m_pMap->IsLoaded() &&
-		str_comp(m_pMap->BaseName(), m_aServerMapName) == 0 &&
-		(m_ServerMapCrc == 0 || (int)m_pMap->Crc() == m_ServerMapCrc);
-	if(!CurrentMapMatches)
-		RestoreMenuMap();
-	if(m_pServerMapDownload)
-	{
-		m_pServerMapDownload->Abort();
-		m_pServerMapDownload = nullptr;
-	}
-	if(m_aServerMapTempFile[0] != '\0')
-		Storage()->RemoveFile(m_aServerMapTempFile, IStorage::TYPE_SAVE);
-
-	if(m_ServerMapToast >= 0)
-	{
-		GameClient()->m_Menus.Toasts().Remove(m_ServerMapToast);
-		m_ServerMapToast = -1;
-	}
-	m_ServerMapState = EServerMapState::FAILED;
-	GameClient()->m_Menus.Toasts().Add(Localize("Map preview failed"), pReason,
-		CUiToast::EKind::ERROR, 5.5);
 }
 
 std::vector<CTheme> &CMenuBackground::GetThemes()

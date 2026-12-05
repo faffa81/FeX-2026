@@ -46,7 +46,7 @@ class CMenus : public CComponent
 	static ColorRGBA ms_ColorTabbarHover;
 
 public:
-	/** Shared notification stack, also used by the menu map preview. */
+	/** Shared notification stack for menu feedback. */
 	CUiToast &Toasts() { return m_Toasts; }
 
 	int DoButton_Toggle(const void *pId, int Checked, const CUIRect *pRect, bool Active, unsigned Flags = BUTTONFLAG_LEFT);
@@ -150,7 +150,6 @@ protected:
 	bool m_ShowStart;
 	bool m_MenuActive;
 	CUiToast m_Toasts;
-	float m_PageChangeAnim = 1.0f;
 
 
 	bool m_DummyNamePlatePreview = false;
@@ -855,6 +854,8 @@ public:
 	};
 
 	void SetMenuPage(int NewPage);
+	/** Changes the settings page and restarts the page transition when needed. */
+	void SetSettingsPage(int NewPage);
 	/** Connects to a server address, including the in-game disconnect confirmation. */
 	void ConnectToServer(const char *pAddress);
 	void RefreshBrowserTab(bool Force);

@@ -3,6 +3,8 @@
 
 #include "gameclient.h"
 
+#include <game/client/ui_anim.h>
+
 #include "components/background.h"
 #include "components/binds.h"
 #include "components/broadcast.h"
@@ -482,6 +484,10 @@ void CGameClient::OnInit()
 void CGameClient::OnUpdate()
 {
 	HandleLanguageChanged();
+
+	// One motion clock for every FeX surface. Render calls only retarget
+	// springs; all integration happens here so motion is frame-rate independent.
+	CAnimations::Get().Update(Client()->RenderFrameTime());
 
 	CUIElementBase::Init(Ui()); // update static pointer because game and editor use separate UI
 
