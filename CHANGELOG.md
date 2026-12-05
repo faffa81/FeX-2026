@@ -34,6 +34,11 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - The real FeX app icon and version in the top-left corner. The player card
   renders the actual skin, with its eyes following the cursor, and Join Discord
   opens the FeX invite.
+- The editor now slides in from the right and the dashboard cards drop in from
+  above instead   of unfolding; the PLAY card no longer gets pushed out of the rail by the
+  editor's height.
+- The PLAY label is white like every other card label, instead of the dark
+  contrast colour the theme derived for bright accents.
 - The dashboard cards and the edit menu turn over like a light swing: the
   leaving panel rotates up and out to the left while the one taking its place
   rises from the right, the news card follows the swing instead of jumping, and

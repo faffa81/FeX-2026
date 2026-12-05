@@ -656,11 +656,12 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	const float Turn = Swing.Value();
 	const float CardsPosition = std::clamp(1.0f - Turn, 0.0f, 1.0f);
 	const float EditorPosition = std::clamp(Turn, 0.0f, 1.0f);
-	// How much room the editor takes; the dashboard cards above it travel up by
-	// this after the turn, which keeps the news card where it is laid out.
-	const float EditorHeight = std::max(0.0f, RevealArea.h - 96.0f - CARD_GAP);
-	const float Shift = EditorHeight * EditorPosition;
-	const float LayoutShift = EditorHeight - Shift;
+	// The editor takes the same rail space as the cards, so the cards only have to
+	// leave: they drop in from above while the editor slides in from the right,
+	// and both reverse on the way back. Nothing is offset by the editor height;
+	// that pushed Ready to play straight out of view.
+	const float CardsDrop = (1.0f - CardsPosition) * 14.0f;
+	const float EditorSlide = (1.0f - EditorPosition) * 46.0f;
 
 	if(CardsPosition > 0.001f)
 	{
@@ -670,7 +671,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		if(g_Config.m_UiMenuWidgets & WIDGET_PLAY)
 		{
 			CUIRect PlayCard = TakeTop(&Cursor, 118.0f);
-			PlayCard.y -= LayoutShift;
+			PlayCard.y -= CardsDrop;
 			Ui()->RenderFeXCard(PlayCard, 13.0f);
 			CUIRect PlayInner;
 			PlayCard.Margin(12.0f, &PlayInner);
@@ -703,7 +704,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		if(g_Config.m_UiMenuWidgets & WIDGET_NEWS)
 		{
 			CUIRect NewsCard = TakeTop(&Cursor, std::clamp(Cursor.h, 0.0f, 48.0f));
-			NewsCard.y -= Shift;
+			NewsCard.y -= CardsDrop;
 			Ui()->RenderFeXCard(NewsCard, 13.0f);
 			CUIRect NewsInner;
 			NewsCard.Margin(11.0f, &NewsInner);
@@ -729,10 +730,10 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	if(EditorPosition > 0.001f)
 	{
-		CUIRect Clip = RevealArea;
-		Clip.h *= EditorPosition;
-		Ui()->ClipEnable(&Clip);
-		RenderMenuEditor(RevealArea);
+		CUIRect Editor = RevealArea;
+		Editor.x += EditorSlide;
+		Ui()->ClipEnable(&RevealArea);
+		RenderMenuEditor(Editor);
 		Ui()->ClipDisable();
 	}
 

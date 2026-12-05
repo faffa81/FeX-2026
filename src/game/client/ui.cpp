@@ -2037,7 +2037,9 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 		// The primary action is a dense accent pill, not a transparent coloured
 		// rectangle. Outline keeps the accent as a hairline edge.
 		Fill = Theme.m_Accent.WithAlpha((GlassStyle ? 0.54f : Outline ? 0.18f : 0.68f) + 0.12f * HoverAmount);
-		LabelColor = Outline ? Theme.m_Accent : Theme.m_AccentText;
+		// White on the accent pill. The theme's dark contrast colour for bright
+		// accents made PLAY look disabled next to the white labels around it.
+		LabelColor = Outline ? Theme.m_Accent : ColorRGBA(1.0f, 1.0f, 1.0f, 0.98f);
 		EdgeColor = Theme.m_Accent.WithAlpha((Outline ? 0.60f : 0.28f) + 0.20f * HoverAmount);
 	}
 	else if(Active)
