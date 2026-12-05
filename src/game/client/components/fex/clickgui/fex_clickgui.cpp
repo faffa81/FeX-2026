@@ -3,6 +3,7 @@
 #include <base/str.h>
 #include <base/time.h>
 
+#include <engine/client.h>
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
@@ -30,6 +31,17 @@ namespace
 	constexpr float FOOTER_HEIGHT = 26.0f;
 	constexpr float RAIL_WIDTH = 152.0f;
 	constexpr float ROW_GAP = 6.0f;
+
+	// Entries of the header menu, in drawing order.
+	enum
+	{
+		MENU_ITEM_SETTINGS = 0,
+		MENU_ITEM_DISCORD,
+		MENU_ITEM_GITHUB,
+		MENU_ITEM_CHANGELOG,
+		MENU_ITEM_CLOSE,
+		NUM_MENU_ITEMS,
+	};
 
 	ColorRGBA Red() { return ColorRGBA(0.91f, 0.16f, 0.22f, 1.0f); }
 	ColorRGBA RedDeep() { return ColorRGBA(0.52f, 0.04f, 0.10f, 1.0f); }
@@ -163,9 +175,24 @@ void CFeXClickGui::Close()
 	if(!m_Open)
 		return;
 	m_Open = false;
+	m_MenuOpen = false;
 	g_Config.m_FexClickGui = 0;
 	m_Search.Clear();
 	m_Search.Deactivate();
+}
+
+bool CFeXClickGui::IsAnimating()
+{
+	// Only the close animation: while the panel is open, IsOpen() already
+	// tells the menu to keep drawing it.
+	return !m_Open && CAnimations::Animator(&m_CloseButton).RevealValue() > 0.001f;
+}
+
+bool CFeXClickGui::ConsumeOpenSettingsRequest()
+{
+	const bool Requested = m_OpenSettingsRequested;
+	m_OpenSettingsRequested = false;
+	return Requested;
 }
 
 void CFeXClickGui::DoCategoryRail(CFeXUi &Ui, const SFeXRect &Rail, float Alpha)
@@ -247,7 +274,7 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 		Ui.Toggle(Track, Selected, Hover, 1.0f);
 		Ui.Text(Label, Localize(Setting.m_pLabel), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f), 9.0f, TEXTALIGN_ML, Label.w, true));
 
-		if(Ui.Button(pId, Row))
+		if(m_Open && Ui.Button(pId, Row))
 		{
 			*Setting.m_pValue = *Setting.m_pValue ? 0 : 1;
 			Changed = true;
@@ -274,7 +301,7 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 			const ColorRGBA Fill = Active ? ColorRGBA(Red().r, Red().g, Red().b, 0.62f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.07f);
 			Ui.Fill(Choice, Fill, 6.0f);
 			Ui.Text(Choice, Localize(Setting.m_apChoices[i]), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f), 8.0f, TEXTALIGN_MC, Choice.w, true));
-			if(Ui.Button(&m_aChoiceButtons[UniqueIndex * 4 + i], Choice))
+			if(m_Open && Ui.Button(&m_aChoiceButtons[UniqueIndex * 4 + i], Choice))
 			{
 				*Setting.m_pValue = i;
 				Changed = true;
@@ -315,7 +342,7 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 
 	// MouseHovered also respects the scroll clip, so a track scrolled under the
 	// footer cannot be dragged through it.
-	if(Ui.MouseHovered(Track) && Ui.MouseButton(0))
+	if(m_Open && Ui.MouseHovered(Track) && Ui.MouseButton(0))
 	{
 		const float Mouse01 = std::clamp((Ui.MouseX() - Track.x) / std::max(1.0f, Track.w), 0.0f, 1.0f);
 		int NewValue = Setting.m_Min + (int)std::lround(Mouse01 * Range);
@@ -337,7 +364,12 @@ void CFeXClickGui::DoModule(CFeXUi &Ui, SFeXRect &Content, const SFeXModule &Mod
 	const bool Searching = !m_Search.IsEmpty();
 	const bool Open = m_aModuleOpen[ModuleIndex] || Searching;
 
-	const float CardHeight = HeaderHeight + (Open ? 12.0f + Module.m_NumSettings * 32.0f : 0.0f);
+	// The dropdown grows and shrinks with its settings instead of snapping. The
+	// animated height also feeds the scroll region, so the list around it moves
+	// smoothly while the rows are revealed by the card clip below.
+	const float Expand = OpenAmount(&m_aModuleButtons[ModuleIndex], Open);
+	const float SettingsHeight = 12.0f + Module.m_NumSettings * 32.0f;
+	const float CardHeight = HeaderHeight + SettingsHeight * Expand;
 	const SFeXRect Card = Content.TakeTop(CardHeight);
 	Content.TakeTop(ROW_GAP);
 
@@ -362,12 +394,15 @@ void CFeXClickGui::DoModule(CFeXUi &Ui, SFeXRect &Content, const SFeXModule &Mod
 	Ui.Text(Description, Localize(Module.m_pDescription), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f * Alpha), 8.0f, TEXTALIGN_ML, Description.w, true));
 	DrawChevron(Ui, SFeXRect(Chevron.x + (Chevron.w - 9.0f) * 0.5f, Chevron.y + (Chevron.h - 9.0f) * 0.5f, 9.0f, 9.0f), Open, ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f * Alpha));
 
-	if(Ui.Button(&m_aModuleButtons[ModuleIndex], HeaderHit))
+	if(m_Open && Ui.Button(&m_aModuleButtons[ModuleIndex], HeaderHit))
 		m_aModuleOpen[ModuleIndex] = !m_aModuleOpen[ModuleIndex];
 
-	if(!Open)
+	if(Expand <= 0.001f)
 		return;
 
+	// The card is already the animated height: clipping the rows to it turns
+	// the height change into a reveal instead of rows spilling over the card.
+	Ui.Clip(Card);
 	SFeXRect Settings = Card;
 	Settings.TakeTop(HeaderHeight);
 	Settings = Settings.Shrunk(11.0f, 0.0f);
@@ -380,9 +415,10 @@ void CFeXClickGui::DoModule(CFeXUi &Ui, SFeXRect &Content, const SFeXModule &Mod
 		const int UniqueIndex = ModuleIndex * FeXModules::MAX_SETTINGS + SettingIndex;
 		DoSettingRow(Ui, Row, Module.m_pSettings[SettingIndex], UniqueIndex);
 	}
+	Ui.Unclip();
 }
 
-void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
+void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient)
 {
 	// In game the HUD leaves its own world-space screen mapping behind, while
 	// the UI measures and hit-tests in its 600-high space. Restore that mapping
@@ -391,8 +427,10 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 	m_Ui.SetBase(pUi);
 	CFeXUi &Ui = m_Ui;
 
+	// The reveal is also the close animation: CMenus keeps calling Render while
+	// the value is non-zero, and every widget below only reacts when m_Open.
 	const float Reveal = OpenAmount(&m_CloseButton, m_Open);
-	if(Reveal <= 0.001f || !m_Open)
+	if(Reveal <= 0.001f)
 		return;
 
 	if(!m_Initialised)
@@ -430,6 +468,9 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 	const SFeXRect Header = Body.TakeTop(HEADER_HEIGHT);
 	const SFeXRect Footer = Body.TakeBottom(FOOTER_HEIGHT);
 
+	SFeXRect MenuBox(0.0f, 0.0f, 0.0f, 0.0f);
+	int MenuAction = -1;
+
 	// ------------------------------------------------------------------ header
 	{
 		SFeXRect HeaderInner = Header.Shrunk(14.0f, 0.0f);
@@ -441,6 +482,8 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 		HeaderInner.TakeLeft(10.0f);
 		const SFeXRect CloseArea = HeaderInner.TakeRight(28.0f);
 		const SFeXRect Search = HeaderInner.TakeRight(200.0f);
+		HeaderInner.TakeRight(8.0f);
+		const SFeXRect MenuArea = HeaderInner.TakeRight(26.0f);
 		HeaderInner.TakeRight(8.0f);
 
 		SFeXRect TitleBox = HeaderInner;
@@ -455,14 +498,52 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 		const SFeXRect SearchIcon = SearchInner.TakeLeft(11.0f);
 		SearchInner.TakeLeft(5.0f);
 		Ui.Icon(SearchIcon, FontIcon::MAGNIFYING_GLASS, 8.5f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Reveal));
-		m_Search.SetEmptyText(Localize("Search modules"));
-		Ui.EditBox(&m_Search, SearchInner, 8.5f);
+		if(m_Open)
+		{
+			m_Search.SetEmptyText(Localize("Search modules"));
+			Ui.EditBox(&m_Search, SearchInner, 8.5f);
+		}
+
+		MenuBox = MenuArea.Centered(26.0f, 26.0f);
+		const bool MenuHot = Ui.HotItem() == &m_MenuButton;
+		Ui.Fill(MenuBox, ColorRGBA(1.0f, 1.0f, 1.0f, (m_MenuOpen ? 0.18f : MenuHot ? 0.12f : 0.06f) * Reveal), 7.0f);
+		Ui.Icon(MenuBox, FontIcon::ELLIPSIS, 11.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.80f * Reveal));
+		if(m_Open && Ui.Button(&m_MenuButton, MenuBox))
+			m_MenuOpen = !m_MenuOpen;
 
 		const SFeXRect CloseBox = CloseArea.Centered(22.0f, 22.0f);
 		Ui.Fill(CloseBox, ColorRGBA(1.0f, 1.0f, 1.0f, (Ui.HotItem() == &m_CloseButton ? 0.14f : 0.06f) * Reveal), 6.0f);
 		Ui.Icon(CloseBox, FontIcon::XMARK, 9.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f * Reveal));
-		if(Ui.Button(&m_CloseButton, CloseBox))
+		if(m_Open && Ui.Button(&m_CloseButton, CloseBox))
 			Close();
+	}
+
+	// ---------------------------------------------------------------- dropdown
+	const float MenuReveal = OpenAmount(&m_MenuButton, m_MenuOpen);
+	constexpr float MENU_ROW_HEIGHT = 24.0f;
+	constexpr float MENU_PADDING = 5.0f;
+	constexpr float MENU_WIDTH = 190.0f;
+	const float MenuFullHeight = MENU_PADDING * 2.0f + MENU_ROW_HEIGHT * NUM_MENU_ITEMS;
+	SFeXRect Menu(0.0f, 0.0f, 0.0f, 0.0f);
+	if(MenuReveal > 0.001f)
+	{
+		const float MenuX = std::clamp(MenuBox.x + MenuBox.w - MENU_WIDTH, Panel.x + 10.0f, Panel.x + Panel.w - MENU_WIDTH - 10.0f);
+		const float MenuY = std::min(MenuBox.y + MenuBox.h + 6.0f, Panel.y + Panel.h - MenuFullHeight - 10.0f);
+		Menu = SFeXRect(MenuX, MenuY, MENU_WIDTH, MenuFullHeight);
+	}
+
+	// Hit-tested before the content so a row wins a click against the card under
+	// it; the full-screen backdrop then closes the menu on a click anywhere else.
+	if(m_Open && m_MenuOpen && MenuReveal > 0.5f)
+	{
+		for(int i = 0; i < NUM_MENU_ITEMS; i++)
+		{
+			const SFeXRect Row(Menu.x + MENU_PADDING, Menu.y + MENU_PADDING + MENU_ROW_HEIGHT * i, Menu.w - MENU_PADDING * 2.0f, MENU_ROW_HEIGHT);
+			if(Ui.Button(&m_aMenuButtons[i], Row))
+				MenuAction = i;
+		}
+		if(Ui.Button(&m_MenuBackdrop, Screen))
+			m_MenuOpen = false;
 	}
 
 	// -------------------------------------------------------------------- body
@@ -477,7 +558,14 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 
 		// Content header: the selected category is itself collapsible, which is
 		// what makes the categories expandable and closeable.
+		if(m_LastCategory != m_SelectedCategory)
+		{
+			CAnimations::Reset(&m_CategoryHeaderButton);
+			m_LastCategory = m_SelectedCategory;
+		}
 		const EFeXCategory Category = (EFeXCategory)m_SelectedCategory;
+		const bool CategoryOpen = m_aCategoryOpen[m_SelectedCategory];
+		const float CategoryReveal = OpenAmount(&m_CategoryHeaderButton, CategoryOpen);
 		const SFeXRect CategoryHeader = Content.TakeTop(26.0f);
 		Content.TakeTop(6.0f);
 
@@ -490,8 +578,8 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 		char aCount[48];
 		str_format(aCount, sizeof(aCount), Localize("%d modules"), FeXModules::CountInCategory(Category));
 		Ui.Text(CategoryMeta, aCount, TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f * Reveal), 8.0f, TEXTALIGN_MR));
-		DrawChevron(Ui, SFeXRect(CategoryChevron.x + (CategoryChevron.w - 9.0f) * 0.5f, CategoryChevron.y + (CategoryChevron.h - 9.0f) * 0.5f, 9.0f, 9.0f), m_aCategoryOpen[m_SelectedCategory], ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f * Reveal));
-		if(Ui.Button(&m_CategoryHeaderButton, CategoryHeader))
+		DrawChevron(Ui, SFeXRect(CategoryChevron.x + (CategoryChevron.w - 9.0f) * 0.5f, CategoryChevron.y + (CategoryChevron.h - 9.0f) * 0.5f, 9.0f, 9.0f), CategoryOpen, ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f * Reveal));
+		if(m_Open && Ui.Button(&m_CategoryHeaderButton, CategoryHeader))
 			m_aCategoryOpen[m_SelectedCategory] = !m_aCategoryOpen[m_SelectedCategory];
 
 		SFeXRect ScrollContent = Ui.BeginScroll(Content, 40.0f);
@@ -508,17 +596,24 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 				AnyShown = true;
 				continue;
 			}
-			if(Module.m_Category != Category || !m_aCategoryOpen[m_SelectedCategory])
+			if(Module.m_Category != Category)
 				continue;
-			DoModule(Ui, ScrollContent, Module, i, Reveal);
+			// A collapsing category fades its modules out instead of removing
+			// them in one frame, so the change reads as a close.
+			if(!CategoryOpen && CategoryReveal <= 0.001f)
+				continue;
+			DoModule(Ui, ScrollContent, Module, i, Reveal * CategoryReveal);
 			AnyShown = true;
 		}
 
-		if(!AnyShown)
+		if(!AnyShown && (Searching || CategoryReveal <= 0.001f || FeXModules::CountInCategory(Category) == 0))
 		{
 			const SFeXRect Empty = ScrollContent.TakeTop(60.0f);
 			if(Ui.AddScrollItem(Empty))
-				Ui.Text(Empty, Searching ? Localize("No module matches your search.") : Localize("This category is collapsed."), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.38f * Reveal), 9.0f, TEXTALIGN_MC));
+			{
+				const char *pText = Searching ? Localize("No module matches your search.") : (!CategoryOpen ? Localize("This category is collapsed.") : Localize("No FeX feature in this category yet."));
+				Ui.Text(Empty, pText, TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.38f * Reveal), 9.0f, TEXTALIGN_MC));
+			}
 		}
 		Ui.EndScroll();
 	}
@@ -530,5 +625,57 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 		const SFeXRect Hint = FooterInner;
 		Ui.Text(Hint, Localize("Right shift opens and closes the ClickGUI. Search filters every module."), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f * Reveal), 7.5f, TEXTALIGN_ML, Hint.w, true));
 		Ui.Text(Path, Localize("Saved to FeX/configs/settings_fex.cfg"), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.28f * Reveal), 7.5f, TEXTALIGN_MR, Path.w, true));
+	}
+
+	// ---------------------------------------------------------- dropdown draw
+	if(MenuReveal > 0.001f && Menu.h > 0.0f)
+	{
+		// The panel is clipped to its animated height, so the rows are uncovered
+		// from the top as it opens and covered again while it closes.
+		SFeXRect Shown = Menu;
+		Shown.h = Menu.h * MenuReveal;
+		Ui.Clip(Shown);
+		Ui.Fill(Menu, ColorRGBA(0.05f, 0.02f, 0.04f, 0.97f * Reveal), 9.0f);
+		Ui.Fill(Menu, ColorRGBA(Red().r, Red().g, Red().b, 0.10f * Reveal), 9.0f);
+
+		const char *apLabels[NUM_MENU_ITEMS] = {Localize("FeX settings"), Localize("Discord"), Localize("GitHub"), Localize("Changelog"), Localize("Close")};
+		const char *apIcons[NUM_MENU_ITEMS] = {FontIcon::GEAR, FontIcon::COMMENT, FontIcon::ARROW_UP_RIGHT_FROM_SQUARE, FontIcon::NEWSPAPER, FontIcon::POWER_OFF};
+		for(int i = 0; i < NUM_MENU_ITEMS; i++)
+		{
+			const SFeXRect Row(Menu.x + MENU_PADDING, Menu.y + MENU_PADDING + MENU_ROW_HEIGHT * i, Menu.w - MENU_PADDING * 2.0f, MENU_ROW_HEIGHT);
+			if(i == MENU_ITEM_CLOSE)
+				Ui.Fill(SFeXRect(Row.x + 2.0f, Row.y - 2.0f, Row.w - 4.0f, 1.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f * Reveal));
+			if(Ui.MouseHovered(Row))
+				Ui.Fill(Row, ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f * Reveal), 6.0f);
+			const SFeXRect Icon(Row.x + 7.0f, Row.y + (Row.h - 10.0f) * 0.5f, 10.0f, 10.0f);
+			Ui.Icon(Icon, apIcons[i], 8.5f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.62f * Reveal));
+			Ui.Text(SFeXRect(Row.x + 24.0f, Row.y, Row.w - 30.0f, Row.h), apLabels[i], TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.88f * Reveal), 9.0f, TEXTALIGN_ML, Row.w - 30.0f, true));
+		}
+		Ui.Unclip();
+	}
+
+	if(MenuAction == MENU_ITEM_SETTINGS)
+	{
+		m_OpenSettingsRequested = true;
+		Close();
+	}
+	else if(MenuAction == MENU_ITEM_DISCORD)
+	{
+		pClient->ViewLink("https://discord.gg/gH4Qhgjtah");
+		m_MenuOpen = false;
+	}
+	else if(MenuAction == MENU_ITEM_GITHUB)
+	{
+		pClient->ViewLink("https://github.com/faffa81/FeX-2026");
+		m_MenuOpen = false;
+	}
+	else if(MenuAction == MENU_ITEM_CHANGELOG)
+	{
+		pClient->ViewLink("https://github.com/faffa81/FeX-2026/blob/master/CHANGELOG.md");
+		m_MenuOpen = false;
+	}
+	else if(MenuAction == MENU_ITEM_CLOSE)
+	{
+		Close();
 	}
 }

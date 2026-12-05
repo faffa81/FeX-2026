@@ -61,16 +61,24 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   `CSwing` curve drives all of it.
 - The FeX ClickGUI: one overlay for every FeX feature, opened and closed with
   right shift or from Settings → FeX. HUD, Gameplay and Visuals categories
-  expand and collapse, a search field filters every module, and the red gradient
-  surface drifts while it is open. It can use liquid glass, frosted glass or a
-  solid surface, scales with the window instead of nearly filling it, and keeps
-  its cursor visible and moving while it is open.
+  expand and collapse, module cards unfold their settings with an animated
+  height instead of snapping open, a search field filters every module, and the
+  red gradient surface drifts while it is open. It can use liquid glass,
+  frosted glass or a solid surface, scales with the window instead of nearly
+  filling it, and keeps its cursor visible and moving while it is open. Only
+  FeX's own features are listed, so it never repeats stock DDNet or TClient
+  settings, and closing the panel fades it out instead of cutting it away.
+- A menu in the ClickGUI header opens the FeX settings, Discord, GitHub and the
+  changelog; its dropdown grows and fades in and out. The FeX settings page
+  carries the same entries as one row of buttons, so both GUIs reach the same
+  destinations.
 - Two ClickGUI cursors: the default arrow or a FeX dot with a ring, with its own
   colour and size, picked in Settings → FeX → Theme.
 - FeX Fast input: input prediction measured in ticks instead of milliseconds.
   1.00 tick is the normal lead and every extra tick removes another tick of
   visible delay, with a smoothing slider, an automatic safety margin and an
-  option to apply the same lead to other players.
+  option to apply the same lead to other players. Turning it on turns the
+  TClient fast input off, so the two predictions never run against each other.
 - Liquid and frosted glass text. Labels can be drawn with a glossy liquid fill
   or a frosted halo from the text renderer itself, so the treatment follows the
   glyphs instead of a plate behind them.

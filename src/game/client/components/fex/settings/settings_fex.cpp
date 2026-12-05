@@ -122,6 +122,39 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	CUIRect Content = MainView;
 	FeXHeading(Ui(), &Content, Theme, Localize("FeX"), Localize("Menu layout and motion, tuned for this client."), s_ScrollRegion);
 
+	// The FeX menu: one row for the ClickGUI and the links this client ships
+	// with, so both GUIs offer the same destinations.
+	{
+		CUIRect Row;
+		Content.HSplitTop(24.0f, &Row, &Content);
+		Content.HSplitTop(8.0f, nullptr, &Content);
+		static CButtonContainer s_aMenuButtons[4];
+		const char *apLabels[4] = {Localize("ClickGUI"), Localize("Discord"), Localize("GitHub"), Localize("Changelog")};
+		const char *apIcons[4] = {FontIcon::LAYER_GROUP, FontIcon::COMMENT, FontIcon::ARROW_UP_RIGHT_FROM_SQUARE, FontIcon::NEWSPAPER};
+		const float Gap = 4.0f;
+		const float Width = (Row.w - Gap * 3.0f) / 4.0f;
+		for(int i = 0; i < 4; i++)
+		{
+			CUIRect Button;
+			Row.VSplitLeft(Width, &Button, &Row);
+			if(i < 3)
+				Row.VSplitLeft(Gap, nullptr, &Row);
+			if(!s_ScrollRegion.AddRect(Button))
+				continue;
+			if(Ui()->DoFeXButton(&s_aMenuButtons[i], Button, apIcons[i], apLabels[i], false, true, true, 8.5f))
+			{
+				if(i == 0)
+					m_ClickGui.Toggle();
+				else if(i == 1)
+					Client()->ViewLink("https://discord.gg/gH4Qhgjtah");
+				else if(i == 2)
+					Client()->ViewLink("https://github.com/faffa81/FeX-2026");
+				else
+					Client()->ViewLink("https://github.com/faffa81/FeX-2026/blob/master/CHANGELOG.md");
+			}
+		}
+	}
+
 	CUIRect Left, Right;
 	Content.VSplitMid(&Left, &Right, 26.0f);
 	Left.VMargin(4.0f, &Left);

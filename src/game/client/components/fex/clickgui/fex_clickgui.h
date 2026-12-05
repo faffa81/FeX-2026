@@ -8,6 +8,8 @@
 
 #include "fex_modules.h"
 
+class IClient;
+
 /**
  * FeX ClickGUI.
  *
@@ -24,7 +26,13 @@ class CFeXClickGui
 {
 public:
 	bool IsOpen() const { return m_Open; }
+	/** Still drawing the close animation after `Close()`. */
+	bool IsAnimating();
 	bool SearchActive() const { return m_Search.IsActive(); }
+	bool IsMenuOpen() const { return m_MenuOpen; }
+	void CloseMenu() { m_MenuOpen = false; }
+	/** True once, after the menu's settings entry was chosen. */
+	bool ConsumeOpenSettingsRequest();
 	/** Adopts an external `fex_clickgui` change. */
 	void SyncConfig();
 	void Open();
@@ -32,7 +40,7 @@ public:
 	void Close();
 
 	/** Renders the overlay. Call after the menu content has been drawn. */
-	void Render(CUi *pUi, const SFeXRect &Screen);
+	void Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient);
 
 private:
 	bool DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetting &Setting, int UniqueIndex);
@@ -41,7 +49,10 @@ private:
 
 	bool m_Open = false;
 	bool m_Initialised = false;
+	bool m_MenuOpen = false;
+	bool m_OpenSettingsRequested = false;
 	int m_SelectedCategory = (int)EFeXCategory::HUD;
+	int m_LastCategory = -1;
 	bool m_aCategoryOpen[(int)EFeXCategory::NUM] = {true, true, true};
 	bool m_aModuleOpen[FeXModules::MAX_MODULES] = {};
 
@@ -57,6 +68,9 @@ private:
 	CButtonContainer m_aChoiceButtons[FeXModules::MAX_MODULES * FeXModules::MAX_SETTINGS * 4];
 	CButtonContainer m_CloseButton;
 	CButtonContainer m_CategoryHeaderButton;
+	CButtonContainer m_MenuButton;
+	CButtonContainer m_aMenuButtons[5];
+	CButtonContainer m_MenuBackdrop;
 };
 
 #endif

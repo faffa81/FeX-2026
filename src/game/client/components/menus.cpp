@@ -2471,7 +2471,11 @@ void CMenus::OnRender()
 		Ui()->OnCursorMove(Graphics()->WindowWidth() * 0.5f - Mouse.x, Graphics()->WindowHeight() * 0.5f - Mouse.y);
 	}
 
-	if(!IsActive() && !ClickGuiOpen)
+	// Keep drawing the overlay until its close animation has settled, even
+	// though it is no longer open for input.
+	const bool ClickGuiVisible = ClickGuiOpen || m_ClickGui.IsAnimating();
+
+	if(!IsActive() && !ClickGuiVisible)
 	{
 		if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 		{
@@ -2492,14 +2496,20 @@ void CMenus::OnRender()
 	// The ClickGUI is modal: while it is open the menu underneath is neither
 	// drawn nor clickable, so a click can never reach an invisible menu button
 	// and the back button cannot close the menu behind the panel.
-	if(IsActive() && !ClickGuiOpen)
+	if(IsActive() && !ClickGuiVisible)
 		Ui()->DoBackButton();
 
-	if(IsActive() && !ClickGuiOpen)
+	if(IsActive() && !ClickGuiVisible)
 		Render();
 
-	if(ClickGuiOpen)
-		m_ClickGui.Render(Ui(), SFeXRect(*Ui()->Screen()));
+	if(ClickGuiVisible)
+		m_ClickGui.Render(Ui(), SFeXRect(*Ui()->Screen()), Client());
+
+	if(m_ClickGui.ConsumeOpenSettingsRequest())
+	{
+		SetActive(true);
+		SetSettingsPage(SETTINGS_FEX);
+	}
 
 	if(IsActive() || ClickGuiOpen)
 	{
@@ -2515,11 +2525,21 @@ void CMenus::OnRender()
 	if(g_Config.m_Debug)
 		Ui()->DebugRender(2.0f, Ui()->Screen()->h - 12.0f);
 
-	// While the search field is focused, escape belongs to the text input.
-	if(ClickGuiOpen && !m_ClickGui.SearchActive() && (Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE))))
-		m_ClickGui.Close();
-	else if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
-		SetActive(false);
+	// While the search field is focused, escape belongs to the text input. With
+	// the header menu open the first escape closes only the menu.
+	const bool EscapePressed = Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE));
+	if(EscapePressed)
+	{
+		if(ClickGuiOpen)
+		{
+			if(m_ClickGui.IsMenuOpen())
+				m_ClickGui.CloseMenu();
+			else if(!m_ClickGui.SearchActive())
+				m_ClickGui.Close();
+		}
+		else
+			SetActive(false);
+	}
 
 	Ui()->FinishCheck();
 	Ui()->ClearHotkeys();

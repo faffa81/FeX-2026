@@ -520,6 +520,12 @@ void CGameClient::OnUpdate()
 		m_Binds.m_MouseOnAction = false;
 	}
 
+	// FeX: fast input replaces the TClient prediction, so never run both. The
+	// config write also turns the TClient toggle off in the settings page, which
+	// is what keeps the two implementations from fighting over the same ticks.
+	if(g_Config.m_FexFastInput && g_Config.m_TcFastInput)
+		g_Config.m_TcFastInput = 0;
+
 	// FeX: the fast input lead is eased here, once per frame, so prediction and
 	// rendering see the same value and no code path has to own a timer.
 	m_FeXFastInput.Update();
