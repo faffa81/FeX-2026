@@ -2784,6 +2784,10 @@ if(CLIENT)
     components/emoticon.h
     components/envelope_state.cpp
     components/envelope_state.h
+    components/fex/clickgui/fex_clickgui.cpp
+    components/fex/clickgui/fex_clickgui.h
+    components/fex/clickgui/fex_modules.cpp
+    components/fex/clickgui/fex_modules.h
     components/flow.cpp
     components/flow.h
     components/freezebars.cpp

@@ -260,14 +260,25 @@ int CMenus::DoButton_Favorite(const void *pButtonId, const void *pParentId, bool
 
 int CMenus::DoButton_CheckBox_Common(const void *pId, const char *pText, const char *pBoxText, const CUIRect *pRect, const unsigned Flags)
 {
+	const bool Checkable = *pBoxText == 'X';
+
+	// A box that shows a value instead of a check mark has to be wide enough for
+	// its digits. It used to be a square, so "16" and "64" grew past the box and
+	// overlapped the label; numeric state now gets a pill that fits the text.
+	float BoxWidth = pRect->h;
+	if(!Checkable && pBoxText[0] != '\0')
+	{
+		const float TextWidth = TextRender()->TextWidth(pRect->h * CUi::ms_FontmodHeight, pBoxText);
+		BoxWidth = std::max(BoxWidth, TextWidth + pRect->h * 0.45f);
+	}
+
 	CUIRect Box, Label;
-	pRect->VSplitLeft(pRect->h, &Box, &Label);
+	pRect->VSplitLeft(BoxWidth, &Box, &Label);
 	Label.VSplitLeft(5.0f, nullptr, &Label);
 
 	Box.Margin(2.0f, &Box);
-	Box.Draw(ColorRGBA(1, 1, 1, 0.25f * Ui()->ButtonColorMul(pId)), IGraphics::CORNER_ALL, 3.0f);
-
-	const bool Checkable = *pBoxText == 'X';
+	const float BoxRounding = Checkable ? 3.0f : Box.h * 0.5f;
+	Box.Draw(ColorRGBA(1, 1, 1, 0.25f * Ui()->ButtonColorMul(pId)), IGraphics::CORNER_ALL, BoxRounding);
 	if(Checkable)
 	{
 		TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT);
@@ -2431,7 +2442,13 @@ void CMenus::OnRender()
 		PopupMessage(Localize("Disconnected"), Localize("The server is running a non-standard tuning on a pure game type."), Localize("Ok"));
 	}
 
-	if(!IsActive())
+	// FeX ClickGUI: an overlay that also has to work while the menu is closed in
+	// game, so it is toggled before the inactive-menu early return below.
+	if(Input()->KeyPress(KEY_F7) && !GameClient()->m_GameConsole.IsActive() && !GameClient()->m_Chat.IsActive() && !Ui()->IsPopupOpen())
+		m_ClickGui.Toggle();
+	const bool ClickGuiOpen = m_ClickGui.IsOpen();
+
+	if(!IsActive() && !ClickGuiOpen)
 	{
 		if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 		{
@@ -2452,11 +2469,16 @@ void CMenus::OnRender()
 	if(IsActive())
 		Ui()->DoBackButton();
 
-	Render();
-
 	if(IsActive())
+		Render();
+
+	if(ClickGuiOpen)
+		m_ClickGui.Render(Ui(), *Ui()->Screen());
+
+	if(IsActive() || ClickGuiOpen)
 	{
-		Ui()->RenderBackButton();
+		if(IsActive())
+			Ui()->RenderBackButton();
 		RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
 	}
 
@@ -2464,7 +2486,9 @@ void CMenus::OnRender()
 	if(g_Config.m_Debug)
 		Ui()->DebugRender(2.0f, Ui()->Screen()->h - 12.0f);
 
-	if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
+	if(ClickGuiOpen && (Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || (!GameClient()->m_Chat.IsActive() && Input()->KeyPress(KEY_ESCAPE))))
+		m_ClickGui.Close();
+	else if(Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
 		SetActive(false);
 
 	Ui()->FinishCheck();

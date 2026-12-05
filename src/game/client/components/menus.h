@@ -17,6 +17,7 @@
 
 #include <game/client/component.h>
 #include <game/client/components/community_icons.h>
+#include <game/client/components/fex/clickgui/fex_clickgui.h>
 #include <game/client/components/mapimages.h>
 #include <game/client/components/menus_ingame_touch_controls.h>
 #include <game/client/components/menus_settings_controls.h>
@@ -881,6 +882,7 @@ private:
 	CMenusSettingsControls m_MenusSettingsControls;
 	friend CMenusSettingsControls;
 	CMenusStart m_MenusStart;
+	CFeXClickGui m_ClickGui;
 
 	static int GhostlistFetchCallback(const CFsFileInfo *pInfo, int IsDir, int StorageType, void *pUser);
 

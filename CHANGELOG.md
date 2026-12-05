@@ -59,6 +59,22 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   rises from the right, the news card follows the swing instead of jumping, and
   a small accent arc turns counter clockwise above the handover. One new
   `CSwing` curve drives all of it.
+- The FeX ClickGUI: one overlay for every FeX feature, opened and closed with F7
+  or from Settings → FeX. HUD, Gameplay and Visuals categories expand and
+  collapse, a search field filters every module, and the red gradient surface
+  drifts while it is open. It can use liquid glass, frosted glass or a solid
+  surface.
+- FeX Fast input: input prediction measured in ticks instead of milliseconds.
+  1.00 tick is the normal lead and every extra tick removes another tick of
+  visible delay, with a smoothing slider, an automatic safety margin and an
+  option to apply the same lead to other players.
+- Liquid and frosted glass text. Labels can be drawn with a glossy liquid fill
+  or a frosted halo from the text renderer itself, so the treatment follows the
+  glyphs instead of a plate behind them.
+- FeX settings have their own file, `FeX/configs/settings_fex.cfg`, instead of
+  sharing the DDNet and TClient settings files.
+- The ClickGUI surface and its animated gradient are configured in Settings →
+  FeX → Theme.
 
 ### Changed
 
@@ -88,6 +104,18 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - Page transitions ease only the settings page card, in from the side of the
   page list that was just used. The menu shell, rail and search field no longer
   shift, so switching categories has no jump.
+- The in-game updater reads releases from the FeX-2026 repository.
+
+### Improved
+
+- Pill switches share one geometry in the main-menu editor, the FeX settings
+  pages and the ClickGUI: the knob keeps an equal gap to the track on every side
+  at both ends of its travel, so it can no longer overlap the track.
+- Checkboxes that show a value instead of a check mark (0/1, FSAA samples) are
+  now pills wide enough for their digits, so the number no longer runs into the
+  label.
+- Player rendering resolves skins, flags and colors only for players that are
+  actually drawn instead of every one of the 64 client slots on every frame.
 
 ### Fixed
 
@@ -123,6 +151,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   Edit menu and console buttons, where its dark plate looked like a black box.
 - The animation driver stops requesting frames once its values settle and snaps
   immediately when animations are off or reduced.
+- Pill switches no longer overlap their track or their label. The knob is inset
+  on every side, and a state that shows a number instead of a check mark gets a
+  box wide enough for its digits.
 
 ### Notes
 

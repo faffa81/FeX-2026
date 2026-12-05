@@ -102,16 +102,7 @@ namespace
 		Track.x = Rect.x + Rect.w - Track.w - 4.0f;
 		Track.y = Rect.y + (Rect.h - Track.h) * 0.5f;
 
-		Track.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f + 0.05f * Hover), IGraphics::CORNER_ALL, 8.0f);
-		if(Selected > 0.01f)
-			Track.Draw(Theme.m_Accent.WithAlpha(0.74f * Selected), IGraphics::CORNER_ALL, 8.0f);
-
-		CUIRect Knob;
-		Knob.w = 11.0f;
-		Knob.h = 11.0f;
-		Knob.x = Track.x + 2.0f + (Track.w - Knob.w - 4.0f) * Selected;
-		Knob.y = Track.y + 2.0f;
-		Knob.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f), IGraphics::CORNER_ALL, 6.0f);
+		pUi->RenderFeXToggle(Track, Selected, Hover);
 
 		pUi->DoLabel(&Text, pLabel, 9.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.78f), Text.w));
 		return pUi->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
@@ -254,6 +245,18 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 
 	Right.HSplitTop(8.0f, nullptr, &Right);
 	FeXSection(Ui(), &Right, Theme, Localize("SHORTCUTS"), s_ScrollRegion);
+
+	{
+		CUIRect Row;
+		Right.HSplitTop(28.0f, &Row, &Right);
+		Right.HSplitTop(6.0f, nullptr, &Right);
+		static CButtonContainer s_ClickGuiButton;
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			if(Ui()->DoFeXButton(&s_ClickGuiButton, Row, FontIcon::LAYER_GROUP, Localize("Open the ClickGUI (F7)"), false, true, true, 9.0f))
+				m_ClickGui.Toggle();
+		}
+	}
 
 	{
 		CUIRect Row, Browser, Discord;
@@ -444,6 +447,43 @@ void CMenus::RenderSettingsFeXTheme(CUIRect MainView)
 		Right.HSplitTop(4.0f, nullptr, &Right);
 		if(s_ScrollRegion.AddRect(Hint))
 			Ui()->DoLabel(&Hint, Localize("The style applies to every FeX control, including the main menu and this settings shell."), 8.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, Hint.w));
+	}
+
+	Right.HSplitTop(8.0f, nullptr, &Right);
+	FeXSection(Ui(), &Right, Theme, Localize("CLICKGUI"), s_ScrollRegion);
+
+	{
+		CUIRect Row;
+		Right.HSplitTop(28.0f, &Row, &Right);
+		Right.HSplitTop(5.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			const char *apGlassNames[3] = {Localize("Liquid"), Localize("Frosted"), Localize("Solid")};
+			const float Gap = 6.0f;
+			const float Width = (Row.w - 2.0f * Gap) / 3.0f;
+			static CButtonContainer s_aClickGuiGlassButtons[3];
+			for(int i = 0; i < 3; ++i)
+			{
+				CUIRect Choice;
+				Row.VSplitLeft(Width, &Choice, &Row);
+				if(i < 2)
+					Row.VSplitLeft(Gap, nullptr, &Row);
+				if(Ui()->DoFeXButton(&s_aClickGuiGlassButtons[i], Choice, nullptr, apGlassNames[i], g_Config.m_FexClickGuiGlass == i, false, true, 8.5f))
+					g_Config.m_FexClickGuiGlass = i;
+			}
+		}
+	}
+
+	{
+		CUIRect Row;
+		Right.HSplitTop(22.0f, &Row, &Right);
+		Right.HSplitTop(3.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			static CButtonContainer s_ClickGuiDynamicsId;
+			if(DoFeXToggle(Ui(), &s_ClickGuiDynamicsId, Row, Localize("Animated red gradient"), &g_Config.m_FexClickGuiDynamics))
+				g_Config.m_FexClickGuiDynamics = g_Config.m_FexClickGuiDynamics ? 0 : 1;
+		}
 	}
 
 	s_ScrollRegion.End();
