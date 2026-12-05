@@ -539,7 +539,7 @@ public:
 	 * @param pId Stable button id, hashed into the animation phase.
 	 * @param Hovered Hovered buttons get a much brighter, faster sweep.
 	 */
-	void RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered);
+	void RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered, float Alpha = 1.0f);
 
 	/**
 	 * FeX dashboard card: a translucent panel with a lit 1 px edge. Used by the
@@ -548,7 +548,7 @@ public:
 	 * @param Rect Rectangle of the card in UI pixels.
 	 * @param Rounding Corner radius of the card in UI pixels.
 	 */
-	void RenderFeXCard(const CUIRect &Rect, float Rounding = 12.0f);
+	void RenderFeXCard(const CUIRect &Rect, float Rounding = 12.0f, float Alpha = 1.0f);
 
 	/**
 	 * Draws a font icon centered inside the given rectangle.
@@ -563,7 +563,7 @@ public:
 	 *
 	 * @return The label color that matches the painted surface.
 	 */
-	ColorRGBA RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered, bool Active, bool Accent);
+	ColorRGBA RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered, bool Active, bool Accent, float Alpha = 1.0f);
 
 	/**
 	 * FeX dashboard button with an optional icon and label, used by the main menu
@@ -576,7 +576,7 @@ public:
 	 * @param Centered Whether to center the label instead of aligning it left.
 	 * @return true when the button was clicked with the left mouse button.
 	 */
-	bool DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active = false, bool Accent = false, bool Centered = false, float FontSize = 10.0f);
+	bool DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active = false, bool Accent = false, bool Centered = false, float FontSize = 10.0f, float Alpha = 1.0f);
 
 	IInput *Input() const { return m_pInput; }
 	ITextRender *TextRender() const { return m_pTextRender; }

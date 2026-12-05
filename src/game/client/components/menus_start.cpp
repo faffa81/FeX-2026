@@ -662,17 +662,21 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	// that pushed Ready to play straight out of view.
 	const float CardsDrop = (1.0f - CardsPosition) * 14.0f;
 	const float EditorSlide = (1.0f - EditorPosition) * 46.0f;
+	// The cards fade instead of blinking out under the editor. They share one rail
+	// surface, so a hard cut read as them disappearing; alpha rides the same swing
+	// curve, so the drop and the fade finish together in both directions.
+	const float CardsAlpha = CardsPosition;
 
 	if(CardsPosition > 0.001f)
 	{
-		CUIRect Clip = RevealArea;
-		Clip.h *= CardsPosition;
-		Ui()->ClipEnable(&Clip);
+		// No shrinking clip any more: the cards used to be cropped away band by band,
+		// which read as them vanishing. They fade and drop inside the full rail now.
+		Ui()->ClipEnable(&RevealArea);
 		if(g_Config.m_UiMenuWidgets & WIDGET_PLAY)
 		{
 			CUIRect PlayCard = TakeTop(&Cursor, 118.0f);
 			PlayCard.y -= CardsDrop;
-			Ui()->RenderFeXCard(PlayCard, 13.0f);
+			Ui()->RenderFeXCard(PlayCard, 13.0f, CardsAlpha);
 			CUIRect PlayInner;
 			PlayCard.Margin(12.0f, &PlayInner);
 			CUIRect PlayTitle, PlayMeta, PlayButton;
@@ -680,9 +684,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			PlayInner.HSplitTop(3.0f, nullptr, &PlayInner);
 			PlayInner.HSplitTop(24.0f, &PlayMeta, &PlayInner);
 			PlayInner.HSplitBottom(38.0f, &PlayInner, &PlayButton);
-			Ui()->DoLabel(&PlayTitle, Localize("Ready to play?"), 14.0f, TEXTALIGN_ML, LabelProps(TextPrimary));
+			Ui()->DoLabel(&PlayTitle, Localize("Ready to play?"), 14.0f, TEXTALIGN_ML, LabelProps(TextPrimary.WithAlpha(TextPrimary.a * CardsAlpha)));
 
-			SLabelProperties SelectedNameProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.68f));
+			SLabelProperties SelectedNameProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.68f * CardsAlpha));
 			SelectedNameProps.m_MaxWidth = PlayMeta.w;
 			SelectedNameProps.m_EllipsisAtEnd = true;
 			SelectedNameProps.m_EnableWidthCheck = false;
@@ -694,10 +698,10 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			const float Pulse = Animated ? 0.5f + 0.5f * std::sin((float)((double)time_get() / (double)time_freq()) * 2.6f) : 0.5f;
 			CUIRect Glow = PlayButton;
 			Glow.Margin(-2.0f, &Glow);
-			Glow.Draw(AccentColor().WithAlpha(0.09f + 0.06f * Pulse), IGraphics::CORNER_ALL, 12.0f);
+			Glow.Draw(AccentColor().WithAlpha((0.09f + 0.06f * Pulse) * CardsAlpha), IGraphics::CORNER_ALL, 12.0f);
 
 			static CButtonContainer s_PlayButton;
-			if(Ui()->DoFeXButton(&s_PlayButton, PlayButton, FontIcon::PLAY, Localize("PLAY"), false, true, true, 15.0f))
+			if(Ui()->DoFeXButton(&s_PlayButton, PlayButton, FontIcon::PLAY, Localize("PLAY"), false, true, true, 15.0f, CardsAlpha))
 				BrowserAction = true;
 		}
 
@@ -705,7 +709,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		{
 			CUIRect NewsCard = TakeTop(&Cursor, std::clamp(Cursor.h, 0.0f, 48.0f));
 			NewsCard.y -= CardsDrop;
-			Ui()->RenderFeXCard(NewsCard, 13.0f);
+			Ui()->RenderFeXCard(NewsCard, 13.0f, CardsAlpha);
 			CUIRect NewsInner;
 			NewsCard.Margin(11.0f, &NewsInner);
 			CUIRect NewsText, NewsButton;
@@ -715,14 +719,14 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			NewsText.HSplitMid(&NewsTitle, &NewsSub, 0.0f);
 			char aNewsTitle[128];
 			str_format(aNewsTitle, sizeof(aNewsTitle), Localize("FeX %s is out"), CLIENT_RELEASE_VERSION);
-			Ui()->DoLabel(&NewsTitle, aNewsTitle, 9.0f, TEXTALIGN_ML, LabelProps(TextPrimary));
-			Ui()->DoLabel(&NewsSub, Localize("Client and community news."), 7.5f, TEXTALIGN_ML, LabelProps(TextFaint));
+			Ui()->DoLabel(&NewsTitle, aNewsTitle, 9.0f, TEXTALIGN_ML, LabelProps(TextPrimary.WithAlpha(TextPrimary.a * CardsAlpha)));
+			Ui()->DoLabel(&NewsSub, Localize("Client and community news."), 7.5f, TEXTALIGN_ML, LabelProps(TextFaint.WithAlpha(TextFaint.a * CardsAlpha)));
 
 			// The card is only 48 px tall; 8 px margins left a 10 px tall button that
 			// looked broken. Keep a real 20 px control instead.
 			NewsButton.HMargin(3.0f, &NewsButton);
 			static CButtonContainer s_ReadNewsButton;
-			if(Ui()->DoFeXButton(&s_ReadNewsButton, NewsButton, nullptr, Localize("Read"), false, false, true, 8.0f))
+			if(Ui()->DoFeXButton(&s_ReadNewsButton, NewsButton, nullptr, Localize("Read"), false, false, true, 8.0f, CardsAlpha))
 				NewsAction = true;
 		}
 		Ui()->ClipDisable();

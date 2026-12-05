@@ -1887,10 +1887,10 @@ void CUi::RenderFeXGlass(const CUIRect &Rect, float Rounding, EUiGlassSurface Su
 		Theme.m_GlassMode, Strength, Tint, Shine, SurfaceOpacity);
 }
 
-void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered)
+void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered, float Alpha)
 {
 	const float Shine = CUiTheme::Shine();
-	if(Shine <= 0.001f || Rect.w < 14.0f || Rect.h < 10.0f)
+	if(Shine <= 0.001f || Alpha <= 0.001f || Rect.w < 14.0f || Rect.h < 10.0f)
 		return;
 
 	// The highlight follows the cursor when it is near the control. Buttons stop
@@ -1916,8 +1916,8 @@ void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *
 	const float CursorX = Mouse.x - BandWidth * 0.5f;
 	const float CenterX = AutomaticX + (CursorX - AutomaticX) * Proximity;
 	const float Skew = Rect.h * 0.45f;
-	const float Alpha = (Hovered ? 0.16f : 0.035f + 0.055f * Proximity) * Shine;
-	const ColorRGBA Bright(1.0f, 0.99f, 0.96f, Alpha);
+	const float ShineAlpha = (Hovered ? 0.16f : 0.035f + 0.055f * Proximity) * Shine * Alpha;
+	const ColorRGBA Bright(1.0f, 0.99f, 0.96f, ShineAlpha);
 	const ColorRGBA Clear(1.0f, 1.0f, 1.0f, 0.0f);
 
 	CUIRect Clip = Rect;
@@ -1953,29 +1953,32 @@ void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *
 	ClipDisable();
 }
 
-void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding)
+void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding, float Alpha)
 {
 	const SUiThemeStyle Theme = CUiTheme::Style();
+	Alpha = std::clamp(Alpha, 0.0f, 1.0f);
+	if(Alpha <= 0.001f)
+		return;
 
 	// Cards are real glass surfaces too. Without this pass they were only a
 	// translucent fill over the menu panel, which is why the liquid theme looked
 	// flat on the dashboard. A lighter opacity keeps nested glass readable.
 	if(Theme.m_Glass)
-		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::PANEL, false, -1, 0.85f);
+		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::PANEL, false, -1, 0.85f * Alpha);
 
 	// A slightly lighter surface plus a 1 px lit edge on top of it, so the cards
 	// read as panels on the glass surface of the menu.
 	ColorRGBA CardFill = Theme.m_CardFill;
 	// Let most of the glass pass show through. The old fill stacked on top of the
 	// glass and flattened the cards into opaque grey rectangles.
-	CardFill.a *= Theme.m_GlassOpacity * (Theme.m_Glass ? 0.55f : 1.0f);
+	CardFill.a *= Theme.m_GlassOpacity * (Theme.m_Glass ? 0.55f : 1.0f) * Alpha;
 	Rect.Draw(CardFill, IGraphics::CORNER_ALL, Rounding);
 
 	// A very soft top-to-bottom shade gives the flat card depth without a second
 	// opaque layer.
 	CUIRect Shade = Rect;
 	Shade.HSplitTop(Rect.h * 0.55f, &Shade, nullptr);
-	Shade.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.018f * Theme.m_GlassOpacity), IGraphics::CORNER_T, Rounding);
+	Shade.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.018f * Theme.m_GlassOpacity * Alpha), IGraphics::CORNER_T, Rounding);
 
 	const float EdgeWidth = std::max(0.0f, Rect.w - 2.0f * Rounding);
 	const float EdgeHeight = std::max(0.0f, Rect.h - 2.0f * Rounding);
@@ -1986,13 +1989,13 @@ void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding)
 	Edge.w = EdgeWidth;
 	Edge.h = 1.0f;
 	ColorRGBA EdgeTop = Theme.m_CardEdgeTop;
-	EdgeTop.a *= Theme.m_GlassOpacity;
+	EdgeTop.a *= Theme.m_GlassOpacity * Alpha;
 	ColorRGBA EdgeSide = Theme.m_CardEdgeSide;
-	EdgeSide.a *= Theme.m_GlassOpacity;
+	EdgeSide.a *= Theme.m_GlassOpacity * Alpha;
 	Edge.Draw(EdgeTop, IGraphics::CORNER_NONE, 0.0f);
 
 	Edge.y = Rect.y + Rect.h - 1.0f;
-	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.04f * Theme.m_GlassOpacity), IGraphics::CORNER_NONE, 0.0f);
+	Edge.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.04f * Theme.m_GlassOpacity * Alpha), IGraphics::CORNER_NONE, 0.0f);
 
 	Edge.x = Rect.x;
 	Edge.y = Rect.y + Rounding;
@@ -2016,9 +2019,12 @@ void CUi::RenderFeXFontIcon(const CUIRect &Rect, const char *pIcon, float Size, 
 	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 }
 
-ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered, bool Active, bool Accent)
+ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const void *pId, bool Hovered, bool Active, bool Accent, float Alpha)
 {
 	const SUiThemeStyle Theme = CUiTheme::Style();
+	Alpha = std::clamp(Alpha, 0.0f, 1.0f);
+	if(Alpha <= 0.001f)
+		return ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
 
 	CAnimator &Animator = CAnimations::Animator(pId);
 	Animator.Hover(Hovered);
@@ -2066,13 +2072,13 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 	// dark fill, then a white highlight band and a black shade band over them.
 	// At menu sizes those layers read as a white frame around a black box inside
 	// every button, and the bands split short controls in half.
-	Fill.a = std::clamp(Fill.a * std::clamp(Theme.m_GlassOpacity, 0.0f, 1.0f), 0.0f, 1.0f);
+	Fill.a = std::clamp(Fill.a * std::clamp(Theme.m_GlassOpacity, 0.0f, 1.0f) * Alpha, 0.0f, 1.0f);
 	if(Fill.a > 0.001f)
 		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
 
 	// One hairline along the top edge keeps the pill from bleeding into the
 	// scene. The outline style has no fill, so it keeps the line on both edges.
-	EdgeColor.a *= Outline ? 1.0f : 0.5f;
+	EdgeColor.a *= (Outline ? 1.0f : 0.5f) * Alpha;
 	if(EdgeColor.a > 0.001f)
 	{
 		const float Inset = std::min(Rounding, Rect.w * 0.5f);
@@ -2089,11 +2095,12 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 		}
 	}
 
-	RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
+	RenderFeXButtonShine(Rect, Rounding, pId, Hovered, Alpha);
+	LabelColor.a *= Alpha;
 	return LabelColor;
 }
 
-bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active, bool Accent, bool Centered, float FontSize)
+bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active, bool Accent, bool Centered, float FontSize, float Alpha)
 {
 	if(Rect.w < 8.0f || Rect.h < 8.0f)
 		return false;
@@ -2128,7 +2135,7 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 	}
 
 	const float Rounding = std::min(9.0f, SurfaceRect.h * 0.3f);
-	const ColorRGBA LabelColor = RenderFeXButtonSurface(SurfaceRect, Rounding, pId, Hovered, Active, Accent);
+	const ColorRGBA LabelColor = RenderFeXButtonSurface(SurfaceRect, Rounding, pId, Hovered, Active, Accent, Alpha);
 
 	if(pIcon != nullptr)
 	{
