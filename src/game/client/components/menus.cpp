@@ -1024,16 +1024,13 @@ void CMenus::Render()
 	if(ClientState != IClient::STATE_DEMOPLAYBACK)
 		Ui()->RenderFeXGlass(Screen, 10.0f);
 
-	// A small slide-in whenever the page changes. The spring is interruptible and
-	// the hit rectangles move with the content, so controls never animate away
-	// from the mouse.
+	// The page transition value is consumed by the settings shell, which eases
+	// only its page card. Shifting the whole menu here moved the button that had
+	// just been pressed, which read as a jump on every category change.
 	CAnimator &PageAnimator = CAnimations::Animator(&s_PageAnimatorId);
 	PageAnimator.Reveal(1.0f);
-	const float PageProgress = (CAnimations::Off() || CAnimations::ReducedMotion()) ? 1.0f : PageAnimator.RevealValue();
-	const float PageSlide = (1.0f - PageProgress) * 9.0f;
+	m_SettingsPageAnim = (CAnimations::Off() || CAnimations::ReducedMotion()) ? 1.0f : std::clamp(PageAnimator.RevealValue(), 0.0f, 1.0f);
 	CUIRect Content = Screen;
-	if(ClientState == IClient::STATE_OFFLINE && m_Popup == POPUP_NONE)
-		Content.y += PageSlide;
 
 	switch(ClientState)
 	{
@@ -2618,7 +2615,12 @@ void CMenus::SetSettingsPage(int NewPage)
 	if(NewPage < 0 || NewPage >= SETTINGS_LENGTH)
 		return;
 	if(g_Config.m_UiSettingsPage != NewPage)
+	{
+		// Remember which way the page list was moved so the new page card eases in
+		// from that side.
+		m_SettingsPageAnimDir = NewPage > g_Config.m_UiSettingsPage ? 1 : -1;
 		CAnimations::Reset(&s_PageAnimatorId);
+	}
 	g_Config.m_UiSettingsPage = NewPage;
 }
 

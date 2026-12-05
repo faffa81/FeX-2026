@@ -524,6 +524,17 @@ void CMenus::RenderSettings(CUIRect MainView)
 	CUIRect Page;
 	ContentPanel.Margin(8.0f, &Page);
 
+	// Only the page card eases in, and it comes from the side of the page list the
+	// user moved towards. The rail, the search field and the card edges stay put,
+	// so the control that was just pressed never moves out from under the cursor.
+	const float PageSlide = (1.0f - m_SettingsPageAnim) * 12.0f * (float)m_SettingsPageAnimDir;
+	const bool SlidePage = absolute(PageSlide) > 0.01f;
+	if(SlidePage)
+	{
+		Ui()->ClipEnable(&ContentPanel);
+		Page.x += PageSlide;
+	}
+
 	ActivePage = std::clamp(g_Config.m_UiSettingsPage, 0, SETTINGS_LENGTH - 1);
 	if(SettingsCategoryForPage(ActivePage) != Category)
 	{
@@ -625,6 +636,9 @@ void CMenus::RenderSettings(CUIRect MainView)
 	{
 		dbg_assert_failed("ui_settings_page invalid");
 	}
+
+	if(SlidePage)
+		Ui()->ClipDisable();
 }
 
 

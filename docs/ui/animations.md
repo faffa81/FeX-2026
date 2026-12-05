@@ -11,7 +11,7 @@ UI toolkit and it does not change gameplay or the network protocol.
 | Easing tokens and presets | `src/game/client/ui_anim_tokens.h` | Implemented |
 | Eased value, animator registry and driver | `src/game/client/ui_anim.h`, `ui_anim.cpp` | Implemented |
 | Shared draw helpers (check mark, pill/blob) | `src/game/client/ui_anim_draw.h`, `.cpp` | Implemented; buttons no longer draw a hard shadow |
-| Menu shell and page slide | `src/game/client/components/menus.cpp` (`CMenus::Render`, `SetSettingsPage`, `SetMenuPage`, `SetShowStart`) | Implemented |
+| Menu shell and settings page card transition | `src/game/client/components/menus.cpp` (`CMenus::Render`, `SetSettingsPage`, `SetMenuPage`, `SetShowStart`), `menus_settings.cpp` (`CMenus::RenderSettings`) | Implemented; only the page card eases in, the shell stays put |
 | FeX buttons, cards, nav, player card, toggles | `src/game/client/ui.cpp` (`CUi::RenderFeXButtonSurface`, `DoFeXButton`), `menus_start.cpp` | Implemented |
 | Settings search and the animated category accordion | `src/game/client/components/menus_settings.cpp` | Implemented |
 | FeX, Theme and Info pages with scroll regions | `src/game/client/components/menus_settings_fex.cpp` | Implemented |

@@ -256,6 +256,10 @@ protected:
 	// Settings quick search, shared by the rail and the category filter.
 	CLineInputBuffered<64> m_SettingsSearchInput;
 	bool m_SettingsCategoryCollapsed = false;
+	// Settings page transition: 1 means settled, lower values ease the page card
+	// in from the side given by the direction (-1 left, 1 right).
+	float m_SettingsPageAnim = 1.0f;
+	int m_SettingsPageAnimDir = 1;
 
 	// for map download popup
 	int64_t m_DownloadLastCheckTime;

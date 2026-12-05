@@ -62,7 +62,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   refract the scene under each card instead of only under the menu shell.
 - Settings pages are grouped by category; the rail lists all four categories at
   once, and the active one expands its pages in place.
-- Page transitions use the shared eased driver instead of a per-frame timer.
+- Page transitions ease only the settings page card, in from the side of the
+  page list that was just used. The menu shell, rail and search field no longer
+  shift, so switching categories has no jump.
 
 ### Fixed
 
