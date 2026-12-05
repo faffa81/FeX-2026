@@ -485,10 +485,6 @@ void CGameClient::OnUpdate()
 {
 	HandleLanguageChanged();
 
-	// One motion clock for every FeX surface. Render calls only retarget
-	// springs; all integration happens here so motion is frame-rate independent.
-	CAnimations::Get().Update(Client()->RenderFrameTime());
-
 	CUIElementBase::Init(Ui()); // update static pointer because game and editor use separate UI
 
 	// handle mouse movement
@@ -807,6 +803,13 @@ void CGameClient::UpdatePositions()
 
 void CGameClient::OnRender()
 {
+	// One motion clock for every FeX surface, advanced exactly once per rendered
+	// frame with the time that actually elapsed since the previous one. Driving
+	// it from OnUpdate fed it the render interval but ran it at the update rate,
+	// so whenever the two rates differed every tween finished proportionally
+	// early and only survived for a frame or two.
+	CAnimations::Get().Update(Client()->RenderFrameTime());
+
 	const ColorRGBA ClearColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClOverlayEntities ? g_Config.m_ClBackgroundEntitiesColor : g_Config.m_ClBackgroundColor));
 	Graphics()->Clear(ClearColor.r, ClearColor.g, ClearColor.b);
 

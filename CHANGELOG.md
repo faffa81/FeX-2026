@@ -66,6 +66,12 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Fixed
 
+- Menu tweens no longer finish early. The motion driver was advanced from
+  `CGameClient::OnUpdate`, once per update, but with the render frame time, so
+  any difference between update and render rate made every animation run
+  proportionally too fast and vanish after a frame or two.
+- The player card no longer draws the accent tile behind the skin, and the
+  square 1 px outline around the card is gone.
 - Hover and press tweens restarting on every frame is fixed: render code retargets
   the same value each frame, and each retarget reset the elapsed time, so a
   hover moved one small step and then crawled the remaining distance instead of

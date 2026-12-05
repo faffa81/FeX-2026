@@ -101,7 +101,6 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 	Surface.y = Rect.y + (Rect.h - Surface.h) * 0.5f;
 
 	Surface.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, (0.045f + 0.045f * Hover) * Reveal), IGraphics::CORNER_ALL, 10.0f);
-	Surface.DrawOutline(ColorRGBA(1.0f, 1.0f, 1.0f, (0.08f + 0.06f * Hover) * Reveal));
 	if(Hovered)
 		Ui()->RenderFeXGlass(Surface, 10.0f, EUiGlassSurface::BUTTON);
 	Ui()->RenderFeXButtonShine(Surface, 10.0f, pId, Hovered);
@@ -113,8 +112,8 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 	Texts.VSplitLeft(8.0f, nullptr, &Texts);
 	Texts.VSplitRight(14.0f, &Texts, &Chevron);
 
-	Avatar.Draw(AccentColor().WithAlpha((0.22f + 0.10f * Hover) * Reveal), IGraphics::CORNER_ALL, 8.0f);
-	Avatar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f * Reveal), IGraphics::CORNER_ALL, 8.0f);
+	// The skin sits directly on the card. The old accent tile behind it read as a
+	// green background block, so no plate is drawn here anymore.
 
 	// The profile card shows the real skin instead of a generic user glyph, and
 	// the eyes follow the pointer like the tee preview in the Tee settings.

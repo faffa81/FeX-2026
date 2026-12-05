@@ -20,8 +20,11 @@ UI toolkit and it does not change gameplay or the network protocol.
 | Offline harness | `src/test/ui_anim_test.cpp` | Implemented |
 
 The per-frame driver is `CAnimations::Get().Update(Client()->RenderFrameTime())`
-in `CGameClient::OnUpdate`. Render code only sets targets; it never advances a
-curve itself.
+at the top of `CGameClient::OnRender`, so a curve advances exactly once per
+rendered frame with the interval that actually elapsed. It must not run from
+`OnUpdate`: that runs at the update rate, and feeding it the render interval
+makes every tween finish early whenever the two rates differ. Render code only
+sets targets; it never advances a curve itself.
 
 ## Tokens and presets
 
