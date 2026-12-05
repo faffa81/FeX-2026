@@ -826,7 +826,27 @@ CLabelResult CUi::DoLabel(const CUIRect *pRect, const char *pText, float Size, i
 	Cursor.m_Flags |= Flags;
 	Cursor.m_vColorSplits = LabelProps.m_vColorSplits;
 	Cursor.m_LineWidth = (float)LabelProps.m_MaxWidth;
-	TextRender()->TextEx(&Cursor, pText, -1);
+
+	if(LabelProps.m_GlassStyle != ETextGlassStyle::NONE)
+	{
+		// The text renderer owns the glass treatment, so every label can opt into
+		// it without the UI having to know how the glyphs are composited.
+		STextContainerIndex TextContainer;
+		const unsigned OldRenderFlags = TextRender()->GetRenderFlags();
+		TextRender()->SetRenderFlags(OldRenderFlags | TEXT_RENDER_FLAG_ONE_TIME_USE);
+		if(TextRender()->CreateTextContainer(TextContainer, &Cursor, pText, -1))
+		{
+			// TextEx renders with the default colors and lets the cursor's color
+			// splits carry the label color, so the glass path has to do the same.
+			TextRender()->RenderTextContainerGlass(TextContainer, TextRender()->DefaultTextColor(), TextRender()->DefaultTextOutlineColor(), LabelProps.m_GlassStyle, LabelProps.m_GlassStrength);
+			TextRender()->DeleteTextContainer(TextContainer);
+		}
+		TextRender()->SetRenderFlags(OldRenderFlags);
+	}
+	else
+	{
+		TextRender()->TextEx(&Cursor, pText, -1);
+	}
 	return CLabelResult{.m_Truncated = Cursor.m_Truncated};
 }
 
@@ -1960,6 +1980,37 @@ void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *
 
 	Graphics()->TrianglesEnd();
 	ClipDisable();
+}
+
+void CUi::RenderFeXToggle(const CUIRect &Track, float Selected, float Hover, float Alpha, bool Accent)
+{
+	if(Track.w < 6.0f || Track.h < 4.0f || Alpha <= 0.001f)
+		return;
+
+	// Clamp before positioning: an interrupted spring may hand us a value just
+	// outside 0..1 for one frame, and every extra pixel pushed the knob over the
+	// track edge. The inset is derived from the height, so the knob keeps an
+	// equal gap on every side instead of touching the rounded track ends.
+	Selected = std::clamp(Selected, 0.0f, 1.0f);
+	const float Radius = Track.h * 0.5f;
+	const float Inset = std::max(1.5f, Track.h * 0.16f);
+	const float KnobSize = std::max(2.0f, Track.h - Inset * 2.0f);
+	const ColorRGBA Accent_ = Accent ? CUiTheme::Accent() : ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+
+	Track.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, (0.10f + 0.05f * Hover) * Alpha), IGraphics::CORNER_ALL, Radius);
+	if(Selected > 0.01f)
+		Track.Draw(Accent_.WithAlpha(0.72f * Selected * Alpha), IGraphics::CORNER_ALL, Radius);
+
+	CUIRect Knob;
+	Knob.w = KnobSize;
+	Knob.h = KnobSize;
+	Knob.x = Track.x + Inset + (Track.w - KnobSize - Inset * 2.0f) * Selected;
+	Knob.y = Track.y + Inset;
+
+	CUIRect Shadow = Knob;
+	Shadow.y += 1.0f;
+	Shadow.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.22f * Alpha), IGraphics::CORNER_ALL, KnobSize * 0.5f);
+	Knob.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f * Alpha), IGraphics::CORNER_ALL, KnobSize * 0.5f);
 }
 
 void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding, float Alpha)

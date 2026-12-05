@@ -225,6 +225,10 @@ struct SLabelProperties
 	bool m_EnableWidthCheck = true;
 	float m_MinimumFontSize = 5.0f;
 	std::vector<STextColorSplit> m_vColorSplits;
+	/** Optional glass treatment for the label glyphs. */
+	ETextGlassStyle m_GlassStyle = ETextGlassStyle::NONE;
+	/** Treatment strength, 0..1. */
+	float m_GlassStrength = 1.0f;
 
 	void SetColor(const ColorRGBA &Color);
 };
@@ -549,6 +553,17 @@ public:
 	 * @param Rounding Corner radius of the card in UI pixels.
 	 */
 	void RenderFeXCard(const CUIRect &Rect, float Rounding = 12.0f, float Alpha = 1.0f);
+
+	/**
+	 * FeX pill switch: one track and one knob, shared by the main-menu editor and
+	 * the ClickGUI so both always have the same geometry. The knob is inset by a
+	 * fixed fraction of the track height on every side, which keeps it away from
+	 * the track's rounded ends at both ends of the travel.
+	 *
+	 * @param Selected 0..1 knob position; values outside the range are clamped.
+	 * @param Hover Hover amount, lightens the empty track.
+	 */
+	void RenderFeXToggle(const CUIRect &Track, float Selected, float Hover, float Alpha = 1.0f, bool Accent = true);
 
 	/**
 	 * Draws a font icon centered inside the given rectangle.

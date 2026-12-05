@@ -302,16 +302,7 @@ bool CMenusStart::DoEditToggle(const void *pId, const CUIRect &Rect, const char 
 	Track.x = Rect.x + Rect.w - Track.w;
 	Track.y = Rect.y + (Rect.h - Track.h) * 0.5f;
 
-	Track.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, (0.10f + 0.05f * Hover) * Alpha), IGraphics::CORNER_ALL, 7.0f);
-	if(Selected > 0.01f)
-		Track.Draw(AccentColor().WithAlpha(0.72f * Selected * Alpha), IGraphics::CORNER_ALL, 7.0f);
-
-	CUIRect Knob;
-	Knob.w = 9.0f;
-	Knob.h = 9.0f;
-	Knob.x = Track.x + 2.0f + (Track.w - Knob.w - 4.0f) * Selected;
-	Knob.y = Track.y + 2.0f;
-	Knob.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Alpha), IGraphics::CORNER_ALL, 4.0f);
+	Ui()->RenderFeXToggle(Track, Selected, Hover, Alpha);
 
 	Ui()->DoLabel(&Text, pLabel, 9.0f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.76f * Alpha)));
 	return Ui()->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;

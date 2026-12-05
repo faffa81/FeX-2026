@@ -64,6 +64,22 @@ enum class EFontPreset
 	ICON_FONT,
 };
 
+/**
+ * Glass treatments a text container can be composited with.
+ *
+ * LIQUID_GLASS adds a lit top edge and a shaded bottom edge to the glyphs, so
+ * the letters read as a glossy surface. FROSTED_GLASS draws a soft, spread halo
+ * behind the glyphs before the crisp core, like etching on frosted glass. Both
+ * work with the existing glyph atlas, so they cost no extra texture and never
+ * allocate a render target.
+ */
+enum class ETextGlassStyle
+{
+	NONE = 0,
+	LIQUID_GLASS,
+	FROSTED_GLASS,
+};
+
 enum ETextCursorSelectionMode
 {
 	// ignore any kind of selection
@@ -224,6 +240,11 @@ public:
 
 	virtual void RenderTextContainer(STextContainerIndex TextContainerIndex, const ColorRGBA &TextColor, const ColorRGBA &TextOutlineColor) = 0;
 	virtual void RenderTextContainer(STextContainerIndex TextContainerIndex, const ColorRGBA &TextColor, const ColorRGBA &TextOutlineColor, float X, float Y) = 0;
+	/**
+	 * Renders a text container with a glass treatment. NONE renders exactly like
+	 * RenderTextContainer. Strength scales the treatment from 0 to 1.
+	 */
+	virtual void RenderTextContainerGlass(STextContainerIndex TextContainerIndex, const ColorRGBA &TextColor, const ColorRGBA &TextOutlineColor, ETextGlassStyle Style, float Strength = 1.0f) = 0;
 
 	virtual STextBoundingBox GetBoundingBoxTextContainer(STextContainerIndex TextContainerIndex) = 0;
 
