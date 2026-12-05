@@ -24,7 +24,11 @@ void CSpring::SetPreset(UiAnim::ESpringPreset Preset)
 void CSpring::SetTarget(float Target, bool PreserveVelocity)
 {
 	(void)PreserveVelocity;
-	if(m_Settled && absolute(Target - m_Target) <= UiAnim::SETTLE_EPSILON)
+	// Render code retargets every frame, so setting the same target again must
+	// not restart the curve. Restarting reset the elapsed time on every frame,
+	// which turned each tween into a one-frame step that then slowly crawled the
+	// rest of the way instead of running one smooth ease-in-out curve.
+	if(absolute(Target - m_Target) <= UiAnim::SETTLE_EPSILON)
 		return;
 	// Start the new curve at the value that is on screen right now. There is no
 	// velocity to carry, so a reversed hover continues from its current point
@@ -101,7 +105,7 @@ void CSpring::Update(float Dt, float SpeedScale)
 }
 
 CAnimator::CAnimator() :
-	m_Hover(UiAnim::ESpringPreset::SNAPPY),
+	m_Hover(UiAnim::ESpringPreset::SMOOTH),
 	m_Press(UiAnim::ESpringPreset::SNAPPY),
 	m_Select(UiAnim::ESpringPreset::SNAPPY),
 	m_Reveal(UiAnim::ESpringPreset::SMOOTH),
@@ -111,7 +115,9 @@ CAnimator::CAnimator() :
 
 void CAnimator::Hover(bool Hovered)
 {
-	CAnimations::SetSpring(m_Hover, Hovered ? 1.0f : 0.0f, UiAnim::ESpringPreset::SNAPPY);
+	// Hovering is the most common motion in the menus, so it gets the full
+	// ease-in-out curve instead of the short press preset.
+	CAnimations::SetSpring(m_Hover, Hovered ? 1.0f : 0.0f, UiAnim::ESpringPreset::SMOOTH);
 }
 
 void CAnimator::Press(bool Pressed)

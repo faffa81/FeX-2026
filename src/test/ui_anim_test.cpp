@@ -108,6 +108,25 @@ TEST(UiAnim, SetTargetStartsFromCurrentValue)
 	EXPECT_GE(Spring.Value(), 0.0f);
 }
 
+TEST(UiAnim, RetargetingSameValueEachFrameSettlesOnTime)
+{
+	// Render code retargets a button every frame while it is hovered. Setting the
+	// same target must not restart the curve, or the value only ever takes one
+	// small step per frame and never settles.
+	CSpring Spring(UiAnim::ESpringPreset::SMOOTH);
+	Spring.Set(0.0f, 0.0f);
+	float Elapsed = 0.0f;
+	for(int Step = 0; Step < 2000 && !Spring.IsSettled(); ++Step)
+	{
+		Spring.SetTarget(1.0f);
+		Spring.Update(1.0f / 60.0f);
+		Elapsed += 1.0f / 60.0f;
+	}
+	ASSERT_TRUE(Spring.IsSettled());
+	EXPECT_NEAR(Elapsed, SMOOTH_DURATION + 1.0f / 60.0f, 1.0f / 60.0f + 0.002f);
+	EXPECT_FLOAT_EQ(Spring.Value(), 1.0f);
+}
+
 TEST(UiAnim, SettlesOnceAndStaysSettled)
 {
 	CSpring Spring(UiAnim::ESpringPreset::SNAPPY);

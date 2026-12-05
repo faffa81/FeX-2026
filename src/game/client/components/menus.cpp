@@ -122,10 +122,20 @@ int CMenus::DoButton_Menu(CButtonContainer *pButtonContainer, const char *pText,
 {
 	CUIRect Text = *pRect;
 
+	// Hovering eases from the resting colour to the hot colour instead of
+	// snapping on the first frame under the pointer.
+	CAnimator &Animator = CAnimations::Animator(pButtonContainer);
+	const bool Hovered = Ui()->HotItem() == pButtonContainer;
+	Animator.Hover(Hovered);
+	const bool Instant = CAnimations::ReducedMotion() || CAnimations::Off();
+	const float Hover = Instant ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
+	const float ColorMul = Ui()->CheckActiveItem(pButtonContainer) ? Ui()->ButtonColorMulActive() :
+									 Ui()->ButtonColorMulDefault() + (Ui()->ButtonColorMulHot() - Ui()->ButtonColorMulDefault()) * Hover;
+
 	if(Checked)
 		Color = ColorRGBA(0.6f, 0.6f, 0.6f, 0.5f);
 	else // TClient, why was this not here? ig they never use "checked" anywhere important
-		Color.a *= Ui()->ButtonColorMul(pButtonContainer);
+		Color.a *= ColorMul;
 
 	pRect->Draw(Color, Corners, Rounding);
 
@@ -138,7 +148,7 @@ int CMenus::DoButton_Menu(CButtonContainer *pButtonContainer, const char *pText,
 		const CMenuImage *pImage = FindMenuImage(pImageName);
 		if(pImage)
 		{
-			Graphics()->TextureSet(Ui()->HotItem() == pButtonContainer ? pImage->m_OrgTexture : pImage->m_GreyTexture);
+			Graphics()->TextureSet(Hovered ? pImage->m_OrgTexture : pImage->m_GreyTexture);
 			Graphics()->WrapClamp();
 			Graphics()->QuadsBegin();
 			Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);

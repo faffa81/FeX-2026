@@ -2032,16 +2032,13 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 	ColorRGBA Fill;
 	ColorRGBA LabelColor;
 	ColorRGBA EdgeColor;
-	ColorRGBA TopHighlight;
 	if(Accent)
 	{
-		// The primary action is a dense accent glass pill with a lit edge, not a
-		// transparent coloured rectangle. Outline keeps the accent as an edge so
-		// the selected style is visible on the primary action too.
+		// The primary action is a dense accent pill, not a transparent coloured
+		// rectangle. Outline keeps the accent as a hairline edge.
 		Fill = Theme.m_Accent.WithAlpha((GlassStyle ? 0.54f : Outline ? 0.18f : 0.68f) + 0.12f * HoverAmount);
 		LabelColor = Outline ? Theme.m_Accent : Theme.m_AccentText;
 		EdgeColor = Theme.m_Accent.WithAlpha((Outline ? 0.60f : 0.28f) + 0.20f * HoverAmount);
-		TopHighlight = ColorRGBA(1.0f, 1.0f, 1.0f, (GlassStyle ? 0.22f : 0.12f) * Theme.m_Shine);
 	}
 	else if(Active)
 	{
@@ -2049,7 +2046,6 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 		Fill.a = ((GlassStyle || Outline ? 0.18f : 0.34f) + 0.14f * HoverAmount) * SelectedAmount;
 		LabelColor = Theme.m_Text;
 		EdgeColor = Theme.m_Accent.WithAlpha((0.26f + 0.22f * HoverAmount) * SelectedAmount);
-		TopHighlight = ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f * Theme.m_Shine * SelectedAmount);
 	}
 	else
 	{
@@ -2061,30 +2057,35 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 		Fill.a = std::clamp(Fill.a + 0.06f * HoverAmount, 0.0f, 1.0f);
 		LabelColor = Hovered ? Theme.m_Text : ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f);
 		EdgeColor = ColorRGBA(1.0f, 1.0f, 1.0f, (Outline ? 0.20f : 0.10f) + 0.10f * HoverAmount);
-		TopHighlight = ColorRGBA(1.0f, 1.0f, 1.0f, 0.07f * Theme.m_Shine);
 	}
 
-	// Buttons are solid, not glass: a framebuffer sample behind a translucent
-	// pill picks up the dark menu map and leaves a black band under the control.
-	// Cards keep the glass pass; controls keep a lit edge and an inset fill.
-	Rect.Draw(EdgeColor, IGraphics::CORNER_ALL, Rounding);
-
-	CUIRect Inner = Rect;
-	Inner.Margin(1.0f, &Inner);
-	Fill.a *= std::clamp(Theme.m_GlassOpacity, 0.0f, 1.0f);
+	// A button is one surface. The fill covers the whole pill and nothing is
+	// painted inside it: the previous pass drew an edge rectangle, then an inset
+	// dark fill, then a white highlight band and a black shade band over them.
+	// At menu sizes those layers read as a white frame around a black box inside
+	// every button, and the bands split short controls in half.
+	Fill.a = std::clamp(Fill.a * std::clamp(Theme.m_GlassOpacity, 0.0f, 1.0f), 0.0f, 1.0f);
 	if(Fill.a > 0.001f)
-		Inner.Draw(Fill, IGraphics::CORNER_ALL, std::max(0.0f, Rounding - 1.0f));
+		Rect.Draw(Fill, IGraphics::CORNER_ALL, Rounding);
 
-	// Top highlight: a single quiet light source shared by every control.
-	CUIRect Top = Inner;
-	Top.HSplitTop(std::min(1.0f, Inner.h * 0.5f), &Top, nullptr);
-	Top.Draw(TopHighlight, IGraphics::CORNER_T, std::max(0.0f, Rounding - 1.0f));
-
-	// Inner bottom shade: keeps the pill from reading as a flat rectangle when
-	// the glass behind it is bright.
-	CUIRect Bottom = Inner;
-	Bottom.HSplitBottom(std::min(1.0f, Inner.h * 0.4f), nullptr, &Bottom);
-	Bottom.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.10f), IGraphics::CORNER_B, std::max(0.0f, Rounding - 1.0f));
+	// One hairline along the top edge keeps the pill from bleeding into the
+	// scene. The outline style has no fill, so it keeps the line on both edges.
+	EdgeColor.a *= Outline ? 1.0f : 0.5f;
+	if(EdgeColor.a > 0.001f)
+	{
+		const float Inset = std::min(Rounding, Rect.w * 0.5f);
+		CUIRect Line;
+		Line.x = Rect.x + Inset;
+		Line.w = std::max(0.0f, Rect.w - 2.0f * Inset);
+		Line.h = 1.0f;
+		Line.y = Rect.y;
+		Line.Draw(EdgeColor, IGraphics::CORNER_NONE, 0.0f);
+		if(Outline)
+		{
+			Line.y = Rect.y + Rect.h - 1.0f;
+			Line.Draw(EdgeColor, IGraphics::CORNER_NONE, 0.0f);
+		}
+	}
 
 	RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
 	return LabelColor;

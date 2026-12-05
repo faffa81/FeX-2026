@@ -39,6 +39,9 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Changed
 
+- Hover motion uses the full ease-in-out curve (0.24 s) instead of the short
+  press preset, and the classic menu buttons ease between their resting and hot
+  colours instead of switching on the first frame under the pointer.
 - Menu motion now uses timed smoothstep interpolation instead of springs. Hover,
   press, selection, page transitions, the settings accordion and the card/edit
   menu reveals follow one smooth graph with flat ends and no bounce or
@@ -51,8 +54,8 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - The main menu no longer mirrors a selected server map. It renders the menu map
   with the player's tee, or one of the new generated backgrounds, and cannot show
   a stale "preview failed" state.
-- Buttons are denser and more tactile: an inset fill, a one-pixel lit edge and a
-  top highlight, with eased hover and press. Labels are clipped instead of
+- Buttons are denser and more tactile: one clean fill with a single hairline on
+  its top edge, plus eased hover and press. Labels are clipped instead of
   overflowing, and the main-menu rows animate their accent bar, icon and label
   on hover and selection.
 - Dashboard cards use their own glass pass, so the liquid and frosted themes
@@ -63,6 +66,14 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 
 ### Fixed
 
+- Hover and press tweens restarting on every frame is fixed: render code retargets
+  the same value each frame, and each retarget reset the elapsed time, so a
+  hover moved one small step and then crawled the remaining distance instead of
+  following its ease-in-out curve.
+- Buttons no longer draw a white frame around a black box. The edge rectangle and
+  the inset dark fill that produced it, and the white top highlight and black
+  bottom shade bands that split short controls in half, are gone; each button is
+  a single rounded fill.
 - The menu background dim now applies to the classic menu map as well as the
   generated backgrounds, and switching between backgrounds no longer reuses a
   stale camera focus.
