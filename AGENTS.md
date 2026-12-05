@@ -83,10 +83,83 @@ change them just to bump FeX.
 roadmap item unless the maintainer explicitly asks for it. Never mark an item
 done before it ships.
 
-### 6. Keep the changelog current
+### 6. The changelog is the website changelog
 
-Every user-visible change gets an entry under `[Unreleased]` or the version being
-released in [`CHANGELOG.md`](CHANGELOG.md), following Keep a Changelog.
+[`CHANGELOG.md`](CHANGELOG.md) is the changelog, and the website page
+`docs/changelog/` renders that same file. There is no second list: write the
+entry in `CHANGELOG.md` and it is on the site.
+
+**Every user-visible addition or change gets its entry in the same commit as the
+code.** Not at release time, not in a later "changelog pass", not only for the
+big features. If a commit changes what a player sees, reads or can do, it has a
+line in `[Unreleased]`.
+
+Write for players, not for us:
+
+- One short line per player-visible change, in plain language: what they see or
+  can now do. Group related lines under one bullet only when they are one
+  feature.
+- No file paths, class or function names, config variable names, commit
+  abbreviations or internal jargon. A key binding, slider range or file name is
+  only worth naming when the player needs it to use the change.
+- Past tense, capital letter, no trailing period, no marketing adjectives
+  ("blazingly", "revolutionary"). "The dashboard cards fade while they drop"
+  beats "Improved animation system implementation".
+
+Categories (Keep a Changelog) and what belongs in them:
+
+- `Added` — a new feature, option, screen, command or widget.
+- `Changed` — something that already existed now behaves differently.
+- `Improved` — same behaviour, better: faster, smoother, clearer, more readable.
+- `Removed`, `Deprecated` — taken away or on the way out.
+- `Fixed` — **only repairs of things that already shipped to players**, meaning
+  a regression from an earlier FeX release or a bug inherited from upstream
+  DDNet that FeX repairs. Say which, when it helps: "(regression from
+  2026.1)".
+
+Never use `Fixed` for a feature that is still being built in the current
+unreleased cycle, and never for "the new thing I just added did not work
+yet". That is `Added` or `Changed`: edit the existing line instead of stacking a
+`Fixed` entry under it. A `Fixed` line means a player who already had the
+previous version was hurt by it.
+
+### 7. Releases and packaging happen only on request
+
+Never bump [`VERSION`](VERSION), never run `cpack`, never create a git tag and
+never publish a GitHub release unless the maintainer asks for a release ("make
+a release", "ship it", "publish 2026.1-beta"). Ordinary work ends at a
+committed change.
+
+When they do ask, in this order, in one day's work:
+
+1. Bump `VERSION` to the calendar version they asked for.
+2. In `CHANGELOG.md`, rename `[Unreleased]` to the new version with today's
+   date, e.g. `## [2026.1-beta] - 2026-12-06`, and leave a fresh empty
+   `[Unreleased]` above it.
+3. Build and package inside the MSVC environment:
+   `cpack --config build/CPackConfig.cmake`, which produces
+   `FeX-<version>-<platform>.zip` containing `FeX.exe`.
+4. Create the GitHub release tagged `v<version>` (the tag is always `v` plus the
+   `VERSION` file, never invented), with the changelog section as its body and
+   the zip attached.
+5. Commit `VERSION` and `CHANGELOG.md` together as
+   `chore(release): 2026.1-beta`.
+
+The release body is the player-facing changelog section, not a diff summary.
+
+**Updater asset contract.** The in-game updater reads releases through the
+GitHub API, so a release that players should be able to update to must attach,
+next to the zip:
+
+- `update.json` — the manifest the updater already understands: a JSON array of
+  `{ "version": "…", "client": true|false, "server": true|false, "download": ["…"], "remove": ["…"] }`,
+  newest first, ending at the version being offered.
+- The files it names, including the per-platform client binary
+  (`FeX-win64-x86_64.exe` and friends, see `PLAT_CLIENT_DOWN` in
+  `src/engine/client/updater.h`).
+
+The updater only offers an update when the release tag differs from the running
+`FEX_VERSION`, so tagging the release correctly is what makes updates appear.
 
 ## Build
 
