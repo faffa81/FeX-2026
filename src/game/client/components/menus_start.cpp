@@ -4,6 +4,7 @@
 
 #include <base/color.h>
 #include <base/net.h>
+#include <base/time.h>
 
 #include <engine/client/updater.h>
 #include <engine/font_icons.h>
@@ -77,23 +78,43 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 	if(Rect.w < 8.0f || Rect.h < 8.0f)
 		return false;
 
-	CAnimator &Animator = CAnimations::Animator(pId);
-	Animator.Hover(Ui()->HotItem() == pId);
 	const bool Hovered = Ui()->HotItem() == pId;
-	const float Hover = CAnimations::ReducedMotion() ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
-	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.045f + 0.045f * Hover), IGraphics::CORNER_ALL, 10.0f);
-	Rect.DrawOutline(ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f + 0.06f * Hover));
-	Ui()->RenderFeXButtonShine(Rect, 10.0f, pId, Hovered);
+	const bool Pressed = Hovered && Ui()->MouseButton(0);
+	CAnimator &Animator = CAnimations::Animator(pId);
+	Animator.Hover(Hovered);
+	Animator.Press(Pressed);
+	Animator.Reveal(1.0f);
+	const bool Instant = CAnimations::ReducedMotion() || CAnimations::Off();
+	const float Hover = Instant ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
+	const float Press = Instant ? (Pressed ? 1.0f : 0.0f) : Animator.PressValue();
+	const float Reveal = Instant ? 1.0f : Animator.RevealValue();
+
+	CUIRect Surface = Rect;
+	const float Scale = 1.0f + 0.005f * Hover - 0.008f * Press;
+	Surface.w *= Scale;
+	Surface.h *= Scale;
+	Surface.x = Rect.x + (Rect.w - Surface.w) * 0.5f;
+	Surface.y = Rect.y + (Rect.h - Surface.h) * 0.5f;
+
+	Surface.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, (0.045f + 0.045f * Hover) * Reveal), IGraphics::CORNER_ALL, 10.0f);
+	Surface.DrawOutline(ColorRGBA(1.0f, 1.0f, 1.0f, (0.08f + 0.06f * Hover) * Reveal));
+	if(Hovered)
+		Ui()->RenderFeXGlass(Surface, 10.0f, EUiGlassSurface::BUTTON);
+	Ui()->RenderFeXButtonShine(Surface, 10.0f, pId, Hovered);
 
 	CUIRect Inner;
-	Rect.Margin(7.0f, &Inner);
-	CUIRect Avatar, Texts;
+	Surface.Margin(7.0f, &Inner);
+	CUIRect Avatar, Chevron, Texts;
 	Inner.VSplitLeft(Inner.h, &Avatar, &Texts);
 	Texts.VSplitLeft(8.0f, nullptr, &Texts);
+	Texts.VSplitRight(14.0f, &Texts, &Chevron);
 
-	Avatar.Draw(AccentColor().WithAlpha(0.22f), IGraphics::CORNER_ALL, 8.0f);
-	Avatar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f), IGraphics::CORNER_ALL, 8.0f);
-	Ui()->RenderFeXFontIcon(Avatar, FontIcon::USER, std::min(Avatar.h * 0.5f, 16.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f));
+	Avatar.Draw(AccentColor().WithAlpha((0.22f + 0.10f * Hover) * Reveal), IGraphics::CORNER_ALL, 8.0f);
+	Avatar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f * Reveal), IGraphics::CORNER_ALL, 8.0f);
+	Ui()->RenderFeXFontIcon(Avatar, FontIcon::USER, std::min(Avatar.h * 0.5f, 16.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f * Reveal));
+
+	Chevron.x += Hover * 2.5f;
+	Ui()->RenderFeXFontIcon(Chevron, FontIcon::CHEVRON_RIGHT, 8.0f, ColorRGBA(1.0f, 1.0f, 1.0f, (0.26f + 0.34f * Hover) * Reveal));
 
 	CUIRect Name, Subtitle;
 	Texts.HSplitMid(&Name, &Subtitle, 0.0f);
@@ -101,13 +122,13 @@ bool CMenusStart::DoPlayerCard(CButtonContainer *pId, const CUIRect &Rect)
 	const char *pName = g_Config.m_PlayerName[0] != '\0' ? g_Config.m_PlayerName : Localize("Player");
 	const char *pSubtitle = g_Config.m_PlayerClan[0] != '\0' ? g_Config.m_PlayerClan : Localize("Edit profile");
 
-	SLabelProperties NameProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+	SLabelProperties NameProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Reveal));
 	NameProps.m_MaxWidth = Name.w;
 	NameProps.m_EllipsisAtEnd = true;
 	NameProps.m_EnableWidthCheck = false;
 	Ui()->DoLabel(&Name, pName, 10.0f, TEXTALIGN_ML, NameProps);
 
-	SLabelProperties ClanProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.52f));
+	SLabelProperties ClanProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.52f * Reveal));
 	ClanProps.m_MaxWidth = Subtitle.w;
 	ClanProps.m_EllipsisAtEnd = true;
 	ClanProps.m_EnableWidthCheck = false;
@@ -129,31 +150,50 @@ bool CMenusStart::DoNavItem(CButtonContainer *pId, CUIRect *pRect, const char *p
 	const bool Hovered = Ui()->HotItem() == pId;
 	CAnimator &Animator = CAnimations::Animator(pId);
 	Animator.Hover(Hovered);
-	const float Hover = CAnimations::ReducedMotion() ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
-	if(Hovered || Active)
-		Item.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.045f + 0.04f * Hover + (Active ? 0.012f : 0.0f)), IGraphics::CORNER_ALL, 7.0f);
-	if(Active)
+	Animator.Select(Active);
+	Animator.Reveal(1.0f);
+	const bool Instant = CAnimations::ReducedMotion() || CAnimations::Off();
+	const float Hover = Instant ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
+	const float Selected = Instant ? (Active ? 1.0f : 0.0f) : Animator.SelectValue();
+	const float Reveal = Instant ? 1.0f : Animator.RevealValue();
+
+	// Rows keep a quiet resting fill so they read as buttons, not just text.
+	const float Fill = std::max(0.016f + Hover * 0.055f, Selected * 0.10f) * Reveal;
+	if(Fill > 0.001f)
+		Item.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Fill), IGraphics::CORNER_ALL, 7.0f);
+	if(Selected > 0.01f)
+		Item.Draw(AccentColor().WithAlpha(0.055f * Selected * Reveal), IGraphics::CORNER_ALL, 7.0f);
+	if(Hovered && Hover > 0.3f)
+		Ui()->RenderFeXGlass(Item, 7.0f, EUiGlassSurface::BUTTON);
+
+	if(Selected > 0.01f)
 	{
+		// The accent bar grows out of the row center instead of popping in.
+		const float BarHeight = (Item.h - 8.0f) * (0.30f + 0.70f * Selected) * Reveal;
 		CUIRect Bar;
 		Bar.x = Item.x + 1.0f;
-		Bar.y = Item.y + 4.0f;
+		Bar.y = Item.y + (Item.h - BarHeight) * 0.5f;
 		Bar.w = 2.0f;
-		Bar.h = Item.h - 8.0f;
-		Bar.Draw(AccentColor(), IGraphics::CORNER_ALL, 1.0f);
+		Bar.h = BarHeight;
+		Bar.Draw(AccentColor().WithAlpha(0.95f * Selected * Reveal), IGraphics::CORNER_ALL, 1.0f);
 	}
 	Ui()->RenderFeXButtonShine(Item, 7.0f, pId, Hovered);
 
 	CUIRect IconRect, Label;
 	Item.VSplitLeft(26.0f, &IconRect, &Label);
 	IconRect.VSplitLeft(9.0f, nullptr, &IconRect);
-	const ColorRGBA Color = Active ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f) : Hovered ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.56f);
+	IconRect.x += Hover * 2.0f;
+	Label.x += Hover * 4.0f;
+	Label.w = std::max(0.0f, Label.w - Hover * 4.0f);
+	ColorRGBA Color = Active ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f) : Hovered ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.86f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.56f);
+	Color.a *= Reveal;
 	if(pIcon != nullptr)
-		Ui()->RenderFeXFontIcon(IconRect, pIcon, Small ? 10.5f : 11.5f, Color);
+		Ui()->RenderFeXFontIcon(IconRect, pIcon, (Small ? 10.5f : 11.5f) * (1.0f + 0.10f * Hover), Color);
 	SLabelProperties Props = LabelProps(Color);
 	Props.m_MaxWidth = Label.w;
 	Props.m_EllipsisAtEnd = true;
 	Props.m_EnableWidthCheck = false;
-	Ui()->DoLabel(&Label, pText, Small ? 8.5f : 9.5f, TEXTALIGN_ML, Props);
+	Ui()->DoLabel(&Label, pText, (Small ? 8.5f : 9.5f) * (1.0f + 0.03f * Hover), TEXTALIGN_ML, Props);
 
 	return Ui()->DoButtonLogic(pId, 0, &Item, BUTTONFLAG_LEFT) != 0;
 }
@@ -337,6 +377,25 @@ void CMenusStart::RenderMenuEditor(CUIRect Rect)
 			g_Config.m_UiWidgetClockTheme = i;
 	}
 
+	Rows.HSplitTop(4.0f, nullptr, &Rows);
+	Rows.HSplitTop(12.0f, &Title, &Rows);
+	Ui()->DoLabel(&Title, Localize("BUTTON STYLE"), 7.5f, TEXTALIGN_ML, LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
+	Rows.HSplitTop(3.0f, nullptr, &Rows);
+	Rows.HSplitTop(22.0f, &Title, &Rows);
+	{
+		const char *apStyleLabels[3] = {Localize("Soft"), Localize("Glass"), Localize("Outline")};
+		static CButtonContainer s_aStyleButtons[3];
+		for(int i = 0; i < 3; ++i)
+		{
+			CUIRect Button;
+			Title.VSplitLeft((Title.w - 8.0f) / 3.0f, &Button, &Title);
+			if(i < 2)
+				Title.VSplitLeft(4.0f, nullptr, &Title);
+			if(Ui()->DoFeXButton(&s_aStyleButtons[i], Button, nullptr, apStyleLabels[i], g_Config.m_UiButtonStyle == i, false, true, 7.6f))
+				g_Config.m_UiButtonStyle = i;
+		}
+	}
+
 	CUIRect Reset, Done;
 	Footer.VSplitMid(&Reset, &Done, 8.0f);
 	static CButtonContainer s_ResetButton;
@@ -503,7 +562,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	{
 		if(g_Config.m_UiMenuWidgets & WIDGET_PLAY)
 		{
-			CUIRect PlayCard = TakeTop(&Cursor, 112.0f);
+			CUIRect PlayCard = TakeTop(&Cursor, 118.0f);
 			Ui()->RenderFeXCard(PlayCard, 13.0f);
 			CUIRect PlayInner;
 			PlayCard.Margin(12.0f, &PlayInner);
@@ -519,6 +578,14 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			SelectedNameProps.m_EllipsisAtEnd = true;
 			SelectedNameProps.m_EnableWidthCheck = false;
 			Ui()->DoLabel(&PlayMeta, Localize("Browse servers and choose your next game."), 8.5f, TEXTALIGN_ML, SelectedNameProps);
+
+			// A slow accent pulse makes the primary action feel alive without
+			// moving its hit rectangle.
+			const bool Animated = !CAnimations::ReducedMotion() && !CAnimations::Off();
+			const float Pulse = Animated ? 0.5f + 0.5f * std::sin((float)((double)time_get() / (double)time_freq()) * 2.6f) : 0.5f;
+			CUIRect Glow = PlayButton;
+			Glow.Margin(-2.0f, &Glow);
+			Glow.Draw(AccentColor().WithAlpha(0.09f + 0.06f * Pulse), IGraphics::CORNER_ALL, 12.0f);
 
 			static CButtonContainer s_PlayButton;
 			if(Ui()->DoFeXButton(&s_PlayButton, PlayButton, FontIcon::PLAY, Localize("PLAY"), false, true, true, 15.0f))
@@ -541,7 +608,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			Ui()->DoLabel(&NewsTitle, aNewsTitle, 9.0f, TEXTALIGN_ML, LabelProps(TextPrimary));
 			Ui()->DoLabel(&NewsSub, Localize("Client and community news."), 7.5f, TEXTALIGN_ML, LabelProps(TextFaint));
 
-			NewsButton.HMargin(8.0f, &NewsButton);
+			// The card is only 48 px tall; 8 px margins left a 10 px tall button that
+			// looked broken. Keep a real 20 px control instead.
+			NewsButton.HMargin(3.0f, &NewsButton);
 			static CButtonContainer s_ReadNewsButton;
 			if(Ui()->DoFeXButton(&s_ReadNewsButton, NewsButton, nullptr, Localize("Read"), false, false, true, 8.0f))
 				NewsAction = true;

@@ -24,6 +24,7 @@ SUiThemeStyle CUiTheme::Style(int ThemeOverride)
 	Style.m_Theme = ThemeOverride >= 1 ? static_cast<EUiTheme>(std::clamp(ThemeOverride - 1, 0, 2)) : CurrentTheme();
 	Style.m_Glass = Style.m_Theme != EUiTheme::SOLID;
 	Style.m_GlassMode = Style.m_Theme == EUiTheme::FROSTED_GLASS ? IGraphics::GLASS_MODE_FROSTED : IGraphics::GLASS_MODE_LIQUID;
+	Style.m_ButtonStyle = static_cast<EUiButtonStyle>(std::clamp(g_Config.m_UiButtonStyle, 0, 2));
 	Style.m_GlassStrength = std::clamp(g_Config.m_UiGlassStrength / 100.0f, 0.0f, 2.0f);
 	// Frosted glass gets blurry and starts copying too much of the scene at high
 	// strengths. Keep the cap independent of the saved slider value.
@@ -99,6 +100,34 @@ const char *CUiTheme::Name(EUiTheme Theme)
 		return "Normal";
 	}
 	return "Liquid glass";
+}
+
+const char *CUiTheme::ButtonStyleName(EUiButtonStyle Style)
+{
+	switch(Style)
+	{
+	case EUiButtonStyle::SOFT:
+		return "Soft";
+	case EUiButtonStyle::GLASS:
+		return "Glass";
+	case EUiButtonStyle::OUTLINE:
+		return "Outline";
+	}
+	return "Soft";
+}
+
+const char *CUiTheme::ButtonStyleDescription(EUiButtonStyle Style)
+{
+	switch(Style)
+	{
+	case EUiButtonStyle::SOFT:
+		return "A quiet inset fill with a lit edge and a soft shadow on primary actions.";
+	case EUiButtonStyle::GLASS:
+		return "A clear glass pill that refracts the menu behind it.";
+	case EUiButtonStyle::OUTLINE:
+		return "A transparent control drawn with a thin accent or light edge.";
+	}
+	return "";
 }
 
 const char *CUiTheme::Description(EUiTheme Theme)

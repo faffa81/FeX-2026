@@ -20,6 +20,16 @@ enum class EUiTheme
 };
 
 /**
+ * How FeX buttons paint their own surface on top of the glass pass.
+ */
+enum class EUiButtonStyle
+{
+	SOFT = 0,
+	GLASS = 1,
+	OUTLINE = 2,
+};
+
+/**
  * Resolved theme values for the current frame.
  */
 struct SUiThemeStyle
@@ -27,6 +37,7 @@ struct SUiThemeStyle
 	EUiTheme m_Theme;
 	bool m_Glass;
 	int m_GlassMode;
+	EUiButtonStyle m_ButtonStyle;
 	float m_GlassStrength;
 	float m_GlassOpacity;
 	float m_Shine;
@@ -69,6 +80,8 @@ public:
 	/** Stable names for settings and tooltips. */
 	static const char *Name(EUiTheme Theme);
 	static const char *Description(EUiTheme Theme);
+	static const char *ButtonStyleName(EUiButtonStyle Style);
+	static const char *ButtonStyleDescription(EUiButtonStyle Style);
 };
 
 #endif

@@ -13,7 +13,8 @@ UI toolkit and it does not change gameplay or the network protocol.
 | Shared draw helpers (soft shadow, check mark, pill/blob) | `src/game/client/ui_anim_draw.h`, `.cpp` | Implemented; call sites use the shadow |
 | Menu shell and page slide | `src/game/client/components/menus.cpp` (`CMenus::Render`, `SetSettingsPage`, `SetMenuPage`, `SetShowStart`) | Implemented |
 | FeX buttons, cards, nav, player card, toggles | `src/game/client/ui.cpp` (`CUi::RenderFeXButtonSurface`, `DoFeXButton`), `menus_start.cpp` | Implemented |
-| Settings categories and reveal | `src/game/client/components/menus_settings.cpp` | Implemented |
+| Settings search, page tabs and animated category popup | `src/game/client/components/menus_settings.cpp` | Implemented |
+| FeX, Theme and Info pages with scroll regions | `src/game/client/components/menus_settings_fex.cpp` | Implemented |
 | Glass opacity and frosted cap | `src/game/client/ui_theme.cpp` (`CUiTheme::Style`) | Implemented |
 | Backgrounds, dim and tee | `src/game/client/components/menu_background.cpp` | Implemented |
 | Offline harness | `src/test/ui_anim_test.cpp` | Implemented |
@@ -43,11 +44,18 @@ hover can reverse mid-flight without a restart.
 | `fex_ui_motion` | 0 Off, 1 Reduced, 2 Full | Off snaps every state; Reduced keeps opacity-only motion; Full uses spring travel |
 | `fex_ui_anim_speed` | 50–200% | Scales spring stiffness and damping |
 | `fex_ui_anim_debug` | 0/1 | Small overlay with active/total animator count |
+| `ui_button_style` | 0 Soft, 1 Glass, 2 Outline | Surface painted by every FeX button |
 
-The UI theme settings under **Settings → FeX** expose theme, glass strength,
-liquid/frosted/normal opacity, background style, dim, tee, motion profile, speed
-and the debug overlay. Frosted glass strength is capped at 50% in
-`CUiTheme::Style` regardless of the saved slider value.
+The UI theme settings under **Settings → FeX → Theme** expose theme, glass
+strength, liquid/frosted/normal opacity, shine and the button style. The **FeX**
+tab holds the main-menu background, dim, tee, camera and motion profile; the
+**Info** tab holds the version, feature list and links. Frosted glass strength is
+capped at 50% in `CUiTheme::Style` regardless of the saved slider value.
+
+Settings are organised as four categories (Player, DDNet, TClient, FeX) in an
+animated dropdown, with the pages of the active category as a tab strip whose
+accent pill is driven by one spring. The rail search field filters every page by
+localized name and a small English keyword list.
 
 ## Verification performed in this checkout
 
@@ -82,8 +90,7 @@ settled spring stays settled, that Off snaps instantly, and that
 
 ## Follow-up for the categorized click GUI
 
-`SettingsCategoryForPage`, `SettingsCategoryFirst` and `SettingsCategoryCount` in
-`menus_settings.cpp` are the single grouping model for settings. A future click
-GUI can reuse the same categories, the `CUiTheme` surface module, the dropdown
-pattern and `CAnimator` entries keyed by stable control ids without introducing a
-second animation clock.
+`s_aCategories` in `menus_settings.cpp` is the single grouping model for
+settings. A future click GUI can reuse the same categories, the `CUiTheme`
+surface module, the dropdown pattern and `CAnimator` entries keyed by stable
+control ids without introducing a second animation clock.

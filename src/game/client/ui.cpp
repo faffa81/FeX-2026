@@ -1953,14 +1953,27 @@ void CUi::RenderFeXButtonShine(const CUIRect &Rect, float Rounding, const void *
 	ClipDisable();
 }
 
-void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding) const
+void CUi::RenderFeXCard(const CUIRect &Rect, float Rounding)
 {
+	const SUiThemeStyle Theme = CUiTheme::Style();
+
+	// Cards are real glass surfaces too. Without this pass they were only a
+	// translucent fill over the menu panel, which is why the liquid theme looked
+	// flat on the dashboard. A lighter opacity keeps nested glass readable.
+	if(Theme.m_Glass)
+		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::PANEL, false, -1, 0.62f);
+
 	// A slightly lighter surface plus a 1 px lit edge on top of it, so the cards
 	// read as panels on the glass surface of the menu.
-	const SUiThemeStyle Theme = CUiTheme::Style();
 	ColorRGBA CardFill = Theme.m_CardFill;
 	CardFill.a *= Theme.m_GlassOpacity;
 	Rect.Draw(CardFill, IGraphics::CORNER_ALL, Rounding);
+
+	// A very soft top-to-bottom shade gives the flat card depth without a second
+	// opaque layer.
+	CUIRect Shade = Rect;
+	Shade.HSplitTop(Rect.h * 0.55f, &Shade, nullptr);
+	Shade.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.018f * Theme.m_GlassOpacity), IGraphics::CORNER_T, Rounding);
 
 	const float EdgeWidth = std::max(0.0f, Rect.w - 2.0f * Rounding);
 	const float EdgeHeight = std::max(0.0f, Rect.h - 2.0f * Rounding);
@@ -2007,49 +2020,75 @@ ColorRGBA CUi::RenderFeXButtonSurface(const CUIRect &Rect, float Rounding, const
 
 	CAnimator &Animator = CAnimations::Animator(pId);
 	Animator.Hover(Hovered);
-	const float HoverAmount = CAnimations::ReducedMotion() ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
+	Animator.Select(Active);
+	const bool Instant = CAnimations::ReducedMotion() || CAnimations::Off();
+	const float HoverAmount = Instant ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
+	const float SelectedAmount = Instant ? (Active ? 1.0f : 0.0f) : Animator.SelectValue();
+	const bool Outline = Theme.m_ButtonStyle == EUiButtonStyle::OUTLINE;
+	const bool GlassStyle = Theme.m_ButtonStyle == EUiButtonStyle::GLASS;
 
 	ColorRGBA Fill;
 	ColorRGBA LabelColor;
+	ColorRGBA EdgeColor;
+	ColorRGBA TopHighlight;
 	if(Accent)
 	{
 		// The primary action is a dense accent glass pill with a lit edge, not a
-		// transparent coloured rectangle.
-		Fill = Theme.m_Accent.WithAlpha(0.68f + 0.12f * HoverAmount);
-		LabelColor = Theme.m_AccentText;
+		// transparent coloured rectangle. Outline keeps the accent as an edge so
+		// the selected style is visible on the primary action too.
+		Fill = Theme.m_Accent.WithAlpha((GlassStyle ? 0.54f : Outline ? 0.18f : 0.68f) + 0.12f * HoverAmount);
+		LabelColor = Outline ? Theme.m_Accent : Theme.m_AccentText;
+		EdgeColor = Theme.m_Accent.WithAlpha((Outline ? 0.60f : 0.28f) + 0.20f * HoverAmount);
+		TopHighlight = ColorRGBA(1.0f, 1.0f, 1.0f, (GlassStyle ? 0.22f : 0.12f) * Theme.m_Shine);
 	}
 	else if(Active)
 	{
 		Fill = Theme.m_ButtonActive;
-		Fill.a = 0.34f + 0.14f * HoverAmount;
+		Fill.a = ((GlassStyle || Outline ? 0.18f : 0.34f) + 0.14f * HoverAmount) * SelectedAmount;
 		LabelColor = Theme.m_Text;
+		EdgeColor = Theme.m_Accent.WithAlpha((0.26f + 0.22f * HoverAmount) * SelectedAmount);
+		TopHighlight = ColorRGBA(1.0f, 1.0f, 1.0f, 0.08f * Theme.m_Shine * SelectedAmount);
 	}
 	else
 	{
 		Fill = Theme.m_ButtonFill;
+		if(GlassStyle)
+			Fill.a *= 0.55f;
+		else if(Outline)
+			Fill.a = 0.0f;
 		Fill.a = std::clamp(Fill.a + 0.06f * HoverAmount, 0.0f, 1.0f);
 		LabelColor = Hovered ? Theme.m_Text : ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f);
+		EdgeColor = ColorRGBA(1.0f, 1.0f, 1.0f, (Outline ? 0.20f : 0.10f) + 0.10f * HoverAmount);
+		TopHighlight = ColorRGBA(1.0f, 1.0f, 1.0f, 0.07f * Theme.m_Shine);
 	}
 
 	// A real edge and an inset fill read as a physical control even over a busy
-	// menu map. The glass pass stays behind it for depth.
-	const ColorRGBA EdgeColor = Accent ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.24f + 0.10f * HoverAmount) :
-		ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f + 0.08f * HoverAmount);
-	if(Theme.m_Glass && (Hovered || Accent))
+	// menu map. The glass pass stays behind it for depth. It is deliberately
+	// limited to large or highlighted controls: a full framebuffer copy per small
+	// row would make a glass-style settings page much too expensive.
+	const bool GlassPass = Theme.m_Glass && (Hovered || Accent || (GlassStyle && Rect.h >= 30.0f && Rect.w >= 110.0f));
+	if(GlassPass)
 		RenderFeXGlass(Rect, Rounding, EUiGlassSurface::BUTTON, Accent);
 	if(Accent)
-		UiAnimDraw::DrawSoftShadow(Graphics(), Rect, Rounding, 0.26f);
+		UiAnimDraw::DrawSoftShadow(Graphics(), Rect, Rounding, 0.26f + 0.05f * HoverAmount);
 	Rect.Draw(EdgeColor, IGraphics::CORNER_ALL, Rounding);
 
 	CUIRect Inner = Rect;
 	Inner.Margin(1.0f, &Inner);
 	Fill.a *= std::clamp(Theme.m_GlassOpacity, 0.0f, 1.0f);
-	Inner.Draw(Fill, IGraphics::CORNER_ALL, std::max(0.0f, Rounding - 1.0f));
+	if(Fill.a > 0.001f)
+		Inner.Draw(Fill, IGraphics::CORNER_ALL, std::max(0.0f, Rounding - 1.0f));
 
 	// Top highlight: a single quiet light source shared by every control.
 	CUIRect Top = Inner;
 	Top.HSplitTop(std::min(1.0f, Inner.h * 0.5f), &Top, nullptr);
-	Top.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Accent ? 0.11f : 0.07f), IGraphics::CORNER_ALL, std::max(0.0f, Rounding - 1.0f));
+	Top.Draw(TopHighlight, IGraphics::CORNER_T, std::max(0.0f, Rounding - 1.0f));
+
+	// Inner bottom shade: keeps the pill from reading as a flat rectangle when
+	// the glass behind it is bright.
+	CUIRect Bottom = Inner;
+	Bottom.HSplitBottom(std::min(1.0f, Inner.h * 0.4f), nullptr, &Bottom);
+	Bottom.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.10f), IGraphics::CORNER_B, std::max(0.0f, Rounding - 1.0f));
 
 	RenderFeXButtonShine(Rect, Rounding, pId, Hovered);
 	return LabelColor;
@@ -2099,15 +2138,28 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 		Rect.Margin(Padding, &Inner);
 
 		CUIRect IconRect, TextRect;
-		Inner.VSplitLeft(std::min(Inner.h, 26.0f), &IconRect, &TextRect);
-		TextRect.VSplitLeft(3.0f, nullptr, &TextRect);
+		const float IconWidth = std::min(Inner.h, 24.0f);
+		if(Centered && pText != nullptr)
+		{
+			// Icon and label are centered as one group instead of leaving the
+			// label stranded at the left edge of a wide primary button.
+			const float TextWidth = TextRender()->TextWidth(FontSize, pText);
+			const float GroupWidth = std::min(Inner.w, IconWidth + 4.0f + TextWidth);
+			Inner.x += std::max(0.0f, (Inner.w - GroupWidth) * 0.5f);
+			Inner.w = GroupWidth;
+		}
+		Inner.VSplitLeft(IconWidth, &IconRect, &TextRect);
+		TextRect.VSplitLeft(4.0f, nullptr, &TextRect);
 
-		RenderFeXFontIcon(IconRect, pIcon, std::min(Inner.h * 1.3f, Rect.h * 0.52f), LabelColor);
+		RenderFeXFontIcon(IconRect, pIcon, std::max(6.0f, std::min(Inner.h * 1.15f, Rect.h * 0.5f)), LabelColor);
 
 		if(pText != nullptr)
 		{
 			SLabelProperties Props;
 			Props.SetColor(LabelColor);
+			Props.m_MaxWidth = TextRect.w;
+			Props.m_EllipsisAtEnd = true;
+			Props.m_EnableWidthCheck = false;
 			DoLabel(&TextRect, pText, FontSize, TEXTALIGN_ML, Props);
 		}
 	}
@@ -2117,6 +2169,9 @@ bool CUi::DoFeXButton(CButtonContainer *pId, const CUIRect &Rect, const char *pI
 		Rect.HMargin(Rect.h * 0.12f, &TextRect);
 		SLabelProperties Props;
 		Props.SetColor(LabelColor);
+		Props.m_MaxWidth = TextRect.w;
+		Props.m_EllipsisAtEnd = true;
+		Props.m_EnableWidthCheck = false;
 		DoLabel(&TextRect, pText, FontSize, Centered ? TEXTALIGN_MC : TEXTALIGN_ML, Props);
 	}
 

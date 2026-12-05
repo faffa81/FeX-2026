@@ -253,6 +253,9 @@ protected:
 	bool m_NeedSendinfo;
 	bool m_NeedSendDummyinfo;
 
+	// Settings quick search, shared by the rail and the category filter.
+	CLineInputBuffered<64> m_SettingsSearchInput;
+
 	// for map download popup
 	int64_t m_DownloadLastCheckTime;
 	int m_DownloadLastCheckSize;
@@ -728,7 +731,9 @@ public:
 		SETTINGS_TCLIENT, // TClient
 		SETTINGS_PROFILES, // TClient
 		SETTINGS_CONFIGS, // TClient
-		SETTINGS_FEX, // FeX layer: theme, menu scene and about
+		SETTINGS_FEX, // FeX layer: main menu and motion
+		SETTINGS_FEX_THEME, // FeX layer: surfaces, glass and button style
+		SETTINGS_FEX_INFO, // FeX layer: version, links and credits
 		SETTINGS_CREDITS,
 		SETTINGS_LENGTH,
 	};
@@ -891,6 +896,8 @@ private:
 
 	// FeX: found in menus_settings_fex.cpp
 	void RenderSettingsFeX(CUIRect MainView);
+	void RenderSettingsFeXTheme(CUIRect MainView);
+	void RenderSettingsFeXInfo(CUIRect MainView);
 	void RenderTeeCute(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, bool CuteEyes, float Alpha = 1.0f);
 
 	// TClient

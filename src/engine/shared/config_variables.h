@@ -227,7 +227,7 @@ MACRO_CONFIG_STR(ClDummy7SkinEyes, dummy7_skin_eyes, protocol7::MAX_SKIN_ARRAY_S
 // MACRO_CONFIG_STR(ClCensorUrl, cl_censor_url, 100, "https://info.ddnet.org/censor.json", CFGFLAG_CLIENT | CFGFLAG_SAVE, "URL used to download words to censor (must start with https://)")
 
 MACRO_CONFIG_INT(UiPage, ui_page, 6, 6, 13, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface page")
-MACRO_CONFIG_INT(UiSettingsPage, ui_settings_page, 0, 0, 13, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface settings page")
+MACRO_CONFIG_INT(UiSettingsPage, ui_settings_page, 0, 0, 16, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface settings page")
 MACRO_CONFIG_INT(UiToolboxPage, ui_toolbox_page, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Toolbox page")
 MACRO_CONFIG_STR(UiServerAddress, ui_server_address, 1024, "localhost:8303", CFGFLAG_CLIENT | CFGFLAG_SAVE | CFGFLAG_INSENSITIVE, "Interface server address")
 MACRO_CONFIG_INT(UiMousesens, ui_mousesens, 200, 1, 100000, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Mouse sensitivity for menus/editor")
@@ -805,13 +805,14 @@ MACRO_CONFIG_INT(UiGlassOpacityLiquid, ui_glass_opacity_liquid, 100, 0, 100, CFG
 MACRO_CONFIG_INT(UiGlassOpacityFrosted, ui_glass_opacity_frosted, 100, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Opacity of frosted glass surfaces in percent")
 MACRO_CONFIG_INT(UiGlassOpacitySolid, ui_glass_opacity_solid, 100, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Opacity of normal (solid) surfaces in percent")
 MACRO_CONFIG_INT(UiShine, ui_shine, 65, 0, 100, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Strength of the animated light on glass panels and buttons in percent")
+MACRO_CONFIG_INT(UiButtonStyle, ui_button_style, 0, 0, 2, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Button style: 0 = soft, 1 = glass, 2 = outline")
 MACRO_CONFIG_INT(UiMenuBackground, ui_menu_background, 0, 0, 4, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Main menu background: 0 = menu map, 1 = aurora, 2 = dusk, 3 = mint, 4 = accent")
 MACRO_CONFIG_COL(UiMenuBackgroundColor, ui_menu_background_color, 0xFF5B8DFF, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Accent colour used by the accent menu background")
 MACRO_CONFIG_INT(UiMenuBackgroundDim, ui_menu_background_dim, 12, 0, 80, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Dim the main menu background by this percentage")
 MACRO_CONFIG_INT(UiMenuScene, ui_menu_scene, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Use the animated map scene as the menu background instead of the classic camera orbit")
 MACRO_CONFIG_INT(UiMenuTee, ui_menu_tee, 1, 0, 1, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Show your tee in the menu scene")
 MACRO_CONFIG_INT(UiMenuWidgets, ui_menu_widgets, 11, 0, 11, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Main menu widgets bitmask: 1 = clock, 2 = play card, 8 = news")
-MACRO_CONFIG_INT(UiSettingsCategory, ui_settings_category, 0, 0, 4, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Last opened settings category")
+MACRO_CONFIG_INT(UiSettingsCategory, ui_settings_category, 0, 0, 3, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Last opened settings category")
 MACRO_CONFIG_INT(UiWidgetClockTheme, ui_widget_clock_theme, 0, 0, 3, CFGFLAG_SAVE | CFGFLAG_CLIENT, "Clock widget surface: 0 = follow UI theme, 1 = liquid, 2 = frosted, 3 = normal")
 
 // FeX motion kit

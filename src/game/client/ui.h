@@ -548,7 +548,7 @@ public:
 	 * @param Rect Rectangle of the card in UI pixels.
 	 * @param Rounding Corner radius of the card in UI pixels.
 	 */
-	void RenderFeXCard(const CUIRect &Rect, float Rounding = 12.0f) const;
+	void RenderFeXCard(const CUIRect &Rect, float Rounding = 12.0f);
 
 	/**
 	 * Draws a font icon centered inside the given rectangle.

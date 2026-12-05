@@ -10,98 +10,133 @@
 
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
+#include <game/client/ui_anim.h>
+#include <game/client/ui_scrollregion.h>
 #include <game/client/ui_theme.h>
 #include <game/localization.h>
 #include <game/version.h>
+
+#include <algorithm>
+
+namespace
+{
+	SLabelProperties FeXLabelProps(ColorRGBA Color)
+	{
+		SLabelProperties Props;
+		Props.SetColor(Color);
+		return Props;
+	}
+
+	SLabelProperties FeXWrappedProps(ColorRGBA Color, float MaxWidth)
+	{
+		SLabelProperties Props;
+		Props.SetColor(Color);
+		Props.m_MaxWidth = MaxWidth;
+		Props.m_EllipsisAtEnd = true;
+		Props.m_EnableWidthCheck = false;
+		return Props;
+	}
+
+	CScrollRegionParams FeXScrollParams()
+	{
+		CScrollRegionParams Params;
+		Params.m_ScrollUnit = 44.0f;
+		Params.m_ScrollbarMargin = 3.0f;
+		Params.m_SliderMinSize = 26.0f;
+		Params.m_RailBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f);
+		Params.m_SliderColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f);
+		Params.m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 0.70f);
+		Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f);
+		return Params;
+	}
+
+	/** Page heading that scrolls with the content. */
+	void FeXHeading(CUi *pUi, CUIRect *pRect, const SUiThemeStyle &Theme, const char *pTitle, const char *pSubtitle, CScrollRegion &ScrollRegion)
+	{
+		CUIRect Header, Title, Subtitle;
+		pRect->HSplitTop(26.0f, &Header, pRect);
+		Header.HSplitTop(26.0f, &Title, &Subtitle);
+		pRect->HSplitTop(18.0f, &Subtitle, pRect);
+		pRect->HSplitTop(14.0f, nullptr, pRect);
+
+		CUIRect Block = Header;
+		Block.h += 18.0f;
+		if(ScrollRegion.AddRect(Block))
+		{
+			pUi->DoLabel(&Title, pTitle, 19.0f, TEXTALIGN_ML, FeXLabelProps(Theme.m_Text));
+			pUi->DoLabel(&Subtitle, pSubtitle, 9.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextMuted, Subtitle.w));
+		}
+	}
+
+	void FeXSection(CUi *pUi, CUIRect *pRect, const SUiThemeStyle &Theme, const char *pText, CScrollRegion &ScrollRegion)
+	{
+		CUIRect Label;
+		pRect->HSplitTop(15.0f, &Label, pRect);
+		pRect->HSplitTop(5.0f, nullptr, pRect);
+		if(ScrollRegion.AddRect(Label))
+			pUi->DoLabel(&Label, pText, 7.5f, TEXTALIGN_ML, FeXLabelProps(Theme.m_TextFaint));
+	}
+
+	/** Small FeX toggle row with an animated knob. */
+	bool DoFeXToggle(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, int *pValue)
+	{
+		if(Rect.w < 40.0f || Rect.h < 8.0f)
+			return false;
+
+		CAnimator &Animator = CAnimations::Animator(pId);
+		Animator.Select(*pValue != 0);
+		const bool Hovered = pUi->HotItem() == pId;
+		Animator.Hover(Hovered);
+		const bool Instant = CAnimations::ReducedMotion() || CAnimations::Off();
+		const float Hover = Instant ? (Hovered ? 1.0f : 0.0f) : Animator.HoverValue();
+		const float Selected = Instant ? (*pValue != 0 ? 1.0f : 0.0f) : Animator.SelectValue();
+		const SUiThemeStyle Theme = CUiTheme::Style();
+
+		Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.025f + 0.03f * Hover + 0.02f * Selected), IGraphics::CORNER_ALL, 7.0f);
+
+		CUIRect Text = Rect;
+		CUIRect Track;
+		Text.VSplitRight(36.0f, &Text, &Track);
+		Track.w = 28.0f;
+		Track.h = 15.0f;
+		Track.x = Rect.x + Rect.w - Track.w - 4.0f;
+		Track.y = Rect.y + (Rect.h - Track.h) * 0.5f;
+
+		Track.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f + 0.05f * Hover), IGraphics::CORNER_ALL, 8.0f);
+		if(Selected > 0.01f)
+			Track.Draw(Theme.m_Accent.WithAlpha(0.74f * Selected), IGraphics::CORNER_ALL, 8.0f);
+
+		CUIRect Knob;
+		Knob.w = 11.0f;
+		Knob.h = 11.0f;
+		Knob.x = Track.x + 2.0f + (Track.w - Knob.w - 4.0f) * Selected;
+		Knob.y = Track.y + 2.0f;
+		Knob.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f), IGraphics::CORNER_ALL, 6.0f);
+
+		pUi->DoLabel(&Text, pLabel, 9.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.78f), Text.w));
+		return pUi->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
+	}
+
+} // namespace
 
 void CMenus::RenderSettingsFeX(CUIRect MainView)
 {
 	const SUiThemeStyle Theme = CUiTheme::Style();
 
+	static CScrollRegion s_ScrollRegion;
+	CScrollRegionParams ScrollParams = FeXScrollParams();
+	s_ScrollRegion.Begin(&MainView, &ScrollParams);
+
+	CUIRect Content = MainView;
+	FeXHeading(Ui(), &Content, Theme, Localize("FeX"), Localize("Menu layout and motion, tuned for this client."), s_ScrollRegion);
+
 	CUIRect Left, Right;
-	MainView.VSplitMid(&Left, &Right, 26.0f);
-	Left.VMargin(6.0f, &Left);
-	Right.VMargin(6.0f, &Right);
+	Content.VSplitMid(&Left, &Right, 26.0f);
+	Left.VMargin(4.0f, &Left);
+	Right.VMargin(4.0f, &Right);
 
-	SLabelProperties TitleProps;
-	TitleProps.SetColor(Theme.m_Text);
-	SLabelProperties MutedProps;
-	MutedProps.SetColor(Theme.m_TextMuted);
-	SLabelProperties FaintProps;
-	FaintProps.SetColor(Theme.m_TextFaint);
-
-	CUIRect Label, Button;
-	Left.HSplitTop(26.0f, &Label, &Left);
-	Ui()->DoLabel(&Label, Localize("Interface"), 18.0f, TEXTALIGN_ML, TitleProps);
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	Left.HSplitTop(16.0f, &Label, &Left);
-	Ui()->DoLabel(&Label, Localize("One surface system for every FeX menu."), 9.0f, TEXTALIGN_ML, MutedProps);
-
-	Left.HSplitTop(6.0f, nullptr, &Left);
-	Left.HSplitTop(30.0f, &Button, &Left);
-	{
-		const float Gap = 6.0f;
-		const float Width = (Button.w - 2.0f * Gap) / 3.0f;
-		static CButtonContainer s_aThemeButtons[3];
-		for(int i = 0; i < 3; ++i)
-		{
-			CUIRect ThemeButton;
-			Button.VSplitLeft(Width, &ThemeButton, &Button);
-			if(i < 2)
-				Button.VSplitLeft(Gap, nullptr, &Button);
-			if(Ui()->DoFeXButton(&s_aThemeButtons[i], ThemeButton, nullptr, Localize(CUiTheme::Name((EUiTheme)i)), (int)Theme.m_Theme == i, false, true, 9.0f))
-				g_Config.m_UiTheme = i;
-		}
-	}
-
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	Left.HSplitTop(24.0f, &Label, &Left);
-	{
-		char aDescription[256];
-		str_copy(aDescription, Localize(CUiTheme::Description(Theme.m_Theme)));
-		SLabelProperties Props = FaintProps;
-		Props.m_MaxWidth = Label.w;
-		Props.m_EllipsisAtEnd = true;
-		Props.m_EnableWidthCheck = false;
-		Ui()->DoLabel(&Label, aDescription, 8.5f, TEXTALIGN_ML, Props);
-	}
-
-	if(!Ui()->Graphics()->IsGlassSupported())
-	{
-		Left.HSplitTop(4.0f, nullptr, &Left);
-		Left.HSplitTop(18.0f, &Label, &Left);
-		SLabelProperties Props = FaintProps;
-		Props.m_MaxWidth = Label.w;
-		Props.m_EnableWidthCheck = false;
-		Ui()->DoLabel(&Label, Localize("Glass needs OpenGL 3.3 without MSAA; flat panels are used."), 8.5f, TEXTALIGN_ML, Props);
-	}
-
-	Left.HSplitTop(9.0f, nullptr, &Left);
-	Left.HSplitTop(20.0f, &Button, &Left);
-	Ui()->DoScrollbarOption(&g_Config.m_UiGlassStrength, &g_Config.m_UiGlassStrength, &Button, Localize("Glass strength"), 0, 200, &CUi::ms_LinearScrollbarScale, 0, "%");
-	Left.HSplitTop(2.0f, nullptr, &Left);
-	Left.HSplitTop(13.0f, &Label, &Left);
-	Ui()->DoLabel(&Label, Localize("Frosted glass is always capped at 50%."), 8.0f, TEXTALIGN_ML, FaintProps);
-
-	Left.HSplitTop(5.0f, nullptr, &Left);
-	Left.HSplitTop(20.0f, &Button, &Left);
-	Ui()->DoScrollbarOption(&g_Config.m_UiGlassOpacityLiquid, &g_Config.m_UiGlassOpacityLiquid, &Button, Localize("Liquid opacity"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	Left.HSplitTop(20.0f, &Button, &Left);
-	Ui()->DoScrollbarOption(&g_Config.m_UiGlassOpacityFrosted, &g_Config.m_UiGlassOpacityFrosted, &Button, Localize("Frosted opacity"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	Left.HSplitTop(20.0f, &Button, &Left);
-	Ui()->DoScrollbarOption(&g_Config.m_UiGlassOpacitySolid, &g_Config.m_UiGlassOpacitySolid, &Button, Localize("Normal opacity"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
-
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	Left.HSplitTop(20.0f, &Button, &Left);
-	Ui()->DoScrollbarOption(&g_Config.m_UiShine, &g_Config.m_UiShine, &Button, Localize("Light and button shine"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
-
-	// ------------------------------------------------------------- background
-	Left.HSplitTop(10.0f, nullptr, &Left);
-	Left.HSplitTop(13.0f, &Label, &Left);
-	Ui()->DoLabel(&Label, Localize("MAIN MENU BACKGROUND"), 7.5f, TEXTALIGN_ML, FaintProps);
-	Left.HSplitTop(4.0f, nullptr, &Left);
+	// ------------------------------------------------------------------ left
+	FeXSection(Ui(), &Left, Theme, Localize("MAIN MENU"), s_ScrollRegion);
 
 	static CButtonContainer s_aBackgroundButtons[5];
 	const char *apBackgroundNames[5] = {Localize("Menu map"), Localize("Aurora"), Localize("Dusk"), Localize("Mint"), Localize("Accent")};
@@ -109,6 +144,10 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	{
 		CUIRect Buttons;
 		Left.HSplitTop(24.0f, &Buttons, &Left);
+		Left.HSplitTop(4.0f, nullptr, &Left);
+		if(!s_ScrollRegion.AddRect(Buttons))
+			continue;
+
 		const int Count = Row == 0 ? 3 : 2;
 		const int First = Row == 0 ? 0 : 3;
 		const float Gap = 4.0f;
@@ -119,117 +158,436 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 			Buttons.VSplitLeft(Width, &Choice, &Buttons);
 			if(i < Count - 1)
 				Buttons.VSplitLeft(Gap, nullptr, &Buttons);
-			if(Ui()->DoFeXButton(&s_aBackgroundButtons[First + i], Choice, nullptr, apBackgroundNames[First + i], g_Config.m_UiMenuBackground == First + i, false, true, 8.0f))
+			if(Ui()->DoFeXButton(&s_aBackgroundButtons[First + i], Choice, nullptr, apBackgroundNames[First + i], g_Config.m_UiMenuBackground == First + i, false, true, 8.5f))
 				g_Config.m_UiMenuBackground = First + i;
 		}
-		Left.HSplitTop(4.0f, nullptr, &Left);
 	}
 
-	Left.HSplitTop(18.0f, &Button, &Left);
-	Ui()->DoScrollbarOption(&g_Config.m_UiMenuBackgroundDim, &g_Config.m_UiMenuBackgroundDim, &Button, Localize("Background dim"), 0, 80, &CUi::ms_LinearScrollbarScale, 0, "%");
-	Left.HSplitTop(5.0f, nullptr, &Left);
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuTee, Localize("Show your tee"), &g_Config.m_UiMenuTee, &Left, 20.0f);
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_UiMenuScene, Localize("Animated map camera"), &g_Config.m_UiMenuScene, &Left, 20.0f);
+	{
+		CUIRect Row;
+		Left.HSplitTop(20.0f, &Row, &Left);
+		Left.HSplitTop(4.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Row))
+			Ui()->DoScrollbarOption(&g_Config.m_UiMenuBackgroundDim, &g_Config.m_UiMenuBackgroundDim, &Row, Localize("Background dim"), 0, 80, &CUi::ms_LinearScrollbarScale, 0, "%");
+	}
+
+	static CButtonContainer s_aToggleIds[4];
+	for(int i = 0; i < 2; ++i)
+	{
+		CUIRect Row;
+		Left.HSplitTop(22.0f, &Row, &Left);
+		Left.HSplitTop(3.0f, nullptr, &Left);
+		if(!s_ScrollRegion.AddRect(Row))
+			continue;
+		if(i == 0)
+		{
+			if(DoFeXToggle(Ui(), &s_aToggleIds[0], Row, Localize("Show your tee"), &g_Config.m_UiMenuTee))
+				g_Config.m_UiMenuTee = g_Config.m_UiMenuTee ? 0 : 1;
+		}
+		else
+		{
+			if(DoFeXToggle(Ui(), &s_aToggleIds[1], Row, Localize("Animated map camera"), &g_Config.m_UiMenuScene))
+				g_Config.m_UiMenuScene = g_Config.m_UiMenuScene ? 0 : 1;
+		}
+	}
 
 	Left.HSplitTop(6.0f, nullptr, &Left);
-	Left.HSplitTop(26.0f, &Button, &Left);
+	CUIRect MenuButtons, MapButton, EditButton;
+	Left.HSplitTop(26.0f, &MenuButtons, &Left);
+	Left.HSplitTop(8.0f, nullptr, &Left);
+	MenuButtons.VSplitMid(&MapButton, &EditButton, 8.0f);
+	static CButtonContainer s_MapButton;
+	static CButtonContainer s_EditMenuButton;
+	if(s_ScrollRegion.AddRect(MenuButtons))
 	{
-		CUIRect MapButton, EditButton;
-		Button.VSplitMid(&MapButton, &EditButton, 8.0f);
-		static CButtonContainer s_MapButton;
 		if(Ui()->DoFeXButton(&s_MapButton, MapButton, FontIcon::IMAGE, Localize("Menu map"), false, false, false, 9.0f))
-			g_Config.m_UiSettingsPage = SETTINGS_GENERAL;
-		static CButtonContainer s_EditButton;
-		if(Ui()->DoFeXButton(&s_EditButton, EditButton, FontIcon::PEN_TO_SQUARE, Localize("Edit menu"), false, false, false, 9.0f))
+			SetSettingsPage(SETTINGS_GENERAL);
+		if(Ui()->DoFeXButton(&s_EditMenuButton, EditButton, FontIcon::PEN_TO_SQUARE, Localize("Edit menu"), false, false, false, 9.0f))
 			GameClient()->m_Menus.SetShowStart(true);
 	}
 
-	// ------------------------------------------------------------------ motion
-	Left.HSplitTop(10.0f, nullptr, &Left);
-	Left.HSplitTop(13.0f, &Label, &Left);
-	Ui()->DoLabel(&Label, Localize("MOTION"), 7.5f, TEXTALIGN_ML, FaintProps);
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_FexUiAnimations, Localize("Enable spring animations"), &g_Config.m_FexUiAnimations, &Left, 20.0f);
+	// ----------------------------------------------------------------- right
+	FeXSection(Ui(), &Right, Theme, Localize("MOTION"), s_ScrollRegion);
 
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	Left.HSplitTop(23.0f, &Button, &Left);
 	{
-		const char *apMotionNames[3] = {Localize("Off"), Localize("Reduced"), Localize("Full")};
-		const float Width = (Button.w - 8.0f) / 3.0f;
-		static CButtonContainer s_aMotionButtons[3];
-		for(int i = 0; i < 3; ++i)
+		CUIRect Row;
+		Right.HSplitTop(22.0f, &Row, &Right);
+		Right.HSplitTop(3.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
 		{
-			CUIRect Choice;
-			Button.VSplitLeft(Width, &Choice, &Button);
-			if(i < 2)
-				Button.VSplitLeft(4.0f, nullptr, &Button);
-			if(Ui()->DoFeXButton(&s_aMotionButtons[i], Choice, nullptr, apMotionNames[i], g_Config.m_FexUiMotion == i, false, true, 8.0f))
-				g_Config.m_FexUiMotion = i;
+			if(DoFeXToggle(Ui(), &s_aToggleIds[2], Row, Localize("Enable spring animations"), &g_Config.m_FexUiAnimations))
+				g_Config.m_FexUiAnimations = g_Config.m_FexUiAnimations ? 0 : 1;
 		}
 	}
 
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	Left.HSplitTop(20.0f, &Button, &Left);
-	Ui()->DoScrollbarOption(&g_Config.m_FexUiAnimSpeed, &g_Config.m_FexUiAnimSpeed, &Button, Localize("Motion speed"), 50, 200, &CUi::ms_LinearScrollbarScale, 0, "%");
-	Left.HSplitTop(4.0f, nullptr, &Left);
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_FexUiAnimDebug, Localize("Show animation debug"), &g_Config.m_FexUiAnimDebug, &Left, 20.0f);
-
-	// ------------------------------------------------------------------- about
-	Right.HSplitTop(26.0f, &Label, &Right);
-	Ui()->DoLabel(&Label, Localize("About FeX"), 18.0f, TEXTALIGN_ML, TitleProps);
-	Right.HSplitTop(4.0f, nullptr, &Right);
-	Right.HSplitTop(26.0f, &Label, &Right);
 	{
-		char aVersion[64];
-		str_format(aVersion, sizeof(aVersion), "%s %s", CLIENT_NAME, CLIENT_RELEASE_VERSION);
-		Ui()->DoLabel(&Label, aVersion, 16.0f, TEXTALIGN_ML, TitleProps);
-	}
-	Right.HSplitTop(4.0f, nullptr, &Right);
-	Right.HSplitTop(18.0f, &Label, &Right);
-	{
-		char aBase[128];
-		str_format(aBase, sizeof(aBase), Localize("TClient 10.9.0 interface fork on DDNet %s"), GAME_RELEASE_VERSION);
-		Ui()->DoLabel(&Label, aBase, 9.0f, TEXTALIGN_ML, MutedProps);
+		CUIRect Row;
+		Right.HSplitTop(24.0f, &Row, &Right);
+		Right.HSplitTop(4.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			const char *apMotionNames[3] = {Localize("Off"), Localize("Reduced"), Localize("Full")};
+			const float Width = (Row.w - 8.0f) / 3.0f;
+			static CButtonContainer s_aMotionButtons[3];
+			for(int i = 0; i < 3; ++i)
+			{
+				CUIRect Choice;
+				Row.VSplitLeft(Width, &Choice, &Row);
+				if(i < 2)
+					Row.VSplitLeft(4.0f, nullptr, &Row);
+				if(Ui()->DoFeXButton(&s_aMotionButtons[i], Choice, nullptr, apMotionNames[i], g_Config.m_FexUiMotion == i, false, true, 8.5f))
+					g_Config.m_FexUiMotion = i;
+			}
+		}
 	}
 
-	Right.HSplitTop(12.0f, nullptr, &Right);
-	const char *apFeatures[] = {
-		Localize("Liquid, frosted and normal surfaces share one theme module."),
-		Localize("Five menu backgrounds, a tint and a dim slider are built in."),
-		Localize("The PLAY action always opens the server browser."),
-		Localize("Spring motion is interruptible and works at any frame rate."),
-		Localize("FeX pages stay separate from the TClient settings."),
-	};
-	for(const char *pFeature : apFeatures)
 	{
-		CUIRect Icon, Text;
-		Right.HSplitTop(20.0f, &Text, &Right);
-		Text.VSplitLeft(18.0f, &Icon, &Text);
-		Ui()->RenderFeXFontIcon(Icon, FontIcon::CIRCLE, 5.0f, Theme.m_Accent);
-		Ui()->DoLabel(&Text, pFeature, 9.5f, TEXTALIGN_ML, MutedProps);
+		CUIRect Row;
+		Right.HSplitTop(20.0f, &Row, &Right);
+		Right.HSplitTop(4.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+			Ui()->DoScrollbarOption(&g_Config.m_FexUiAnimSpeed, &g_Config.m_FexUiAnimSpeed, &Row, Localize("Motion speed"), 50, 200, &CUi::ms_LinearScrollbarScale, 0, "%");
+	}
+
+	{
+		CUIRect Row;
+		Right.HSplitTop(22.0f, &Row, &Right);
+		Right.HSplitTop(3.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			if(DoFeXToggle(Ui(), &s_aToggleIds[3], Row, Localize("Show animation debug"), &g_Config.m_FexUiAnimDebug))
+				g_Config.m_FexUiAnimDebug = g_Config.m_FexUiAnimDebug ? 0 : 1;
+		}
 	}
 
 	Right.HSplitTop(8.0f, nullptr, &Right);
-	static CButtonContainer s_BackgroundColorResetId;
-	DoLine_ColorPicker(&s_BackgroundColorResetId, 20.0f, 8.5f, 2.0f, &Right, Localize("Accent background colour"), &g_Config.m_UiMenuBackgroundColor, ColorRGBA(0.36f, 0.55f, 1.0f, 1.0f), false, nullptr, false);
+	FeXSection(Ui(), &Right, Theme, Localize("SHORTCUTS"), s_ScrollRegion);
 
-	Right.HSplitTop(10.0f, nullptr, &Right);
-	Right.HSplitTop(26.0f, &Button, &Right);
 	{
-		CUIRect Upstream, Website;
-		Button.VSplitMid(&Upstream, &Website, 8.0f);
-		static CButtonContainer s_UpstreamButton;
-		if(Ui()->DoFeXButton(&s_UpstreamButton, Upstream, FontIcon::ARROW_UP_RIGHT_FROM_SQUARE, Localize("Upstream TClient"), false, false, false, 9.0f))
-			Client()->ViewLink("https://github.com/TaterClient/TClient");
-		static CButtonContainer s_WebsiteButton;
+		CUIRect Row, Browser, Discord;
+		Right.HSplitTop(26.0f, &Row, &Right);
+		Right.HSplitTop(6.0f, nullptr, &Right);
+		Row.VSplitMid(&Browser, &Discord, 8.0f);
+		static CButtonContainer s_BrowserButton;
+		static CButtonContainer s_DiscordButton;
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			if(Ui()->DoFeXButton(&s_BrowserButton, Browser, FontIcon::NETWORK_WIRED, Localize("Server browser"), false, false, false, 8.5f))
+			{
+				GameClient()->m_Menus.SetShowStart(false);
+				GameClient()->m_Menus.SetMenuPage(PAGE_INTERNET);
+			}
+			if(Ui()->DoFeXButton(&s_DiscordButton, Discord, FontIcon::COMMENT, Localize("Discord"), false, false, false, 8.5f))
+				Client()->ViewLink("https://discord.gg/gH4Qhgjtah");
+		}
+	}
+
+	s_ScrollRegion.End();
+}
+
+void CMenus::RenderSettingsFeXTheme(CUIRect MainView)
+{
+	const SUiThemeStyle Theme = CUiTheme::Style();
+
+	static CScrollRegion s_ScrollRegion;
+	CScrollRegionParams ScrollParams = FeXScrollParams();
+	s_ScrollRegion.Begin(&MainView, &ScrollParams);
+
+	CUIRect Content = MainView;
+	FeXHeading(Ui(), &Content, Theme, Localize("Theme"), Localize("Surfaces, glass and the shape of every control."), s_ScrollRegion);
+
+	CUIRect Left, Right;
+	Content.VSplitMid(&Left, &Right, 26.0f);
+	Left.VMargin(4.0f, &Left);
+	Right.VMargin(4.0f, &Right);
+
+	// ------------------------------------------------------------------ left
+	FeXSection(Ui(), &Left, Theme, Localize("SURFACE"), s_ScrollRegion);
+
+	{
+		CUIRect Row;
+		Left.HSplitTop(28.0f, &Row, &Left);
+		Left.HSplitTop(5.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			const float Gap = 6.0f;
+			const float Width = (Row.w - 2.0f * Gap) / 3.0f;
+			static CButtonContainer s_aThemeButtons[3];
+			for(int i = 0; i < 3; ++i)
+			{
+				CUIRect Choice;
+				Row.VSplitLeft(Width, &Choice, &Row);
+				if(i < 2)
+					Row.VSplitLeft(Gap, nullptr, &Row);
+				if(Ui()->DoFeXButton(&s_aThemeButtons[i], Choice, nullptr, Localize(CUiTheme::Name((EUiTheme)i)), (int)Theme.m_Theme == i, false, true, 8.5f))
+					g_Config.m_UiTheme = i;
+			}
+		}
+	}
+
+	{
+		CUIRect Description;
+		Left.HSplitTop(28.0f, &Description, &Left);
+		Left.HSplitTop(5.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Description))
+			Ui()->DoLabel(&Description, Localize(CUiTheme::Description(Theme.m_Theme)), 8.5f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, Description.w));
+	}
+
+	if(!Ui()->Graphics()->IsGlassSupported())
+	{
+		CUIRect Warning;
+		Left.HSplitTop(16.0f, &Warning, &Left);
+		Left.HSplitTop(4.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Warning))
+			Ui()->DoLabel(&Warning, Localize("Glass needs OpenGL 3.3 without MSAA; flat panels are used."), 8.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, Warning.w));
+	}
+
+	{
+		CUIRect Row;
+		Left.HSplitTop(20.0f, &Row, &Left);
+		Left.HSplitTop(4.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Row))
+			Ui()->DoScrollbarOption(&g_Config.m_UiGlassStrength, &g_Config.m_UiGlassStrength, &Row, Localize("Glass strength"), 0, 200, &CUi::ms_LinearScrollbarScale, 0, "%");
+	}
+
+	const struct
+	{
+		int *m_pValue;
+		const char *m_pLabel;
+		int m_Max;
+	} s_aOpacityOptions[] = {
+		{&g_Config.m_UiGlassOpacityLiquid, Localize("Liquid opacity"), 100},
+		{&g_Config.m_UiGlassOpacityFrosted, Localize("Frosted opacity"), 100},
+		{&g_Config.m_UiGlassOpacitySolid, Localize("Normal opacity"), 100},
+		{&g_Config.m_UiShine, Localize("Light and button shine"), 100},
+	};
+	for(const auto &Option : s_aOpacityOptions)
+	{
+		CUIRect Row;
+		Left.HSplitTop(20.0f, &Row, &Left);
+		Left.HSplitTop(4.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Row))
+			Ui()->DoScrollbarOption(Option.m_pValue, Option.m_pValue, &Row, Option.m_pLabel, 0, Option.m_Max, &CUi::ms_LinearScrollbarScale, 0, "%");
+	}
+
+	Left.HSplitTop(4.0f, nullptr, &Left);
+	{
+		CUIRect Row;
+		Left.HSplitTop(26.0f, &Row, &Left);
+		static CButtonContainer s_ResetThemeButton;
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			if(Ui()->DoFeXButton(&s_ResetThemeButton, Row, FontIcon::ARROWS_ROTATE, Localize("Reset surface settings"), false, false, true, 8.5f))
+			{
+				g_Config.m_UiTheme = 0;
+				g_Config.m_UiGlassStrength = 80;
+				g_Config.m_UiGlassOpacityLiquid = 100;
+				g_Config.m_UiGlassOpacityFrosted = 100;
+				g_Config.m_UiGlassOpacitySolid = 100;
+				g_Config.m_UiShine = 65;
+			}
+		}
+	}
+
+	// ----------------------------------------------------------------- right
+	FeXSection(Ui(), &Right, Theme, Localize("BUTTON STYLE"), s_ScrollRegion);
+
+	{
+		CUIRect Row;
+		Right.HSplitTop(28.0f, &Row, &Right);
+		Right.HSplitTop(5.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			const float Gap = 6.0f;
+			const float Width = (Row.w - 2.0f * Gap) / 3.0f;
+			static CButtonContainer s_aStyleButtons[3];
+			for(int i = 0; i < 3; ++i)
+			{
+				CUIRect Choice;
+				Row.VSplitLeft(Width, &Choice, &Row);
+				if(i < 2)
+					Row.VSplitLeft(Gap, nullptr, &Row);
+				if(Ui()->DoFeXButton(&s_aStyleButtons[i], Choice, nullptr, Localize(CUiTheme::ButtonStyleName((EUiButtonStyle)i)), g_Config.m_UiButtonStyle == i, false, true, 8.5f))
+					g_Config.m_UiButtonStyle = i;
+			}
+		}
+	}
+
+	{
+		CUIRect Description;
+		Right.HSplitTop(28.0f, &Description, &Right);
+		Right.HSplitTop(6.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Description))
+			Ui()->DoLabel(&Description, Localize(CUiTheme::ButtonStyleDescription(Theme.m_ButtonStyle)), 8.5f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, Description.w));
+	}
+
+	FeXSection(Ui(), &Right, Theme, Localize("PREVIEW"), s_ScrollRegion);
+
+	static CButtonContainer s_aPreviewButtons[3];
+	{
+		CUIRect Primary;
+		Right.HSplitTop(34.0f, &Primary, &Right);
+		Right.HSplitTop(6.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Primary))
+			Ui()->DoFeXButton(&s_aPreviewButtons[0], Primary, FontIcon::PLAY, Localize("PLAY"), false, true, true, 13.0f);
+	}
+	{
+		CUIRect Normal;
+		Right.HSplitTop(26.0f, &Normal, &Right);
+		Right.HSplitTop(6.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Normal))
+			Ui()->DoFeXButton(&s_aPreviewButtons[1], Normal, FontIcon::PEN_TO_SQUARE, Localize("Edit menu"), false, false, false, 9.0f);
+	}
+	{
+		CUIRect Active;
+		Right.HSplitTop(26.0f, &Active, &Right);
+		Right.HSplitTop(6.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Active))
+			Ui()->DoFeXButton(&s_aPreviewButtons[2], Active, nullptr, Localize("Selected"), true, false, true, 9.0f);
+	}
+
+	{
+		CUIRect Hint;
+		Right.HSplitTop(24.0f, &Hint, &Right);
+		Right.HSplitTop(4.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Hint))
+			Ui()->DoLabel(&Hint, Localize("The style applies to every FeX control, including the main menu and this settings shell."), 8.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, Hint.w));
+	}
+
+	s_ScrollRegion.End();
+}
+
+void CMenus::RenderSettingsFeXInfo(CUIRect MainView)
+{
+	const SUiThemeStyle Theme = CUiTheme::Style();
+
+	static CScrollRegion s_ScrollRegion;
+	CScrollRegionParams ScrollParams = FeXScrollParams();
+	s_ScrollRegion.Begin(&MainView, &ScrollParams);
+
+	CUIRect Content = MainView;
+	FeXHeading(Ui(), &Content, Theme, Localize("Info"), Localize("Version, links and what makes this client different."), s_ScrollRegion);
+
+	CUIRect Left, Right;
+	Content.VSplitMid(&Left, &Right, 26.0f);
+	Left.VMargin(4.0f, &Left);
+	Right.VMargin(4.0f, &Right);
+
+	// ------------------------------------------------------------------ left
+	FeXSection(Ui(), &Left, Theme, Localize("ABOUT FEX"), s_ScrollRegion);
+
+	char aVersion[96];
+	str_format(aVersion, sizeof(aVersion), "%s %s", CLIENT_NAME, CLIENT_RELEASE_VERSION);
+	{
+		CUIRect Title;
+		Left.HSplitTop(34.0f, &Title, &Left);
+		if(s_ScrollRegion.AddRect(Title))
+			Ui()->DoLabel(&Title, aVersion, 24.0f, TEXTALIGN_ML, FeXLabelProps(Theme.m_Text));
+	}
+
+	{
+		CUIRect Base;
+		Left.HSplitTop(18.0f, &Base, &Left);
+		Left.HSplitTop(6.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Base))
+		{
+			char aBase[160];
+			str_format(aBase, sizeof(aBase), Localize("A TClient 10.9.0 fork on DDNet %s."), GAME_RELEASE_VERSION);
+			Ui()->DoLabel(&Base, aBase, 9.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextMuted, Base.w));
+		}
+	}
+
+	{
+		CUIRect Lines;
+		Left.HSplitTop(42.0f, &Lines, &Left);
+		Left.HSplitTop(8.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Lines))
+		{
+			CUIRect First, Second;
+			Lines.HSplitMid(&First, &Second, 2.0f);
+			Ui()->DoLabel(&First, Localize("FeX keeps the DDNet game feel and replaces the menu shell with its own glass dashboard."), 8.5f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, First.w));
+			Ui()->DoLabel(&Second, Localize("The source, releases and issue tracker live on GitHub."), 8.5f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, Second.w));
+		}
+	}
+
+	static CButtonContainer s_GitHubButton;
+	static CButtonContainer s_DiscordButton;
+	static CButtonContainer s_WebsiteButton;
+	CUIRect LinkRow;
+	Left.HSplitTop(68.0f, &LinkRow, &Left);
+	Left.HSplitTop(8.0f, nullptr, &Left);
+	if(s_ScrollRegion.AddRect(LinkRow))
+	{
+		CUIRect GitHub, Discord, Website;
+		LinkRow.HSplitTop(26.0f, &GitHub, &LinkRow);
+		LinkRow.HSplitTop(5.0f, nullptr, &LinkRow);
+		LinkRow.HSplitTop(26.0f, &Discord, &Website);
+		Discord.VSplitMid(&Discord, &Website, 8.0f);
+
+		if(Ui()->DoFeXButton(&s_GitHubButton, GitHub, FontIcon::ARROW_UP_RIGHT_FROM_SQUARE, Localize("GitHub repository"), false, true, false, 9.0f))
+			Client()->ViewLink("https://github.com/faffa81/FeX-2026");
+		if(Ui()->DoFeXButton(&s_DiscordButton, Discord, FontIcon::COMMENT, Localize("Discord"), false, false, false, 9.0f))
+			Client()->ViewLink("https://discord.gg/gH4Qhgjtah");
 		if(Ui()->DoFeXButton(&s_WebsiteButton, Website, FontIcon::EARTH_AMERICAS, Localize("DDNet website"), false, false, false, 9.0f))
 			Client()->ViewLink("https://ddnet.org/");
 	}
 
-	Right.HSplitTop(12.0f, nullptr, &Right);
-	Right.HSplitTop(20.0f, &Label, &Right);
-	Ui()->DoLabel(&Label, Localize("Profiles, configs and the war list live under the TClient tab."), 8.5f, TEXTALIGN_ML, FaintProps);
-	Right.HSplitTop(12.0f, nullptr, &Right);
-	Right.HSplitTop(14.0f, &Label, &Right);
-	Ui()->DoLabel(&Label, Localize("Edit the main menu to customize its cards and background."), 8.5f, TEXTALIGN_ML, FaintProps);
+	static CButtonContainer s_CreditsButton;
+	CUIRect Credits;
+	Left.HSplitTop(26.0f, &Credits, &Left);
+	if(s_ScrollRegion.AddRect(Credits))
+	{
+		if(Ui()->DoFeXButton(&s_CreditsButton, Credits, FontIcon::BOOKMARK, Localize("Credits and contributors"), false, false, true, 8.5f))
+			SetSettingsPage(SETTINGS_CREDITS);
+	}
+
+	// ----------------------------------------------------------------- right
+	FeXSection(Ui(), &Right, Theme, Localize("WHAT YOU GET"), s_ScrollRegion);
+
+	const char *apFeatures[] = {
+		Localize("Liquid, frosted and normal surfaces share one theme module."),
+		Localize("Five menu backgrounds, a dim slider and per-widget surfaces."),
+		Localize("Spring motion that is interruptible and frame-rate independent."),
+		Localize("Status colours follow your accent, not a fixed palette."),
+		Localize("FeX pages stay separate from the TClient settings."),
+	};
+	for(const char *pFeature : apFeatures)
+	{
+		CUIRect Row, Icon, Text;
+		Right.HSplitTop(28.0f, &Row, &Right);
+		Right.HSplitTop(4.0f, nullptr, &Right);
+		if(!s_ScrollRegion.AddRect(Row))
+			continue;
+		Icon.x = Row.x;
+		Icon.y = Row.y + 5.0f;
+		Icon.w = 16.0f;
+		Icon.h = 16.0f;
+		Text.x = Row.x + 18.0f;
+		Text.y = Row.y;
+		Text.w = Row.w - 18.0f;
+		Text.h = Row.h;
+		Ui()->RenderFeXFontIcon(Icon, FontIcon::CIRCLE, 6.0f, Theme.m_Accent);
+		Ui()->DoLabel(&Text, pFeature, 9.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextMuted, Text.w));
+	}
+
+	Right.HSplitTop(8.0f, nullptr, &Right);
+	FeXSection(Ui(), &Right, Theme, Localize("UPDATES"), s_ScrollRegion);
+	{
+		CUIRect Note;
+		Right.HSplitTop(40.0f, &Note, &Right);
+		Right.HSplitTop(8.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Note))
+			Ui()->DoLabel(&Note, Localize("FeX releases are not published yet. Check the repository for the latest build instructions and changelog."), 8.5f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_TextFaint, Note.w));
+	}
+
+	static CButtonContainer s_ReleasesButton;
+	CUIRect Releases;
+	Right.HSplitTop(26.0f, &Releases, &Right);
+	if(s_ScrollRegion.AddRect(Releases))
+	{
+		if(Ui()->DoFeXButton(&s_ReleasesButton, Releases, FontIcon::NEWSPAPER, Localize("Open the changelog"), false, false, true, 8.5f))
+			Client()->ViewLink("https://github.com/faffa81/FeX-2026/blob/master/CHANGELOG.md");
+	}
+
+	s_ScrollRegion.End();
 }
