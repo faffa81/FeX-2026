@@ -87,7 +87,13 @@ void CFeXFastInput::Update(float Dt)
 	const float Target = TargetExtraTicks();
 
 	if(Dt <= 0.0f)
+	{
+		// First update after the feature was enabled: start at the target instead
+		// of easing up from zero. Turning it on has to apply right away, otherwise
+		// the smoothing looks like the setting does nothing.
+		m_ExtraLead = Target;
 		return;
+	}
 
 	const float Smoothing = std::clamp(g_Config.m_FexFastInputSmoothing / 100.0f, 0.0f, 1.0f);
 	if(Smoothing <= 0.001f)

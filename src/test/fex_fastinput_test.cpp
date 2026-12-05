@@ -81,6 +81,18 @@ TEST(FeXFastInput, SmoothingApproachesTargetWithoutOvershoot)
 	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 2.0f, 0.001f);
 }
 
+TEST(FeXFastInput, EnablingAppliesTheLeadImmediately)
+{
+	// The first update after enabling has no frame time yet; it has to jump to the
+	// configured lead instead of easing up from zero seconds later.
+	Configure(280, 88, true);
+	CFeXFastInput FastInput;
+	FastInput.Update(0.0f);
+	EXPECT_NEAR(FastInput.ExtraLeadTicks(), 1.8f, 0.001f);
+	EXPECT_EQ(FastInput.ExtraLeadWholeTicks(), 1);
+	EXPECT_NEAR(FastInput.ExtraLeadIntra(), 0.8f, 0.001f);
+}
+
 TEST(FeXFastInput, FrameRateIndependentSmoothing)
 {
 	Configure(300, 100, false);

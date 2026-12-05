@@ -209,6 +209,42 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 	}
 
 	Left.HSplitTop(6.0f, nullptr, &Left);
+	FeXSection(Ui(), &Left, Theme, Localize("FAST INPUT"), s_ScrollRegion);
+
+	{
+		CUIRect Row;
+		Left.HSplitTop(22.0f, &Row, &Left);
+		Left.HSplitTop(3.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			static CButtonContainer s_FastInputToggle;
+			if(DoFeXToggle(Ui(), &s_FastInputToggle, Row, Localize("FeX fast input"), &g_Config.m_FexFastInput))
+			{
+				g_Config.m_FexFastInput = g_Config.m_FexFastInput ? 0 : 1;
+				// Only one prediction may own the lead, so the TClient one yields.
+				if(g_Config.m_FexFastInput)
+					g_Config.m_TcFastInput = 0;
+			}
+		}
+	}
+
+	{
+		CUIRect Row, Label, Slider;
+		Left.HSplitTop(22.0f, &Row, &Left);
+		Left.HSplitTop(3.0f, nullptr, &Left);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			Row.VSplitLeft(Row.w * 0.55f, &Label, &Slider);
+			char aBuf[96];
+			str_format(aBuf, sizeof(aBuf), "%s: %.2f", Localize("Lead in ticks"), g_Config.m_FexFastInputTicks / 100.0f);
+			Ui()->DoLabel(&Label, aBuf, 9.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_Text, Label.w));
+			static CButtonContainer s_LeadSlider;
+			const float Value = std::clamp(Ui()->DoScrollbarH(&s_LeadSlider, &Slider, (g_Config.m_FexFastInputTicks - 100) / 400.0f), 0.0f, 1.0f);
+			g_Config.m_FexFastInputTicks = std::clamp(100 + (int)std::lround(Value * 400.0f / 5.0f) * 5, 100, 500);
+		}
+	}
+
+	Left.HSplitTop(6.0f, nullptr, &Left);
 	CUIRect MenuButtons, MapButton, EditButton;
 	Left.HSplitTop(26.0f, &MenuButtons, &Left);
 	Left.HSplitTop(8.0f, nullptr, &Left);
