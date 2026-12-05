@@ -16,36 +16,47 @@
 
 namespace
 {
-	constexpr float PANEL_MAX_WIDTH = 880.0f;
-	constexpr float PANEL_MAX_HEIGHT = 580.0f;
-	constexpr float HEADER_HEIGHT = 66.0f;
-	constexpr float FOOTER_HEIGHT = 30.0f;
-	constexpr float RAIL_WIDTH = 172.0f;
+	// The panel is sized relative to the 600-unit UI space, so it keeps the same
+	// proportions at every resolution instead of filling the screen.
+	constexpr float PANEL_WIDTH_RATIO = 0.60f;
+	constexpr float PANEL_HEIGHT_RATIO = 0.70f;
+	constexpr float PANEL_MIN_WIDTH = 500.0f;
+	constexpr float PANEL_MIN_HEIGHT = 340.0f;
+	constexpr float PANEL_MAX_WIDTH = 720.0f;
+	constexpr float PANEL_MAX_HEIGHT = 470.0f;
+	constexpr float PANEL_MARGIN = 32.0f;
+
+	constexpr float HEADER_HEIGHT = 60.0f;
+	constexpr float FOOTER_HEIGHT = 26.0f;
+	constexpr float RAIL_WIDTH = 152.0f;
 	constexpr float ROW_GAP = 6.0f;
 
 	ColorRGBA Red() { return ColorRGBA(0.91f, 0.16f, 0.22f, 1.0f); }
 	ColorRGBA RedDeep() { return ColorRGBA(0.52f, 0.04f, 0.10f, 1.0f); }
 
-	SLabelProperties TextProps(ColorRGBA Color, float MaxWidth = -1.0f, bool Ellipsis = false)
+	SFeXText TextStyle(ColorRGBA Color, float Size, int Align, float MaxWidth = -1.0f, bool Ellipsis = false)
 	{
-		SLabelProperties Props;
-		Props.SetColor(Color);
+		SFeXText Style;
+		Style.Color = Color;
+		Style.Size = Size;
+		Style.Align = Align;
 		if(MaxWidth > 0.0f)
 		{
-			Props.m_MaxWidth = MaxWidth;
-			Props.m_EnableWidthCheck = false;
-			Props.m_EllipsisAtEnd = Ellipsis;
+			Style.MaxWidth = MaxWidth;
+			Style.Ellipsis = Ellipsis;
 		}
-		return Props;
+		return Style;
 	}
 
-	SLabelProperties GlassProps(ColorRGBA Color, ETextGlassStyle Style, float Strength = 1.0f)
+	SFeXText GlassStyle(ColorRGBA Color, float Size, int Align, ETextGlassStyle Glass, float Strength = 1.0f)
 	{
-		SLabelProperties Props;
-		Props.SetColor(Color);
-		Props.m_GlassStyle = Style;
-		Props.m_GlassStrength = Strength;
-		return Props;
+		SFeXText Style;
+		Style.Color = Color;
+		Style.Size = Size;
+		Style.Align = Align;
+		Style.Glass = Glass;
+		Style.GlassStrength = Strength;
+		return Style;
 	}
 
 	float OpenAmount(const void *pId, bool Open)
@@ -59,33 +70,29 @@ namespace
 
 	/**
 	 * The default ClickGUI look: a red gradient that drifts. The bands are drawn
-	 * with the existing rounded rect primitive instead of a shader, so it works
-	 * on every backend and in the fallback path without glass support.
+	 * with the same rounded rect primitive as the rest of FeX, so it works on
+	 * every backend and in the fallback path without glass support.
 	 */
-	void DrawDynamicGradient(CUi *pUi, const CUIRect &Panel, float Rounding, float Reveal, float Time)
+	void DrawDynamicGradient(CFeXUi &Ui, const SFeXRect &Panel, float Rounding, float Reveal, float Time)
 	{
-		IGraphics *pGraphics = pUi->Graphics();
+		IGraphics *pGraphics = Ui.Graphics();
 		if(pGraphics == nullptr || Reveal <= 0.001f)
 			return;
 
 		const bool Dynamics = g_Config.m_FexClickGuiDynamics != 0 && !CAnimations::ReducedMotion() && !CAnimations::Off();
 
-		CUIRect Upper, Lower;
-		Panel.HSplitTop(Panel.h * 0.58f, &Upper, &Lower);
-		Upper.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.16f * Reveal), IGraphics::CORNER_T, Rounding);
-		Lower.Draw(ColorRGBA(RedDeep().r, RedDeep().g, RedDeep().b, 0.12f * Reveal), IGraphics::CORNER_B, Rounding);
+		SFeXRect Lower = Panel;
+		SFeXRect Upper = Lower.TakeTop(Panel.h * 0.58f);
+		Ui.Fill(Upper, ColorRGBA(Red().r, Red().g, Red().b, 0.16f * Reveal), Rounding, IGraphics::CORNER_T);
+		Ui.Fill(Lower, ColorRGBA(RedDeep().r, RedDeep().g, RedDeep().b, 0.12f * Reveal), Rounding, IGraphics::CORNER_B);
 
 		// A soft glow in the top-left corner that breathes slowly. This is the
 		// part that keeps the panel from reading as a flat red rectangle.
 		const float Pulse = Dynamics ? 0.5f + 0.5f * std::sin(Time * 0.9f) : 0.5f;
-		CUIRect Glow;
-		Glow.x = Panel.x + Panel.w * 0.04f;
-		Glow.y = Panel.y + Panel.h * 0.02f;
-		Glow.w = Panel.w * 0.42f;
-		Glow.h = Panel.h * 0.34f;
-		Glow.Draw(ColorRGBA(Red().r, Red().g, Red().b, (0.06f + 0.05f * Pulse) * Reveal), IGraphics::CORNER_ALL, 80.0f);
+		const SFeXRect Glow(Panel.x + Panel.w * 0.04f, Panel.y + Panel.h * 0.02f, Panel.w * 0.42f, Panel.h * 0.34f);
+		Ui.Fill(Glow, ColorRGBA(Red().r, Red().g, Red().b, (0.06f + 0.05f * Pulse) * Reveal), 80.0f);
 
-		// Moving sheen: one slanted band that travels across the header once every
+		// Moving sheen: one slanted band that travels across the panel once every
 		// few seconds. It is clipped to the panel, so the rounded corners stay.
 		if(Dynamics)
 		{
@@ -94,13 +101,7 @@ namespace
 			const float X = Panel.x - BandWidth + (Panel.w + BandWidth * 2.0f) * Phase;
 			const float Skew = Panel.h * 0.55f;
 
-			CUIRect Clip;
-			Clip.x = Panel.x + 1.0f;
-			Clip.y = Panel.y + 1.0f;
-			Clip.w = Panel.w - 2.0f;
-			Clip.h = Panel.h - 2.0f;
-			pUi->ClipEnable(&Clip);
-
+			Ui.Clip(Panel.Shrunk(1.0f));
 			pGraphics->TextureClear();
 			pGraphics->TrianglesBegin();
 			pGraphics->SetColor4(ColorRGBA(1.0f, 1.0f, 1.0f, 0.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.055f * Reveal), ColorRGBA(1.0f, 1.0f, 1.0f, 0.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.02f * Reveal));
@@ -111,23 +112,17 @@ namespace
 				X + BandWidth * 0.7f - Skew, Panel.y + Panel.h);
 			pGraphics->QuadsDrawFreeform(&Item, 1);
 			pGraphics->TrianglesEnd();
-			pUi->ClipDisable();
+			Ui.Unclip();
 		}
 
 		// One lit hairline on top, like the glass cards.
-		CUIRect Line;
-		Line.x = Panel.x + Rounding;
-		Line.y = Panel.y;
-		Line.w = std::max(0.0f, Panel.w - 2.0f * Rounding);
-		Line.h = 1.0f;
-		Line.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.22f * Reveal), IGraphics::CORNER_NONE, 0.0f);
+		Ui.Fill(SFeXRect(Panel.x + Rounding, Panel.y, std::max(0.0f, Panel.w - 2.0f * Rounding), 1.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.22f * Reveal));
 	}
 
-	void DrawChevron(CUi *pUi, const CUIRect &Rect, bool Open, ColorRGBA Color)
+	void DrawChevron(CFeXUi &Ui, const SFeXRect &Rect, bool Open, ColorRGBA Color)
 	{
-		pUi->RenderFeXFontIcon(Rect, Open ? FontIcon::CHEVRON_DOWN : FontIcon::CHEVRON_RIGHT, std::min(Rect.h, 9.0f), Color);
+		Ui.Icon(Rect, Open ? FontIcon::CHEVRON_DOWN : FontIcon::CHEVRON_RIGHT, std::min(Rect.h, 9.0f), Color);
 	}
-
 } // namespace
 
 void CFeXClickGui::SyncConfig()
@@ -144,7 +139,7 @@ void CFeXClickGui::Open()
 		return;
 	m_Open = true;
 	g_Config.m_FexClickGui = 1;
-	m_Scroll.Reset();
+	m_Ui.ResetScroll();
 	// Restart the reveal so a reopened panel fades in again instead of popping.
 	CAnimations::Reset(&m_CloseButton, 0.0f);
 	if(!m_Initialised)
@@ -173,54 +168,44 @@ void CFeXClickGui::Close()
 	m_Search.Deactivate();
 }
 
-void CFeXClickGui::DoCategoryRail(CUi *pUi, const CUIRect &Rail, float Alpha)
+void CFeXClickGui::DoCategoryRail(CFeXUi &Ui, const SFeXRect &Rail, float Alpha)
 {
-	const float RowHeight = 40.0f;
-	CUIRect Column = Rail;
+	const float RowHeight = 38.0f;
+	SFeXRect Column = Rail;
 	for(int Category = 0; Category < (int)EFeXCategory::NUM; Category++)
 	{
-		CUIRect Row;
-		Column.HSplitTop(RowHeight, &Row, &Column);
-		Column.HSplitTop(ROW_GAP, nullptr, &Column);
+		const SFeXRect Row = Column.TakeTop(RowHeight);
+		Column.TakeTop(ROW_GAP);
 
 		const bool Selected = m_SelectedCategory == Category;
-		const bool Hovered = pUi->HotItem() == &m_aCategoryButtons[Category];
+		const bool Hovered = Ui.HotItem() == &m_aCategoryButtons[Category];
 
 		if(Selected)
-			Row.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.20f * Alpha), IGraphics::CORNER_ALL, 9.0f);
+			Ui.Fill(Row, ColorRGBA(Red().r, Red().g, Red().b, 0.20f * Alpha), 9.0f);
 		else if(Hovered)
-			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f * Alpha), IGraphics::CORNER_ALL, 9.0f);
+			Ui.Fill(Row, ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f * Alpha), 9.0f);
 
 		// Accent bar on the selected category, the same marker the dashboard uses.
 		if(Selected)
-		{
-			CUIRect Bar;
-			Bar.x = Row.x + 2.0f;
-			Bar.y = Row.y + 10.0f;
-			Bar.w = 3.0f;
-			Bar.h = Row.h - 20.0f;
-			Bar.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.95f * Alpha), IGraphics::CORNER_ALL, 1.5f);
-		}
+			Ui.Fill(SFeXRect(Row.x + 2.0f, Row.y + 9.0f, 3.0f, Row.h - 18.0f), ColorRGBA(Red().r, Red().g, Red().b, 0.95f * Alpha), 1.5f);
 
-		CUIRect Icon, Label, Chevron;
-		Row.Margin(10.0f, &Row);
-		Row.VSplitLeft(18.0f, &Icon, &Row);
-		Row.VSplitRight(14.0f, &Row, &Chevron);
+		SFeXRect Inner = Row.Shrunk(9.0f, 0.0f);
+		const SFeXRect Icon = Inner.TakeLeft(16.0f);
+		const SFeXRect Chevron = Inner.TakeRight(12.0f);
 		// The count sits left of the chevron, not under it, so the two never
 		// overlap on narrow rails.
-		CUIRect Count;
-		Row.VSplitRight(22.0f, &Row, &Count);
-		Label = Row;
+		const SFeXRect Count = Inner.TakeRight(20.0f);
+		const SFeXRect Label = Inner;
 
 		const ColorRGBA Color = Selected ? ColorRGBA(1.0f, 1.0f, 1.0f, 0.98f * Alpha) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.62f * Alpha);
-		pUi->RenderFeXFontIcon(Icon, FeXModules::CategoryIcon((EFeXCategory)Category), 12.0f, Color);
-		pUi->DoLabel(&Label, Localize(FeXModules::CategoryName((EFeXCategory)Category)), 9.5f, TEXTALIGN_ML, TextProps(Color, Label.w, true));
+		Ui.Icon(Icon, FeXModules::CategoryIcon((EFeXCategory)Category), 12.0f, Color);
+		Ui.Text(Label, Localize(FeXModules::CategoryName((EFeXCategory)Category)), TextStyle(Color, 9.0f, TEXTALIGN_ML, Label.w, true));
 
 		char aCount[16];
 		str_format(aCount, sizeof(aCount), "%d", FeXModules::CountInCategory((EFeXCategory)Category));
-		pUi->DoLabel(&Count, aCount, 8.0f, TEXTALIGN_MR, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f * Alpha)));
+		Ui.Text(Count, aCount, TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f * Alpha), 8.0f, TEXTALIGN_MR));
 
-		if(pUi->DoButtonLogic(&m_aCategoryButtons[Category], 0, &Row, BUTTONFLAG_LEFT))
+		if(Ui.Button(&m_aCategoryButtons[Category], Row))
 		{
 			if(Selected)
 				m_aCategoryOpen[Category] = !m_aCategoryOpen[Category];
@@ -229,20 +214,15 @@ void CFeXClickGui::DoCategoryRail(CUi *pUi, const CUIRect &Rail, float Alpha)
 				m_SelectedCategory = Category;
 				m_aCategoryOpen[Category] = true;
 			}
-			m_Scroll.Reset();
+			m_Ui.ResetScroll();
 		}
 
 		const bool Open = m_aCategoryOpen[Category];
-		CUIRect Arrow;
-		Arrow.x = Chevron.x;
-		Arrow.y = Chevron.y + (Chevron.h - 9.0f) * 0.5f;
-		Arrow.w = 9.0f;
-		Arrow.h = 9.0f;
-		DrawChevron(pUi, Arrow, Open, ColorRGBA(1.0f, 1.0f, 1.0f, (Selected ? 0.65f : 0.35f) * Alpha));
+		DrawChevron(Ui, SFeXRect(Chevron.x + (Chevron.w - 9.0f) * 0.5f, Chevron.y + (Chevron.h - 9.0f) * 0.5f, 9.0f, 9.0f), Open, ColorRGBA(1.0f, 1.0f, 1.0f, (Selected ? 0.65f : 0.35f) * Alpha));
 	}
 }
 
-bool CFeXClickGui::DoSettingRow(CUi *pUi, const CUIRect &Row, const SFeXSetting &Setting, int UniqueIndex)
+bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetting &Setting, int UniqueIndex)
 {
 	if(Row.w < 60.0f || Row.h < 10.0f)
 		return false;
@@ -252,25 +232,22 @@ bool CFeXClickGui::DoSettingRow(CUi *pUi, const CUIRect &Row, const SFeXSetting 
 
 	if(Setting.m_Type == EFeXSettingType::TOGGLE)
 	{
-		CUIRect Label, Control;
-		Row.VSplitRight(48.0f, &Label, &Control);
-		CUIRect Track;
-		Track.w = 32.0f;
-		Track.h = 16.0f;
-		Track.x = Control.x + (Control.w - Track.w) * 0.5f;
-		Track.y = Row.y + (Row.h - Track.h) * 0.5f;
+		SFeXRect Content = Row;
+		const SFeXRect Control = Content.TakeRight(48.0f);
+		const SFeXRect Label = Content;
+		const SFeXRect Track(Control.x + (Control.w - 32.0f) * 0.5f, Row.y + (Row.h - 16.0f) * 0.5f, 32.0f, 16.0f);
 
 		CAnimator &Animator = CAnimations::Animator(pId);
 		Animator.Select(*Setting.m_pValue != 0);
-		Animator.Hover(pUi->HotItem() == pId);
+		Animator.Hover(Ui.HotItem() == pId);
 		const bool Instant = CAnimations::ReducedMotion() || CAnimations::Off();
 		const float Selected = Instant ? (*Setting.m_pValue != 0 ? 1.0f : 0.0f) : Animator.SelectValue();
-		const float Hover = Instant ? (pUi->HotItem() == pId ? 1.0f : 0.0f) : Animator.HoverValue();
+		const float Hover = Instant ? (Ui.HotItem() == pId ? 1.0f : 0.0f) : Animator.HoverValue();
 
-		pUi->RenderFeXToggle(Track, Selected, Hover, 1.0f);
-		pUi->DoLabel(&Label, Localize(Setting.m_pLabel), 9.0f, TEXTALIGN_ML, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f), Label.w, true));
+		Ui.Toggle(Track, Selected, Hover, 1.0f);
+		Ui.Text(Label, Localize(Setting.m_pLabel), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f), 9.0f, TEXTALIGN_ML, Label.w, true));
 
-		if(pUi->DoButtonLogic(pId, 0, &Row, BUTTONFLAG_LEFT))
+		if(Ui.Button(pId, Row))
 		{
 			*Setting.m_pValue = *Setting.m_pValue ? 0 : 1;
 			Changed = true;
@@ -280,25 +257,24 @@ bool CFeXClickGui::DoSettingRow(CUi *pUi, const CUIRect &Row, const SFeXSetting 
 
 	if(Setting.m_Type == EFeXSettingType::CHOICE)
 	{
-		CUIRect Label, Control;
-		Row.VSplitLeft(Row.w * 0.42f, &Label, &Control);
-		pUi->DoLabel(&Label, Localize(Setting.m_pLabel), 9.0f, TEXTALIGN_ML, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f), Label.w, true));
+		SFeXRect Content = Row;
+		const SFeXRect Label = Content.TakeLeft(Row.w * 0.42f);
+		Ui.Text(Label, Localize(Setting.m_pLabel), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f), 9.0f, TEXTALIGN_ML, Label.w, true));
 
 		const int Count = std::max(1, Setting.m_NumChoices);
 		const float Gap = 4.0f;
-		const float Width = (Control.w - Gap * (Count - 1)) / Count;
-		CUIRect Remaining = Control;
+		const float Width = (Content.w - Gap * (Count - 1)) / Count;
+		SFeXRect Remaining = Content;
 		for(int i = 0; i < Count; i++)
 		{
-			CUIRect Choice;
-			Remaining.VSplitLeft(Width, &Choice, &Remaining);
+			const SFeXRect Choice = Remaining.TakeLeft(Width);
 			if(i < Count - 1)
-				Remaining.VSplitLeft(Gap, nullptr, &Remaining);
+				Remaining.TakeLeft(Gap);
 			const bool Active = *Setting.m_pValue == i;
 			const ColorRGBA Fill = Active ? ColorRGBA(Red().r, Red().g, Red().b, 0.62f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.07f);
-			Choice.Draw(Fill, IGraphics::CORNER_ALL, 6.0f);
-			pUi->DoLabel(&Choice, Localize(Setting.m_apChoices[i]), 8.0f, TEXTALIGN_MC, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f), Choice.w, true));
-			if(pUi->DoButtonLogic(&m_aChoiceButtons[UniqueIndex * 4 + i], 0, &Choice, BUTTONFLAG_LEFT))
+			Ui.Fill(Choice, Fill, 6.0f);
+			Ui.Text(Choice, Localize(Setting.m_apChoices[i]), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f), 8.0f, TEXTALIGN_MC, Choice.w, true));
+			if(Ui.Button(&m_aChoiceButtons[UniqueIndex * 4 + i], Choice))
 			{
 				*Setting.m_pValue = i;
 				Changed = true;
@@ -310,43 +286,38 @@ bool CFeXClickGui::DoSettingRow(CUi *pUi, const CUIRect &Row, const SFeXSetting 
 	// Sliders and tick values share the same geometry: label and value on the
 	// first line, the track on the second, so a long label can never overlap the
 	// track or the value.
-	CUIRect LabelRow, TrackRow;
-	Row.HSplitTop(Row.h * 0.55f, &LabelRow, &TrackRow);
-	CUIRect Label, Value;
-	LabelRow.VSplitRight(90.0f, &Label, &Value);
-	pUi->DoLabel(&Label, Localize(Setting.m_pLabel), 9.0f, TEXTALIGN_ML, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f), Label.w, true));
+	SFeXRect TrackRow = Row;
+	const SFeXRect LabelRow = TrackRow.TakeTop(Row.h * 0.55f);
+	SFeXRect LabelPart = LabelRow;
+	const SFeXRect Value = LabelPart.TakeRight(90.0f);
+	Ui.Text(LabelPart, Localize(Setting.m_pLabel), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f), 9.0f, TEXTALIGN_ML, LabelPart.w, true));
 
 	char aValue[32];
 	if(Setting.m_Type == EFeXSettingType::TICKS)
 		str_format(aValue, sizeof(aValue), "%.2f ticks", *Setting.m_pValue / 100.0f);
 	else
 		str_format(aValue, sizeof(aValue), "%d%s", *Setting.m_pValue, Setting.m_pSuffix != nullptr ? Setting.m_pSuffix : "");
-	pUi->DoLabel(&Value, aValue, 8.0f, TEXTALIGN_MR, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f)));
+	Ui.Text(Value, aValue, TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f), 8.0f, TEXTALIGN_MR));
 
-	CUIRect Track = TrackRow;
-	Track.HMargin(std::max(0.0f, TrackRow.h * 0.5f - 2.0f), &Track);
-	Track.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f), IGraphics::CORNER_ALL, 2.0f);
+	const SFeXRect Track = TrackRow.Shrunk(0.0f, std::max(0.0f, TrackRow.h * 0.5f - 2.0f));
+	Ui.Fill(Track, ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f), 2.0f);
 
 	const float Range = (float)std::max(1, Setting.m_Max - Setting.m_Min);
 	const float Value01 = std::clamp((*Setting.m_pValue - Setting.m_Min) / Range, 0.0f, 1.0f);
 
-	CUIRect Fill = Track;
-	Fill.w = Track.w * Value01;
-	if(Fill.w > 0.5f)
-		Fill.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.92f), IGraphics::CORNER_ALL, 2.0f);
+	SFeXRect FillRect = Track;
+	FillRect.w = Track.w * Value01;
+	if(FillRect.w > 0.5f)
+		Ui.Fill(FillRect, ColorRGBA(Red().r, Red().g, Red().b, 0.92f), 2.0f);
 
-	CUIRect Knob;
-	Knob.w = 9.0f;
-	Knob.h = 9.0f;
-	Knob.x = Track.x + (Track.w - Knob.w) * Value01;
-	Knob.y = Track.y + (Track.h - Knob.h) * 0.5f;
-	Knob.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f), IGraphics::CORNER_ALL, 4.5f);
+	const SFeXRect Knob(Track.x + (Track.w - 9.0f) * Value01, Track.y + (Track.h - 9.0f) * 0.5f, 9.0f, 9.0f);
+	Ui.Fill(Knob, ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f), 4.5f);
 
 	// MouseHovered also respects the scroll clip, so a track scrolled under the
 	// footer cannot be dragged through it.
-	if(pUi->MouseHovered(&Track) && pUi->MouseButton(0))
+	if(Ui.MouseHovered(Track) && Ui.MouseButton(0))
 	{
-		const float Mouse01 = std::clamp((pUi->MouseX() - Track.x) / std::max(1.0f, Track.w), 0.0f, 1.0f);
+		const float Mouse01 = std::clamp((Ui.MouseX() - Track.x) / std::max(1.0f, Track.w), 0.0f, 1.0f);
 		int NewValue = Setting.m_Min + (int)std::lround(Mouse01 * Range);
 		if(Setting.m_Type == EFeXSettingType::TICKS)
 			NewValue = Setting.m_Min + (int)std::lround((Mouse01 * Range) / 5.0f) * 5;
@@ -360,80 +331,68 @@ bool CFeXClickGui::DoSettingRow(CUi *pUi, const CUIRect &Row, const SFeXSetting 
 	return Changed;
 }
 
-void CFeXClickGui::DoModule(CUi *pUi, CScrollRegion &Scroll, CUIRect &Content, const SFeXModule &Module, int ModuleIndex, float Alpha)
+void CFeXClickGui::DoModule(CFeXUi &Ui, SFeXRect &Content, const SFeXModule &Module, int ModuleIndex, float Alpha)
 {
-	const float HeaderHeight = 44.0f;
+	const float HeaderHeight = 42.0f;
 	const bool Searching = !m_Search.IsEmpty();
 	const bool Open = m_aModuleOpen[ModuleIndex] || Searching;
 
-	const float CardHeight = HeaderHeight + (Open ? 14.0f + Module.m_NumSettings * 34.0f : 0.0f);
-	CUIRect Card;
-	Content.HSplitTop(CardHeight, &Card, &Content);
-	Content.HSplitTop(ROW_GAP, nullptr, &Content);
+	const float CardHeight = HeaderHeight + (Open ? 12.0f + Module.m_NumSettings * 32.0f : 0.0f);
+	const SFeXRect Card = Content.TakeTop(CardHeight);
+	Content.TakeTop(ROW_GAP);
 
-	if(!Scroll.AddRect(Card))
+	if(!Ui.AddScrollItem(Card))
 		return;
 
-	const bool Hovered = pUi->HotItem() == &m_aModuleButtons[ModuleIndex];
-	Card.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, (0.035f + 0.02f * (Hovered ? 1.0f : 0.0f)) * Alpha), IGraphics::CORNER_ALL, 10.0f);
-	Card.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.015f * Alpha), IGraphics::CORNER_ALL, 10.0f);
+	const bool Hovered = Ui.HotItem() == &m_aModuleButtons[ModuleIndex];
+	Ui.Fill(Card, ColorRGBA(1.0f, 1.0f, 1.0f, (0.035f + 0.02f * (Hovered ? 1.0f : 0.0f)) * Alpha), 10.0f);
+	Ui.Fill(Card, ColorRGBA(Red().r, Red().g, Red().b, 0.015f * Alpha), 10.0f);
 
-	CUIRect Header = Card;
+	SFeXRect Header = Card;
 	Header.h = HeaderHeight;
 	// The whole header is the hit target, including the chevron and the padding.
-	CUIRect HeaderHit = Header;
-	CUIRect Title, Chevron;
-	Header.Margin(12.0f, &Header);
-	Header.VSplitRight(16.0f, &Header, &Chevron);
-	Title = Header;
+	const SFeXRect HeaderHit = Header;
+	SFeXRect HeaderInner = Header.Shrunk(11.0f, 0.0f);
+	const SFeXRect Chevron = HeaderInner.TakeRight(14.0f);
+	SFeXRect Title = HeaderInner;
+	const SFeXRect Name = Title.TakeTop(Title.h * 0.55f);
+	const SFeXRect Description = Title;
 
-	CUIRect Name, Description;
-	Title.HSplitTop(Title.h * 0.55f, &Name, &Description);
-	CUIRect Mark;
-	Name.VSplitLeft(4.0f, &Mark, &Name);
-	Name.VSplitLeft(6.0f, nullptr, &Name);
-	pUi->DoLabel(&Name, Localize(Module.m_pName), 10.5f, TEXTALIGN_ML, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Alpha), Name.w, true));
-	pUi->DoLabel(&Description, Localize(Module.m_pDescription), 8.0f, TEXTALIGN_ML, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f * Alpha), Description.w, true));
+	Ui.Text(Name, Localize(Module.m_pName), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Alpha), 10.5f, TEXTALIGN_ML, Name.w, true));
+	Ui.Text(Description, Localize(Module.m_pDescription), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f * Alpha), 8.0f, TEXTALIGN_ML, Description.w, true));
+	DrawChevron(Ui, SFeXRect(Chevron.x + (Chevron.w - 9.0f) * 0.5f, Chevron.y + (Chevron.h - 9.0f) * 0.5f, 9.0f, 9.0f), Open, ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f * Alpha));
 
-	CUIRect Arrow;
-	Arrow.x = Chevron.x;
-	Arrow.y = Chevron.y + (Chevron.h - 10.0f) * 0.5f;
-	Arrow.w = 10.0f;
-	Arrow.h = 10.0f;
-	DrawChevron(pUi, Arrow, Open, ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f * Alpha));
-
-	if(pUi->DoButtonLogic(&m_aModuleButtons[ModuleIndex], 0, &HeaderHit, BUTTONFLAG_LEFT))
+	if(Ui.Button(&m_aModuleButtons[ModuleIndex], HeaderHit))
 		m_aModuleOpen[ModuleIndex] = !m_aModuleOpen[ModuleIndex];
 
 	if(!Open)
 		return;
 
-	CUIRect Settings = Card;
-	Settings.HSplitTop(HeaderHeight, nullptr, &Settings);
-	Settings.Margin(12.0f, &Settings);
-	Settings.HSplitTop(2.0f, nullptr, &Settings);
+	SFeXRect Settings = Card;
+	Settings.TakeTop(HeaderHeight);
+	Settings = Settings.Shrunk(11.0f, 0.0f);
+	Settings.TakeTop(2.0f);
 
 	for(int SettingIndex = 0; SettingIndex < Module.m_NumSettings; SettingIndex++)
 	{
-		CUIRect Row;
-		Settings.HSplitTop(30.0f, &Row, &Settings);
-		Settings.HSplitTop(4.0f, nullptr, &Settings);
+		const SFeXRect Row = Settings.TakeTop(28.0f);
+		Settings.TakeTop(4.0f);
 		const int UniqueIndex = ModuleIndex * FeXModules::MAX_SETTINGS + SettingIndex;
-		DoSettingRow(pUi, Row, Module.m_pSettings[SettingIndex], UniqueIndex);
+		DoSettingRow(Ui, Row, Module.m_pSettings[SettingIndex], UniqueIndex);
 	}
 }
 
-void CFeXClickGui::Render(CUi *pUi, const CUIRect &Screen)
+void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen)
 {
 	// In game the HUD leaves its own world-space screen mapping behind, while
 	// the UI measures and hit-tests in its 600-high space. Restore that mapping
 	// before anything is drawn or clicked.
 	pUi->MapScreen();
+	m_Ui.SetBase(pUi);
+	CFeXUi &Ui = m_Ui;
 
 	const float Reveal = OpenAmount(&m_CloseButton, m_Open);
-	if(Reveal <= 0.001f)
-		return;
-	if(!m_Open)
+	if(Reveal <= 0.001f || !m_Open)
 		return;
 
 	if(!m_Initialised)
@@ -450,113 +409,92 @@ void CFeXClickGui::Render(CUi *pUi, const CUIRect &Screen)
 
 	// Dim the scene behind the panel. Drawn from the screen rect, so the GUI
 	// reads as one overlay on top of the menu or the game.
-	Screen.Draw(ColorRGBA(0.02f, 0.01f, 0.02f, 0.52f * Reveal), IGraphics::CORNER_NONE, 0.0f);
+	Ui.Fill(Screen, ColorRGBA(0.02f, 0.01f, 0.02f, 0.52f * Reveal), 0.0f, IGraphics::CORNER_NONE);
 
-	CUIRect Panel;
-	Panel.w = std::min(PANEL_MAX_WIDTH, Screen.w - 48.0f);
-	Panel.h = std::min(PANEL_MAX_HEIGHT, Screen.h - 48.0f);
-	Panel.x = Screen.x + (Screen.w - Panel.w) * 0.5f;
-	Panel.y = Screen.y + (Screen.h - Panel.h) * 0.5f + (1.0f - Reveal) * 16.0f;
+	// Proportions of the UI space, clamped and centered, so the panel is the
+	// same size relative to the window on every resolution.
+	float PanelWidth = std::clamp(Screen.w * PANEL_WIDTH_RATIO, PANEL_MIN_WIDTH, PANEL_MAX_WIDTH);
+	float PanelHeight = std::clamp(Screen.h * PANEL_HEIGHT_RATIO, PANEL_MIN_HEIGHT, PANEL_MAX_HEIGHT);
+	PanelWidth = std::min(PanelWidth, Screen.w - 2.0f * PANEL_MARGIN);
+	PanelHeight = std::min(PanelHeight, Screen.h - 2.0f * PANEL_MARGIN);
+	const SFeXRect Panel(
+		Screen.x + (Screen.w - PanelWidth) * 0.5f,
+		Screen.y + (Screen.h - PanelHeight) * 0.5f + (1.0f - Reveal) * 8.0f,
+		PanelWidth, PanelHeight);
 
 	const int GlassOverride = g_Config.m_FexClickGuiGlass == 0 ? 1 : g_Config.m_FexClickGuiGlass == 1 ? 2 : 3;
-	pUi->RenderFeXGlass(Panel, 16.0f, EUiGlassSurface::PANEL, false, GlassOverride, Reveal);
-	DrawDynamicGradient(pUi, Panel, 16.0f, Reveal, Time);
+	Ui.Glass(Panel, 16.0f, EUiGlassSurface::PANEL, GlassOverride, Reveal);
+	DrawDynamicGradient(Ui, Panel, 16.0f, Reveal, Time);
 
-	CUIRect Header, Body, Footer;
-	Panel.HSplitTop(HEADER_HEIGHT, &Header, &Body);
-	Body.HSplitBottom(FOOTER_HEIGHT, &Body, &Footer);
+	SFeXRect Body = Panel;
+	const SFeXRect Header = Body.TakeTop(HEADER_HEIGHT);
+	const SFeXRect Footer = Body.TakeBottom(FOOTER_HEIGHT);
 
 	// ------------------------------------------------------------------ header
 	{
-		CUIRect Mark, Title, Subtitle, Search, CloseArea;
-		Header.Margin(16.0f, &Header);
-		Header.VSplitLeft(34.0f, &Mark, &Header);
-		Mark.h = 34.0f;
-		Mark.y = Header.y + (Header.h - Mark.h) * 0.5f;
-		Mark.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.92f * Reveal), IGraphics::CORNER_ALL, 9.0f);
-		pUi->DoLabel(&Mark, "F", 19.0f, TEXTALIGN_MC, GlassProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.98f * Reveal), ETextGlassStyle::LIQUID_GLASS));
+		SFeXRect HeaderInner = Header.Shrunk(14.0f, 0.0f);
+		const SFeXRect MarkBox = HeaderInner.TakeLeft(32.0f);
+		const SFeXRect Mark = MarkBox.Centered(32.0f, 32.0f);
+		Ui.Fill(Mark, ColorRGBA(Red().r, Red().g, Red().b, 0.92f * Reveal), 9.0f);
+		Ui.GlassText(Mark, "F", 19.0f, TEXTALIGN_MC, ColorRGBA(1.0f, 1.0f, 1.0f, 0.98f * Reveal), ETextGlassStyle::LIQUID_GLASS);
 
-		Header.VSplitLeft(10.0f, nullptr, &Header);
-		Header.VSplitRight(30.0f, &Header, &CloseArea);
-		Header.VSplitRight(220.0f, &Header, &Search);
-		Header.VSplitRight(10.0f, &Header, nullptr);
+		HeaderInner.TakeLeft(10.0f);
+		const SFeXRect CloseArea = HeaderInner.TakeRight(28.0f);
+		const SFeXRect Search = HeaderInner.TakeRight(200.0f);
+		HeaderInner.TakeRight(8.0f);
 
-		Title = Header;
-		Subtitle = Header;
-		Title.h = Header.h * 0.58f;
-		Subtitle.HSplitTop(Header.h * 0.58f, nullptr, &Subtitle);
-		pUi->DoLabel(&Title, "FeX ClickGUI", 15.0f, TEXTALIGN_ML, GlassProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.97f * Reveal), ETextGlassStyle::FROSTED_GLASS, 0.7f));
-		pUi->DoLabel(&Subtitle, Localize("Every FeX feature in one place"), 7.5f, TEXTALIGN_ML, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Reveal), Subtitle.w, true));
+		SFeXRect TitleBox = HeaderInner;
+		const SFeXRect Title = TitleBox.TakeTop(HeaderInner.h * 0.58f);
+		const SFeXRect Subtitle = TitleBox;
+		Ui.GlassText(Title, "FeX ClickGUI", 15.0f, TEXTALIGN_ML, ColorRGBA(1.0f, 1.0f, 1.0f, 0.97f * Reveal), ETextGlassStyle::FROSTED_GLASS, 0.7f);
+		Ui.Text(Subtitle, Localize("Every FeX feature in one place"), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Reveal), 7.5f, TEXTALIGN_ML, Subtitle.w, true));
 
-		CUIRect SearchBox = Search;
-		SearchBox.h = 28.0f;
-		SearchBox.y = Search.y + (Search.h - SearchBox.h) * 0.5f;
-		SearchBox.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f * Reveal), IGraphics::CORNER_ALL, 7.0f);
-		CUIRect Icon, Edit;
-		SearchBox.Margin(8.0f, &SearchBox);
-		SearchBox.VSplitLeft(12.0f, &Icon, &Edit);
-		SearchBox.VSplitLeft(6.0f, nullptr, &Edit);
-		pUi->RenderFeXFontIcon(Icon, FontIcon::MAGNIFYING_GLASS, 8.5f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Reveal));
+		const SFeXRect SearchBox = Search.Centered(Search.w, 26.0f);
+		Ui.Fill(SearchBox, ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f * Reveal), 7.0f);
+		SFeXRect SearchInner = SearchBox.Shrunk(7.0f, 0.0f);
+		const SFeXRect SearchIcon = SearchInner.TakeLeft(11.0f);
+		SearchInner.TakeLeft(5.0f);
+		Ui.Icon(SearchIcon, FontIcon::MAGNIFYING_GLASS, 8.5f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f * Reveal));
 		m_Search.SetEmptyText(Localize("Search modules"));
-		pUi->DoEditBox_Search(&m_Search, &Edit, 8.5f, false);
+		Ui.EditBox(&m_Search, SearchInner, 8.5f);
 
-		CUIRect CloseBox;
-		CloseBox.w = 22.0f;
-		CloseBox.h = 22.0f;
-		CloseBox.x = CloseArea.x + (CloseArea.w - CloseBox.w) * 0.5f;
-		CloseBox.y = CloseArea.y + (CloseArea.h - CloseBox.h) * 0.5f;
-		CloseBox.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, (pUi->HotItem() == &m_CloseButton ? 0.14f : 0.06f) * Reveal), IGraphics::CORNER_ALL, 6.0f);
-		pUi->RenderFeXFontIcon(CloseBox, FontIcon::XMARK, 9.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f * Reveal));
-		if(pUi->DoButtonLogic(&m_CloseButton, 0, &CloseBox, BUTTONFLAG_LEFT))
+		const SFeXRect CloseBox = CloseArea.Centered(22.0f, 22.0f);
+		Ui.Fill(CloseBox, ColorRGBA(1.0f, 1.0f, 1.0f, (Ui.HotItem() == &m_CloseButton ? 0.14f : 0.06f) * Reveal), 6.0f);
+		Ui.Icon(CloseBox, FontIcon::XMARK, 9.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f * Reveal));
+		if(Ui.Button(&m_CloseButton, CloseBox))
 			Close();
 	}
 
 	// -------------------------------------------------------------------- body
 	{
-		CUIRect Rail, Content;
-		Body.Margin(16.0f, &Body);
-		Body.VSplitLeft(RAIL_WIDTH, &Rail, &Content);
-		Body.VSplitLeft(18.0f, nullptr, &Content);
+		SFeXRect BodyInner = Body.Shrunk(14.0f, 0.0f);
+		const SFeXRect Rail = BodyInner.TakeLeft(RAIL_WIDTH);
+		BodyInner.TakeLeft(14.0f);
+		SFeXRect Content = BodyInner;
 
-		Rail.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.16f * Reveal), IGraphics::CORNER_ALL, 12.0f);
-		CUIRect RailInner = Rail;
-		RailInner.Margin(8.0f, &RailInner);
-		DoCategoryRail(pUi, RailInner, Reveal);
+		Ui.Fill(Rail, ColorRGBA(0.0f, 0.0f, 0.0f, 0.16f * Reveal), 12.0f);
+		DoCategoryRail(Ui, Rail.Shrunk(7.0f), Reveal);
 
 		// Content header: the selected category is itself collapsible, which is
 		// what makes the categories expandable and closeable.
 		const EFeXCategory Category = (EFeXCategory)m_SelectedCategory;
-		CUIRect CategoryHeader;
-		Content.HSplitTop(30.0f, &CategoryHeader, &Content);
-		Content.HSplitTop(6.0f, nullptr, &Content);
+		const SFeXRect CategoryHeader = Content.TakeTop(26.0f);
+		Content.TakeTop(6.0f);
 
-		CUIRect CategoryTitle, CategoryMeta, CategoryChevron;
-		CategoryHeader.VSplitRight(18.0f, &CategoryHeader, &CategoryChevron);
-		CategoryHeader.VSplitRight(80.0f, &CategoryTitle, &CategoryMeta);
-		pUi->DoLabel(&CategoryTitle, Localize(FeXModules::CategoryName(Category)), 14.0f, TEXTALIGN_ML, GlassProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Reveal), ETextGlassStyle::LIQUID_GLASS, 0.55f));
+		SFeXRect CategoryInner = CategoryHeader;
+		const SFeXRect CategoryChevron = CategoryInner.TakeRight(16.0f);
+		const SFeXRect CategoryMeta = CategoryInner.TakeRight(76.0f);
+		const SFeXRect CategoryTitle = CategoryInner;
+		Ui.GlassText(CategoryTitle, Localize(FeXModules::CategoryName(Category)), 14.0f, TEXTALIGN_ML, ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Reveal), ETextGlassStyle::LIQUID_GLASS, 0.55f);
 
 		char aCount[48];
 		str_format(aCount, sizeof(aCount), Localize("%d modules"), FeXModules::CountInCategory(Category));
-		pUi->DoLabel(&CategoryMeta, aCount, 8.0f, TEXTALIGN_MR, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f * Reveal)));
-
-		CUIRect CategoryArrow;
-		CategoryArrow.x = CategoryChevron.x;
-		CategoryArrow.y = CategoryChevron.y + (CategoryChevron.h - 10.0f) * 0.5f;
-		CategoryArrow.w = 10.0f;
-		CategoryArrow.h = 10.0f;
-		DrawChevron(pUi, CategoryArrow, m_aCategoryOpen[m_SelectedCategory], ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f * Reveal));
-		if(pUi->DoButtonLogic(&m_CategoryHeaderButton, 0, &CategoryHeader, BUTTONFLAG_LEFT))
+		Ui.Text(CategoryMeta, aCount, TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f * Reveal), 8.0f, TEXTALIGN_MR));
+		DrawChevron(Ui, SFeXRect(CategoryChevron.x + (CategoryChevron.w - 9.0f) * 0.5f, CategoryChevron.y + (CategoryChevron.h - 9.0f) * 0.5f, 9.0f, 9.0f), m_aCategoryOpen[m_SelectedCategory], ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f * Reveal));
+		if(Ui.Button(&m_CategoryHeaderButton, CategoryHeader))
 			m_aCategoryOpen[m_SelectedCategory] = !m_aCategoryOpen[m_SelectedCategory];
 
-		CScrollRegionParams ScrollParams;
-		ScrollParams.m_ScrollUnit = 44.0f;
-		ScrollParams.m_ScrollbarMargin = 3.0f;
-		ScrollParams.m_SliderMinSize = 26.0f;
-		ScrollParams.m_RailBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f);
-		ScrollParams.m_SliderColor = ColorRGBA(Red().r, Red().g, Red().b, 0.75f);
-		ScrollParams.m_SliderColorHover = ColorRGBA(Red().r, Red().g, Red().b, 0.95f);
-		ScrollParams.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f);
-		m_Scroll.Begin(&Content, &ScrollParams);
+		SFeXRect ScrollContent = Ui.BeginScroll(Content, 40.0f);
 		const bool Searching = !m_Search.IsEmpty();
 		bool AnyShown = false;
 		for(int i = 0; i < FeXModules::Count(); i++)
@@ -566,32 +504,31 @@ void CFeXClickGui::Render(CUi *pUi, const CUIRect &Screen)
 			{
 				if(!FeXModules::Matches(Module, m_Search.GetString()))
 					continue;
-				DoModule(pUi, m_Scroll, Content, Module, i, Reveal);
+				DoModule(Ui, ScrollContent, Module, i, Reveal);
 				AnyShown = true;
 				continue;
 			}
 			if(Module.m_Category != Category || !m_aCategoryOpen[m_SelectedCategory])
 				continue;
-			DoModule(pUi, m_Scroll, Content, Module, i, Reveal);
+			DoModule(Ui, ScrollContent, Module, i, Reveal);
 			AnyShown = true;
 		}
 
 		if(!AnyShown)
 		{
-			CUIRect Empty;
-			Content.HSplitTop(60.0f, &Empty, &Content);
-			if(m_Scroll.AddRect(Empty))
-				pUi->DoLabel(&Empty, Searching ? Localize("No module matches your search.") : Localize("This category is collapsed."), 9.0f, TEXTALIGN_MC, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.38f * Reveal)));
+			const SFeXRect Empty = ScrollContent.TakeTop(60.0f);
+			if(Ui.AddScrollItem(Empty))
+				Ui.Text(Empty, Searching ? Localize("No module matches your search.") : Localize("This category is collapsed."), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.38f * Reveal), 9.0f, TEXTALIGN_MC));
 		}
-		m_Scroll.End();
+		Ui.EndScroll();
 	}
 
 	// ------------------------------------------------------------------ footer
 	{
-		Footer.Margin(16.0f, &Footer);
-		CUIRect Hint, Path;
-		Footer.VSplitRight(250.0f, &Hint, &Path);
-		pUi->DoLabel(&Hint, Localize("F7 opens and closes the ClickGUI. Search filters every module."), 7.5f, TEXTALIGN_ML, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f * Reveal), Hint.w, true));
-		pUi->DoLabel(&Path, Localize("Saved to FeX/configs/settings_fex.cfg"), 7.5f, TEXTALIGN_MR, TextProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.28f * Reveal), Path.w, true));
+		SFeXRect FooterInner = Footer.Shrunk(14.0f, 0.0f);
+		const SFeXRect Path = FooterInner.TakeRight(250.0f);
+		const SFeXRect Hint = FooterInner;
+		Ui.Text(Hint, Localize("Right shift opens and closes the ClickGUI. Search filters every module."), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f * Reveal), 7.5f, TEXTALIGN_ML, Hint.w, true));
+		Ui.Text(Path, Localize("Saved to FeX/configs/settings_fex.cfg"), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.28f * Reveal), 7.5f, TEXTALIGN_MR, Path.w, true));
 	}
 }

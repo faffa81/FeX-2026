@@ -17,6 +17,7 @@
 #include <game/version.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -253,7 +254,7 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 		static CButtonContainer s_ClickGuiButton;
 		if(s_ScrollRegion.AddRect(Row))
 		{
-			if(Ui()->DoFeXButton(&s_ClickGuiButton, Row, FontIcon::LAYER_GROUP, Localize("Open the ClickGUI (F7)"), false, true, true, 9.0f))
+			if(Ui()->DoFeXButton(&s_ClickGuiButton, Row, FontIcon::LAYER_GROUP, Localize("Open the ClickGUI (Right shift)"), false, true, true, 9.0f))
 				m_ClickGui.Toggle();
 		}
 	}
@@ -483,6 +484,70 @@ void CMenus::RenderSettingsFeXTheme(CUIRect MainView)
 			static CButtonContainer s_ClickGuiDynamicsId;
 			if(DoFeXToggle(Ui(), &s_ClickGuiDynamicsId, Row, Localize("Animated red gradient"), &g_Config.m_FexClickGuiDynamics))
 				g_Config.m_FexClickGuiDynamics = g_Config.m_FexClickGuiDynamics ? 0 : 1;
+		}
+	}
+
+	Right.HSplitTop(8.0f, nullptr, &Right);
+	FeXSection(Ui(), &Right, Theme, Localize("CURSOR"), s_ScrollRegion);
+
+	{
+		CUIRect Row;
+		Right.HSplitTop(22.0f, &Row, &Right);
+		Right.HSplitTop(3.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			static CButtonContainer s_CursorStyleId;
+			if(DoFeXToggle(Ui(), &s_CursorStyleId, Row, Localize("FeX cursor (dot with a ring)"), &g_Config.m_FexCursor))
+				g_Config.m_FexCursor = g_Config.m_FexCursor ? 0 : 1;
+		}
+	}
+
+	{
+		CUIRect Row, Label, Slider;
+		Right.HSplitTop(22.0f, &Row, &Right);
+		Right.HSplitTop(3.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			Row.VSplitLeft(Row.w * 0.45f, &Label, &Slider);
+			Ui()->DoLabel(&Label, Localize("Cursor size"), 9.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_Text, Label.w));
+			static CButtonContainer s_CursorSizeId;
+			const float Value = Ui()->DoScrollbarH(&s_CursorSizeId, &Slider, (g_Config.m_FexCursorSize - 8) / 56.0f);
+			g_Config.m_FexCursorSize = std::clamp(8 + (int)std::lround(Value * 56.0f), 8, 64);
+		}
+	}
+
+	{
+		CUIRect Row;
+		Right.HSplitTop(24.0f, &Row, &Right);
+		Right.HSplitTop(3.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			static const unsigned s_aCursorColors[] = {0xFFFFFFFF, 0xFF3B30FF, 0xFF9500FF, 0x34C759FF, 0x32ADE6FF, 0xAF52DEFF};
+			static CButtonContainer s_aCursorColorButtons[6];
+			constexpr int NumColors = (int)(sizeof(s_aCursorColors) / sizeof(s_aCursorColors[0]));
+			const float Gap = 6.0f;
+			const float Width = (Row.w - Gap * (NumColors - 1)) / NumColors;
+			CUIRect Remaining = Row;
+			for(int i = 0; i < NumColors; i++)
+			{
+				CUIRect Swatch;
+				Remaining.VSplitLeft(Width, &Swatch, &Remaining);
+				if(i < NumColors - 1)
+					Remaining.VSplitLeft(Gap, nullptr, &Remaining);
+				Swatch.VMargin(2.0f, &Swatch);
+				if(g_Config.m_FexCursorColor == s_aCursorColors[i])
+				{
+					CUIRect Outline = Swatch;
+					Outline.x -= 2.0f;
+					Outline.y -= 2.0f;
+					Outline.w += 4.0f;
+					Outline.h += 4.0f;
+					Outline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f), IGraphics::CORNER_ALL, 6.0f);
+				}
+				Swatch.Draw(color_cast<ColorRGBA>(ColorHSLA(s_aCursorColors[i], true)), IGraphics::CORNER_ALL, 4.0f);
+				if(Ui()->DoButtonLogic(&s_aCursorColorButtons[i], 0, &Swatch, BUTTONFLAG_LEFT))
+					g_Config.m_FexCursorColor = s_aCursorColors[i];
+			}
 		}
 	}
 

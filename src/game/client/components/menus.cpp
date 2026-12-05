@@ -2362,7 +2362,9 @@ void CMenus::OnShutdown()
 
 bool CMenus::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 {
-	if(!m_MenuActive)
+	// While the ClickGUI is open in game it needs the mouse movement for its own
+	// cursor and hit-testing, not for aiming.
+	if(!m_MenuActive && !IsClickGuiOpen())
 		return false;
 
 	Ui()->ConvertMouseMove(&x, &y, CursorType);
@@ -2452,11 +2454,22 @@ void CMenus::OnRender()
 	// FeX ClickGUI: an overlay that also has to work while the menu is closed in
 	// game, so it is toggled before the inactive-menu early return below. The
 	// config variable is the single source of truth, so `fex_clickgui 1` from the
-	// console or a bind opens the panel exactly like F7 does.
+	// console or a bind opens the panel exactly like right shift does.
+	const bool ClickGuiWasOpen = m_ClickGui.IsOpen();
 	m_ClickGui.SyncConfig();
-	if(Input()->KeyPress(KEY_F7) && !GameClient()->m_GameConsole.IsActive() && !GameClient()->m_Chat.IsActive() && !Ui()->IsPopupOpen())
+	// Right shift is the default key, but while the search field is focused it
+	// has to stay a text modifier instead of closing the panel.
+	if(Input()->KeyPress(KEY_RSHIFT) && !m_ClickGui.SearchActive() && !GameClient()->m_GameConsole.IsActive() && !GameClient()->m_Chat.IsActive() && !Ui()->IsPopupOpen())
 		m_ClickGui.Toggle();
 	const bool ClickGuiOpen = m_ClickGui.IsOpen();
+
+	// Opening the panel in game takes the mouse away from the aim, where it has
+	// no visible position. Start it in the middle so the cursor is always seen.
+	if(ClickGuiOpen && !ClickGuiWasOpen && !IsActive())
+	{
+		const vec2 Mouse = Ui()->UpdatedMousePos();
+		Ui()->OnCursorMove(Graphics()->WindowWidth() * 0.5f - Mouse.x, Graphics()->WindowHeight() * 0.5f - Mouse.y);
+	}
 
 	if(!IsActive() && !ClickGuiOpen)
 	{
@@ -2486,13 +2499,16 @@ void CMenus::OnRender()
 		Render();
 
 	if(ClickGuiOpen)
-		m_ClickGui.Render(Ui(), *Ui()->Screen());
+		m_ClickGui.Render(Ui(), SFeXRect(*Ui()->Screen()));
 
 	if(IsActive() || ClickGuiOpen)
 	{
 		if(IsActive() && !ClickGuiOpen)
 			Ui()->RenderBackButton();
-		RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
+		if(ClickGuiOpen && g_Config.m_FexCursor != 0)
+			FeXDrawCursor(Ui());
+		else
+			RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);
 	}
 
 	// render debug information

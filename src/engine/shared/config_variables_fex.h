@@ -20,9 +20,12 @@ MACRO_CONFIG_STR(FexUpdaterRepo, fex_updater_repo, 64, "faffa81/FeX-2026", CFGFL
 
 // ClickGUI. The panel itself is not saved open: it always starts closed so a
 // crash inside the overlay can never lock the player out of the game.
-MACRO_CONFIG_INT(FexClickGui, fex_clickgui, 0, 0, 1, CFGFLAG_CLIENT, "Show the FeX ClickGUI overlay (F7)")
+MACRO_CONFIG_INT(FexClickGui, fex_clickgui, 0, 0, 1, CFGFLAG_CLIENT, "Show the FeX ClickGUI overlay (right shift)")
 MACRO_CONFIG_INT(FexClickGuiGlass, fex_clickgui_glass, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI surface: 0 liquid glass, 1 frosted glass, 2 solid")
 MACRO_CONFIG_INT(FexClickGuiDynamics, fex_clickgui_dynamics, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate the ClickGUI gradient and its opening motion")
+MACRO_CONFIG_INT(FexCursor, fex_cursor, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI cursor: 0 = default arrow, 1 = FeX dot with a ring")
+MACRO_CONFIG_COL(FexCursorColor, fex_cursor_color, 0xFFFFFFFF, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI cursor colour")
+MACRO_CONFIG_INT(FexCursorSize, fex_cursor_size, 22, 8, 64, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI cursor size")
 
 // FeX Fast input. The value is measured in game ticks instead of milliseconds:
 // FeX UI look and menu. This is the customization the ClickGUI deliberately

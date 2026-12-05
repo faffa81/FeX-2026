@@ -3,9 +3,8 @@
 #ifndef GAME_CLIENT_COMPONENTS_FEX_CLICKGUI_FEX_CLICKGUI_H
 #define GAME_CLIENT_COMPONENTS_FEX_CLICKGUI_FEX_CLICKGUI_H
 
+#include <game/client/components/fex/ui/fex_ui.h>
 #include <game/client/lineinput.h>
-#include <game/client/ui.h>
-#include <game/client/ui_scrollregion.h>
 
 #include "fex_modules.h"
 
@@ -17,9 +16,9 @@
  * running game, uses the same liquid/frosted glass surface as the rest of FeX
  * and paints its own red gradient, which is the default look.
  *
- * The panel is deliberately state-light: which category is open, which module
- * cards are expanded and the search text. Every value it shows lives in the
- * config, so nothing has to be synchronised back.
+ * Layout and widgets come from CFeXUi, FeX's own immediate-mode layer, so this
+ * screen never touches CUIRect or the shared menu helpers. Every value it shows
+ * lives in the config, so nothing has to be synchronised back.
  */
 class CFeXClickGui
 {
@@ -33,12 +32,12 @@ public:
 	void Close();
 
 	/** Renders the overlay. Call after the menu content has been drawn. */
-	void Render(CUi *pUi, const CUIRect &Screen);
+	void Render(CUi *pUi, const SFeXRect &Screen);
 
 private:
-	bool DoSettingRow(CUi *pUi, const CUIRect &Row, const SFeXSetting &Setting, int UniqueIndex);
-	void DoModule(CUi *pUi, CScrollRegion &Scroll, CUIRect &Content, const SFeXModule &Module, int ModuleIndex, float Alpha);
-	void DoCategoryRail(CUi *pUi, const CUIRect &Rail, float Alpha);
+	bool DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetting &Setting, int UniqueIndex);
+	void DoModule(CFeXUi &Ui, SFeXRect &Content, const SFeXModule &Module, int ModuleIndex, float Alpha);
+	void DoCategoryRail(CFeXUi &Ui, const SFeXRect &Rail, float Alpha);
 
 	bool m_Open = false;
 	bool m_Initialised = false;
@@ -47,7 +46,7 @@ private:
 	bool m_aModuleOpen[FeXModules::MAX_MODULES] = {};
 
 	CLineInputBuffered<48> m_Search;
-	CScrollRegion m_Scroll;
+	CFeXUi m_Ui;
 
 	// Stable ids. CButtonContainer only needs a unique address, so these arrays
 	// give every category, module header and setting row an identity that

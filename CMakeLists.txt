@@ -2788,6 +2788,8 @@ if(CLIENT)
     components/fex/clickgui/fex_clickgui.h
     components/fex/clickgui/fex_modules.cpp
     components/fex/clickgui/fex_modules.h
+    components/fex/ui/fex_ui.cpp
+    components/fex/ui/fex_ui.h
     components/fex/fastinput/fex_fastinput.cpp
     components/fex/fastinput/fex_fastinput.h
     components/fex/settings/settings_fex.cpp

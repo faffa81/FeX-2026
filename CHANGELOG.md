@@ -59,11 +59,14 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
   rises from the right, the news card follows the swing instead of jumping, and
   a small accent arc turns counter clockwise above the handover. One new
   `CSwing` curve drives all of it.
-- The FeX ClickGUI: one overlay for every FeX feature, opened and closed with F7
-  or from Settings → FeX. HUD, Gameplay and Visuals categories expand and
-  collapse, a search field filters every module, and the red gradient surface
-  drifts while it is open. It can use liquid glass, frosted glass or a solid
-  surface.
+- The FeX ClickGUI: one overlay for every FeX feature, opened and closed with
+  right shift or from Settings → FeX. HUD, Gameplay and Visuals categories
+  expand and collapse, a search field filters every module, and the red gradient
+  surface drifts while it is open. It can use liquid glass, frosted glass or a
+  solid surface, scales with the window instead of nearly filling it, and keeps
+  its cursor visible and moving while it is open.
+- Two ClickGUI cursors: the default arrow or a FeX dot with a ring, with its own
+  colour and size, picked in Settings → FeX → Theme.
 - FeX Fast input: input prediction measured in ticks instead of milliseconds.
   1.00 tick is the normal lead and every extra tick removes another tick of
   visible delay, with a smoothing slider, an automatic safety margin and an

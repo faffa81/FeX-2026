@@ -1,0 +1,242 @@
+#include "fex_ui.h"
+
+#include <base/color.h>
+#include <base/math.h>
+
+#include <engine/shared/config.h>
+
+#include <algorithm>
+#include <cmath>
+
+bool SFeXRect::Intersects(const SFeXRect &Other) const
+{
+	return x < Other.Right() && Right() > Other.x && y < Other.Bottom() && Bottom() > Other.y;
+}
+
+SFeXRect SFeXRect::Intersection(const SFeXRect &Other) const
+{
+	const float X = std::max(x, Other.x);
+	const float Y = std::max(y, Other.y);
+	const float R = std::min(Right(), Other.Right());
+	const float B = std::min(Bottom(), Other.Bottom());
+	return SFeXRect(X, Y, std::max(0.0f, R - X), std::max(0.0f, B - Y));
+}
+
+SFeXRect SFeXRect::Shrunk(float Horizontal, float Vertical) const
+{
+	return SFeXRect(x + Horizontal, y + Vertical, std::max(0.0f, w - 2.0f * Horizontal), std::max(0.0f, h - 2.0f * Vertical));
+}
+
+SFeXRect SFeXRect::Centered(float W, float H) const
+{
+	return SFeXRect(x + (w - W) * 0.5f, y + (h - H) * 0.5f, W, H);
+}
+
+SFeXRect SFeXRect::TakeTop(float Amount)
+{
+	Amount = std::clamp(Amount, 0.0f, std::max(0.0f, h));
+	const SFeXRect Slice(x, y, w, Amount);
+	y += Amount;
+	h -= Amount;
+	return Slice;
+}
+
+SFeXRect SFeXRect::TakeBottom(float Amount)
+{
+	Amount = std::clamp(Amount, 0.0f, std::max(0.0f, h));
+	h -= Amount;
+	return SFeXRect(x, y + h, w, Amount);
+}
+
+SFeXRect SFeXRect::TakeLeft(float Amount)
+{
+	Amount = std::clamp(Amount, 0.0f, std::max(0.0f, w));
+	const SFeXRect Slice(x, y, Amount, h);
+	x += Amount;
+	w -= Amount;
+	return Slice;
+}
+
+SFeXRect SFeXRect::TakeRight(float Amount)
+{
+	Amount = std::clamp(Amount, 0.0f, std::max(0.0f, w));
+	w -= Amount;
+	return SFeXRect(x + w, y, Amount, h);
+}
+
+void CFeXUi::Fill(const SFeXRect &Rect, ColorRGBA Color, float Rounding, int Corners)
+{
+	if(!Rect.Valid() || Color.a <= 0.0f)
+		return;
+	CUIRect Native = Rect;
+	Native.Draw(Color, Corners, Rounding);
+}
+
+void CFeXUi::Glass(const SFeXRect &Rect, float Rounding, EUiGlassSurface Surface, int ThemeOverride, float Opacity)
+{
+	if(!Rect.Valid())
+		return;
+	CUIRect Native = Rect;
+	m_pUi->RenderFeXGlass(Native, Rounding, Surface, false, ThemeOverride, Opacity);
+}
+
+void CFeXUi::Text(const SFeXRect &Rect, const char *pText, const SFeXText &Style)
+{
+	if(!Rect.Valid() || pText == nullptr || pText[0] == '\0')
+		return;
+	SLabelProperties Props;
+	Props.SetColor(Style.Color);
+	Props.m_GlassStyle = Style.Glass;
+	Props.m_GlassStrength = Style.GlassStrength;
+	if(Style.MaxWidth > 0.0f)
+	{
+		Props.m_MaxWidth = Style.MaxWidth;
+		Props.m_EnableWidthCheck = false;
+		Props.m_EllipsisAtEnd = Style.Ellipsis;
+	}
+	CUIRect Native = Rect;
+	m_pUi->DoLabel(&Native, pText, Style.Size, Style.Align, Props);
+}
+
+void CFeXUi::Text(const SFeXRect &Rect, const char *pText, float Size, int Align, ColorRGBA Color)
+{
+	SFeXText Style;
+	Style.Size = Size;
+	Style.Align = Align;
+	Style.Color = Color;
+	Text(Rect, pText, Style);
+}
+
+void CFeXUi::GlassText(const SFeXRect &Rect, const char *pText, float Size, int Align, ColorRGBA Color, ETextGlassStyle GlassStyle, float Strength)
+{
+	SFeXText Style;
+	Style.Size = Size;
+	Style.Align = Align;
+	Style.Color = Color;
+	Style.Glass = GlassStyle;
+	Style.GlassStrength = Strength;
+	Text(Rect, pText, Style);
+}
+
+void CFeXUi::Icon(const SFeXRect &Rect, const char *pIcon, float Size, ColorRGBA Color)
+{
+	if(!Rect.Valid() || pIcon == nullptr)
+		return;
+	CUIRect Native = Rect;
+	m_pUi->RenderFeXFontIcon(Native, pIcon, Size, Color);
+}
+
+void CFeXUi::Toggle(const SFeXRect &Track, float Selected, float Hover, float Alpha)
+{
+	if(!Track.Valid())
+		return;
+	CUIRect Native = Track;
+	m_pUi->RenderFeXToggle(Native, Selected, Hover, Alpha);
+}
+
+void CFeXUi::Clip(const SFeXRect &Rect)
+{
+	CUIRect Native = Rect;
+	m_pUi->ClipEnable(&Native);
+}
+
+void CFeXUi::Unclip()
+{
+	m_pUi->ClipDisable();
+}
+
+bool CFeXUi::Button(const void *pId, const SFeXRect &Rect, unsigned Flags)
+{
+	if(!Rect.Valid())
+		return false;
+	CUIRect Native = Rect;
+	return m_pUi->DoButtonLogic(pId, 0, &Native, Flags) != 0;
+}
+
+bool CFeXUi::MouseInside(const SFeXRect &Rect) const
+{
+	return Rect.Inside(m_pUi->MousePos());
+}
+
+bool CFeXUi::MouseHovered(const SFeXRect &Rect) const
+{
+	CUIRect Native = Rect;
+	return m_pUi->MouseHovered(&Native);
+}
+
+bool CFeXUi::EditBox(CLineInput *pLineInput, const SFeXRect &Rect, float FontSize, bool HotkeyEnabled)
+{
+	if(!Rect.Valid())
+		return false;
+	CUIRect Native = Rect;
+	return m_pUi->DoEditBox_Search(pLineInput, &Native, FontSize, HotkeyEnabled);
+}
+
+SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
+{
+	CUIRect Native = Area;
+	CScrollRegionParams Params;
+	Params.m_ScrollUnit = ScrollUnit;
+	Params.m_ScrollbarMargin = 3.0f;
+	Params.m_SliderMinSize = 26.0f;
+	Params.m_RailBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f);
+	Params.m_SliderColor = ColorRGBA(0.91f, 0.16f, 0.22f, 0.75f);
+	Params.m_SliderColorHover = ColorRGBA(0.91f, 0.16f, 0.22f, 0.95f);
+	Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f);
+	m_Scroll.Begin(&Native, &Params);
+	return SFeXRect(Native);
+}
+
+bool CFeXUi::AddScrollItem(const SFeXRect &Rect)
+{
+	CUIRect Native = Rect;
+	return m_Scroll.AddRect(Native);
+}
+
+void CFeXUi::EndScroll()
+{
+	m_Scroll.End();
+}
+
+void FeXDrawCursor(CUi *pUi)
+{
+	if(pUi == nullptr || g_Config.m_FexCursor == 0)
+		return;
+
+	IGraphics *pGraphics = pUi->Graphics();
+	const vec2 Pos = pUi->MousePos();
+	const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_FexCursorColor, true));
+	const float Size = std::clamp((float)g_Config.m_FexCursorSize, 8.0f, 64.0f);
+	const float Outer = Size * 0.5f;
+	const float Thickness = std::max(1.5f, Size * 0.085f);
+	const float Inner = std::max(1.0f, Outer - Thickness);
+
+	// The ring is built from freeform quads instead of a texture, so it stays
+	// crisp at every UI scale and needs no extra asset.
+	pGraphics->TextureClear();
+	pGraphics->QuadsBegin();
+	pGraphics->SetColor(Color.r, Color.g, Color.b, Color.a);
+	constexpr int Segments = 40;
+	constexpr float TwoPi = 6.28318530718f;
+	for(int i = 0; i < Segments; i++)
+	{
+		const float A0 = (float)i / (float)Segments * TwoPi;
+		const float A1 = (float)(i + 1) / (float)Segments * TwoPi;
+		const IGraphics::CFreeformItem Segment(
+			Pos.x + std::cos(A0) * Outer, Pos.y + std::sin(A0) * Outer,
+			Pos.x + std::cos(A1) * Outer, Pos.y + std::sin(A1) * Outer,
+			Pos.x + std::cos(A0) * Inner, Pos.y + std::sin(A0) * Inner,
+			Pos.x + std::cos(A1) * Inner, Pos.y + std::sin(A1) * Inner);
+		pGraphics->QuadsDrawFreeform(&Segment, 1);
+	}
+	pGraphics->QuadsEnd();
+
+	// The dot marks the exact click point.
+	const float DotSize = std::max(2.0f, Size * 0.22f);
+	CUIRect Dot;
+	Dot.x = Pos.x - DotSize * 0.5f;
+	Dot.y = Pos.y - DotSize * 0.5f;
+	Dot.w = DotSize;
+	Dot.h = DotSize;
+	Dot.Draw(Color, IGraphics::CORNER_ALL, DotSize * 0.5f);
+}
