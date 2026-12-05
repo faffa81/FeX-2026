@@ -102,6 +102,7 @@ protected:
 	float m_LocalTime = 0.0f;
 	float m_GlobalTime = 0.0f;
 	float m_RenderFrameTime = 0.0001f;
+	float m_RenderFrameTimeSmoothed = 0.0001f;
 	float m_FrameTimeAverage = 0.0001f;
 
 	TLoadingCallback m_LoadingCallback = nullptr;
@@ -207,6 +208,12 @@ public:
 	 * Duration in seconds of the previous render cycle.
 	 */
 	float RenderFrameTime() const { return m_RenderFrameTime; }
+	/**
+	 * Render frame time with short interruptions filtered out. Use this for
+	 * anything that advances by the time since the previous frame, such as menu
+	 * animation clocks; the raw value is right for measurement and diagnostics.
+	 */
+	float RenderFrameTimeSmoothed() const { return m_RenderFrameTimeSmoothed; }
 	/**
 	 * Exponentially weighted average of frame times.
 	 */

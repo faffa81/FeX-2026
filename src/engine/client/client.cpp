@@ -3553,6 +3553,11 @@ void CClient::Run()
 				}
 
 				m_FrameTimeAverage = m_FrameTimeAverage * 0.9f + m_RenderFrameTime * 0.1f;
+				// Menu animations advance by this value once per rendered frame. An
+				// unsmoothed interval spikes whenever the server loop is late, and the
+				// motion driver clamps each step to 0.1 s, so a few spikes would eat
+				// almost the whole curve of a short tween.
+				m_RenderFrameTimeSmoothed = m_RenderFrameTimeSmoothed * 0.6f + m_RenderFrameTime * 0.4f;
 
 				if(GfxRefreshRate)
 					NextRenderTime = std::max(NextRenderTime + time_freq() / GfxRefreshRate, Now);

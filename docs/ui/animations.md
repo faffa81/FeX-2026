@@ -64,9 +64,13 @@ rows, with a dark underlay, so no button or unfolding page covers them. The rail
 search field filters every page by localized name and a small English keyword
 list.
 
-The main-menu cards and the edit menu use clipped eased reveals: the right rail
-unfolds from the top, and opening or closing the editor crossfades the two
-clipped regions. Buttons are solid and draw no glass pass or drop shadow, so a
+The main-menu cards and the edit menu hand over with a light swing. One `CSwing`
+value (`CAnimations::CardsSwing`) carries the turn: the leaving panel rotates up
+and out to the left, the arriving one rises from the right, and both use the
+same eased curve so they stay exactly apart; the news card offsets itself by the
+room the editor takes, so it follows the swing rather than jumping when the rail
+is measured again. A small accent arc, its dot running from twelve o'clock
+counter clockwise to six, marks the handover. Reduced motion snaps the turn. Buttons are solid and draw no glass pass or drop shadow, so a
 dark menu-map sample cannot leave a black band under them; cards keep the glass
 pass and controls use a lit edge and inset fill.
 

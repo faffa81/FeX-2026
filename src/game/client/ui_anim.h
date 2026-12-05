@@ -172,6 +172,31 @@ private:
 };
 
 /**
+ * A short rotation for panels that hand over to each other. The arc eases with
+ * the same graph as every other tween, so a panel leaving and the panel taking
+ * its place can share one value and stay exactly apart.
+ */
+class CSwing
+{
+public:
+	void SetPreset(UiAnim::ESpringPreset Preset);
+	void SetTarget(float Target);
+	void Snap(float Value);
+	void Update(float Dt);
+
+	float Value() const { return m_Value; }
+	bool IsSettled() const { return m_Settled; }
+
+private:
+	UiAnim::ESpringPreset m_Preset = UiAnim::ESpringPreset::GEL;
+	float m_From = 0.0f;
+	float m_To = 0.0f;
+	float m_Value = 0.0f;
+	float m_Elapsed = 0.0f;
+	bool m_Settled = true;
+};
+
+/**
  * The only animation driver. Call Update() once per frame from
  * CGameClient::OnUpdate(); render code only changes targets.
  *
@@ -185,6 +210,14 @@ public:
 	static CAnimations &Get();
 
 	static CAnimator &Animator(const void *pId);
+	/**
+	 * The main-menu card handover. 0 shows the dashboard cards, 1 shows the menu
+	 * editor; the leaving panel swings out to the left while the arriving one
+	 * swings in from the right. The value lives here so the renderer may retarget
+	 * it any number of times per frame, and it snaps when motion is off or
+	 * reduced.
+	 */
+	static CSwing &CardsSwing(float Target);
 	static void Reset(const void *pId, float Reveal = 0.0f);
 	static void SetSpring(CSpring &Spring, float Target, UiAnim::ESpringPreset Preset, bool OpacityOnly = false);
 
@@ -210,6 +243,8 @@ private:
 	};
 
 	std::unordered_map<uintptr_t, SEntry> m_Entries;
+	CSwing m_CardsSwing;
+	float m_CardsSwingTo = 0.0f;
 	uint64_t m_Tick = 0;
 };
 

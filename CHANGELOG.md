@@ -34,8 +34,11 @@ Versions use year-based versioning (`YEAR.RELEASE[.PATCH]`), starting at 2026.1.
 - The real FeX app icon and version in the top-left corner. The player card
   renders the actual skin, with its eyes following the cursor, and Join Discord
   opens the FeX invite.
-- The dashboard cards and the edit menu unfold from the top with clipped eased
-  reveals instead of snapping between states.
+- The dashboard cards and the edit menu turn over like a light swing: the
+  leaving panel rotates up and out to the left while the one taking its place
+  rises from the right, the news card follows the swing instead of jumping, and
+  a small accent arc turns counter clockwise above the handover. One new
+  `CSwing` curve drives all of it.
 
 ### Changed
 

@@ -172,6 +172,35 @@ TEST(UiAnim, MotionProfilesAreInstant)
 	EXPECT_GT(CAnimations::ActiveCount(), 0);
 }
 
+TEST(UiAnim, CardsSwingHandsOverWithTheSharedCurve)
+{
+	g_Config.m_FexUiAnimations = 1;
+	g_Config.m_FexUiMotion = 2;
+	g_Config.m_FexUiAnimSpeed = 100;
+	CAnimations::ResetForTests();
+
+	// The value lives inside the registry, and other tests reset it, so re-fetch
+	// it for every read while requesting the target the way the menu renderer
+	// does: once per frame.
+	EXPECT_FLOAT_EQ(CAnimations::CardsSwing(1.0f).Value(), 0.0f);
+	// The menu retargets every frame; the running arc must not restart.
+	for(int i = 0; i < 30; ++i)
+	{
+		CAnimations::CardsSwing(1.0f);
+		CAnimations::Get().Update(1.0f / 60.0f);
+	}
+	// Render code retargets every frame; the running arc must not restart, so
+	// half a second of frames has to finish the handover.
+	EXPECT_TRUE(CAnimations::CardsSwing(1.0f).IsSettled());
+	EXPECT_FLOAT_EQ(CAnimations::CardsSwing(1.0f).Value(), 1.0f);
+
+	// Reduced motion hands over immediately instead of swinging.
+	g_Config.m_FexUiMotion = 1;
+	CAnimations::CardsSwing(0.0f);
+	EXPECT_FLOAT_EQ(CAnimations::CardsSwing(0.0f).Value(), 0.0f);
+	g_Config.m_FexUiMotion = 2;
+}
+
 TEST(UiAnim, AnimatorRegistryReturnsToZero)
 {
 	g_Config.m_FexUiAnimations = 1;

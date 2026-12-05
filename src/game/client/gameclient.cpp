@@ -804,11 +804,10 @@ void CGameClient::UpdatePositions()
 void CGameClient::OnRender()
 {
 	// One motion clock for every FeX surface, advanced exactly once per rendered
-	// frame with the time that actually elapsed since the previous one. Driving
-	// it from OnUpdate fed it the render interval but ran it at the update rate,
-	// so whenever the two rates differed every tween finished proportionally
-	// early and only survived for a frame or two.
-	CAnimations::Get().Update(Client()->RenderFrameTime());
+	// frame. The driver runs here rather than in OnUpdate, which runs at the
+	// update rate, and it is fed the smoothed interval: a single late frame would
+	// otherwise be clamped to 0.1 s and could swallow most of a short tween.
+	CAnimations::Get().Update(Client()->RenderFrameTimeSmoothed());
 
 	const ColorRGBA ClearColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClOverlayEntities ? g_Config.m_ClBackgroundEntitiesColor : g_Config.m_ClBackgroundColor));
 	Graphics()->Clear(ClearColor.r, ClearColor.g, ClearColor.b);

@@ -151,10 +151,70 @@ bool CAnimator::IsSettled() const
 	       m_Reveal.IsSettled() && m_Pop.IsSettled();
 }
 
+void CSwing::SetPreset(UiAnim::ESpringPreset Preset)
+{
+	m_Preset = Preset;
+}
+
+void CSwing::SetTarget(float Target)
+{
+	// std::absolute only truncates to an integer, so compare the floats directly:
+	// otherwise a retarget to the same whole value restarts the arc every frame.
+	if(m_To == Target && !m_Settled)
+		return;
+	if(m_Settled && std::fabs(Target - m_To) <= UiAnim::SETTLE_EPSILON)
+		return;
+	m_From = m_Value;
+	m_To = Target;
+	m_Elapsed = 0.0f;
+	m_Settled = false;
+}
+
+void CSwing::Snap(float Value)
+{
+	m_From = Value;
+	m_To = Value;
+	m_Value = Value;
+	m_Elapsed = 0.0f;
+	m_Settled = true;
+}
+
+void CSwing::Update(float Dt)
+{
+	if(m_Settled || Dt <= 0.0f)
+		return;
+	// Same integration as CSpring::Update: one update is one frame. Elapsed time
+	// accumulates unclamped so any frame rate samples the same curve; only the
+	// step itself is bounded, so a huge handed-in delta cannot jump the arc.
+	m_Elapsed += std::min(Dt, 0.25f);
+	const float Progress = std::clamp(m_Elapsed / std::max(0.001f, UiAnim::Preset(m_Preset).m_Duration), 0.0f, 1.0f);
+	const float Eased = Progress * Progress * (3.0f - 2.0f * Progress);
+	m_Value = m_From + (m_To - m_From) * Eased;
+	if(Progress >= 1.0f)
+	{
+		m_Value = m_To;
+		m_Settled = true;
+	}
+}
+
 CAnimations &CAnimations::Get()
 {
 	static CAnimations s_Animations;
 	return s_Animations;
+}
+
+CSwing &CAnimations::CardsSwing(float Target)
+{
+	CAnimations &Manager = Get();
+	Manager.m_CardsSwingTo = Target;
+	Manager.m_CardsSwing.SetPreset(UiAnim::ESpringPreset::GEL);
+	// Motion off or reduced hands over at once. When motion is on, the swing is
+	// only retargeted: snapping a running swing each frame kept restarting it.
+	if(!Enabled() || Off() || ReducedMotion())
+		Manager.m_CardsSwing.Snap(Target);
+	else
+		Manager.m_CardsSwing.SetTarget(Target);
+	return Manager.m_CardsSwing;
 }
 
 CAnimator &CAnimations::Animator(const void *pId)
@@ -213,6 +273,7 @@ void CAnimations::Update(float Dt)
 				Entry.m_Animator.m_Select.Snap(Entry.m_Animator.m_Select.Target()),
 				Entry.m_Animator.m_Reveal.Snap(Entry.m_Animator.m_Reveal.Target()),
 				Entry.m_Animator.m_Pop.Snap(Entry.m_Animator.m_Pop.Target());
+		Manager.m_CardsSwing.Snap(Manager.m_CardsSwingTo);
 		return;
 	}
 
@@ -227,6 +288,7 @@ void CAnimations::Update(float Dt)
 		Animator.m_Reveal.Update(ClampedDt, Speed);
 		Animator.m_Pop.Update(ClampedDt, Speed);
 	}
+	Manager.m_CardsSwing.Update(ClampedDt * Speed);
 
 	// Keep the map bounded without walking it every frame. Menu ids are stable,
 	// so evicting an old entry only means its next entrance starts from rest.
@@ -261,5 +323,7 @@ int CAnimations::TotalCount()
 void CAnimations::ResetForTests()
 {
 	Get().m_Entries.clear();
+	Get().m_CardsSwing.Snap(0.0f);
+	Get().m_CardsSwingTo = 0.0f;
 	Get().m_Tick = 0;
 }

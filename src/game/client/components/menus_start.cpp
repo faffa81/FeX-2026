@@ -317,6 +317,56 @@ bool CMenusStart::DoEditToggle(const void *pId, const CUIRect &Rect, const char 
 	return Ui()->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
 }
 
+namespace
+{
+	/**
+	 * Draws the turn: a soft accent crescent whose dot runs around a small circle
+	 * above the band where the dashboard cards and the editor trade places. The
+	 * dot leaves the twelve o'clock mark and travels counter clockwise to six
+	 * o'clock, so the handover reads as one swing. It sits over the right rail
+	 * only, where the outgoing card has already dropped out of the pointer's way.
+	 */
+	void DrawCardTurnArc(CUi *pUi, IGraphics *pGraphics, float CenterX, float CenterY, float Radius, float Turn)
+	{
+		if(Radius < 2.0f || Turn <= 0.001f || Turn >= 0.999f)
+			return;
+
+		const float Eased = Turn * Turn * (3.0f - 2.0f * Turn);
+		const float Travel = 3.14159265f * Eased;
+		const float HeadAngle = 1.57079633f + Travel;
+		const float TailAngle = HeadAngle + 0.9f;
+		const float Alpha = 0.85f * (1.0f - absolute(Turn * 2.0f - 1.0f));
+		const ColorRGBA Head = AccentColor().WithAlpha(Alpha);
+		const ColorRGBA Tail = AccentColor().WithAlpha(0.0f);
+
+		pUi->MapScreen();
+		pGraphics->TextureClear();
+		pGraphics->TrianglesBegin();
+		// A trail behind the head: the strip is thick and bright at the head and
+		// fades out along the arc, which reads as one rotating sweep.
+		constexpr int Segments = 12;
+		for(int Segment = 0; Segment < Segments; ++Segment)
+		{
+			const float T0 = (float)Segment / (float)Segments;
+			const float T1 = (float)(Segment + 1) / (float)Segments;
+			const float A0 = HeadAngle + (TailAngle - HeadAngle) * T0;
+			const float A1 = HeadAngle + (TailAngle - HeadAngle) * T1;
+			const float W0 = Radius * (0.35f + 0.55f * (1.0f - T0));
+			const float W1 = Radius * (0.35f + 0.55f * (1.0f - T1));
+			const vec2 P0(CenterX + std::cos(A0) * Radius, CenterY - std::sin(A0) * Radius);
+			const vec2 P1(CenterX + std::cos(A1) * Radius, CenterY - std::sin(A1) * Radius);
+			const vec2 U0(P0.x - CenterX, P0.y - CenterY);
+			const vec2 U1(P1.x - CenterX, P1.y - CenterY);
+			const vec2 N0 = normalize(U0) * W0;
+			const vec2 N1 = normalize(U1) * W1;
+			IGraphics::CFreeformItem Item(P0.x - N0.x, P0.y - N0.y, P1.x - N1.x, P1.y - N1.y, P0.x + N0.x, P0.y + N0.y, P1.x + N1.x, P1.y + N1.y);
+			pGraphics->SetColor4(Head, Head, Tail, Tail);
+			pGraphics->QuadsDrawFreeform(&Item, 1);
+		}
+		pGraphics->TrianglesEnd();
+	}
+} // namespace
+
 void CMenusStart::RenderMenuEditor(CUIRect Rect)
 {
 	Ui()->RenderFeXCard(Rect);
@@ -595,32 +645,32 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		CUiWidgets::Clock(Ui(), Clock, g_Config.m_UiWidgetClockTheme);
 	}
 
-	// Both the dashboard cards and the editor unfold from the top with a clipped
-	// reveal instead of swapping instantly. The two clips crossfade, so opening
-	// and closing the edit menu feel like one continuous motion.
+	// The dashboard cards and the editor take turns in the right rail, turning
+	// over like a light swing: whatever leaves rotates up and out to the left,
+	// what arrives comes up from below on the right, and the news card follows
+	// the swing instead of jumping when the rail is measured again. Every card
+	// reads the one swing value, so they stay exactly apart and a half-finished
+	// turn reverses smoothly.
 	const CUIRect RevealArea = Cursor;
-	const bool Instant = CAnimations::Off() || CAnimations::ReducedMotion();
-	static const int s_CardsRevealAnimId = 5;
-	static const int s_EditorRevealAnimId = 6;
-	CAnimator &CardsAnimator = CAnimations::Animator(&s_CardsRevealAnimId);
-	CardsAnimator.Reveal(m_EditMenu ? 0.0f : 1.0f);
-	CAnimator &EditorAnimator = CAnimations::Animator(&s_EditorRevealAnimId);
-	EditorAnimator.Reveal(m_EditMenu ? 1.0f : 0.0f);
-	const float CardsReveal = Instant ? (m_EditMenu ? 0.0f : 1.0f) : std::clamp(CardsAnimator.RevealValue(), 0.0f, 1.0f);
-	const float EditorReveal = Instant ? (m_EditMenu ? 1.0f : 0.0f) : std::clamp(EditorAnimator.RevealValue(), 0.0f, 1.0f);
-	auto RevealEase = [](float Value) {
-		const float T = std::clamp(Value, 0.0f, 1.0f);
-		return 1.0f - (1.0f - T) * (1.0f - T) * (1.0f - T);
-	};
+	CSwing &Swing = CAnimations::CardsSwing(m_EditMenu ? 1.0f : 0.0f);
+	const float Turn = Swing.Value();
+	const float CardsPosition = std::clamp(1.0f - Turn, 0.0f, 1.0f);
+	const float EditorPosition = std::clamp(Turn, 0.0f, 1.0f);
+	// How much room the editor takes; the dashboard cards above it travel up by
+	// this after the turn, which keeps the news card where it is laid out.
+	const float EditorHeight = std::max(0.0f, RevealArea.h - 96.0f - CARD_GAP);
+	const float Shift = EditorHeight * EditorPosition;
+	const float LayoutShift = EditorHeight - Shift;
 
-	if(CardsReveal > 0.001f)
+	if(CardsPosition > 0.001f)
 	{
 		CUIRect Clip = RevealArea;
-		Clip.h *= RevealEase(CardsReveal);
+		Clip.h *= CardsPosition;
 		Ui()->ClipEnable(&Clip);
 		if(g_Config.m_UiMenuWidgets & WIDGET_PLAY)
 		{
 			CUIRect PlayCard = TakeTop(&Cursor, 118.0f);
+			PlayCard.y -= LayoutShift;
 			Ui()->RenderFeXCard(PlayCard, 13.0f);
 			CUIRect PlayInner;
 			PlayCard.Margin(12.0f, &PlayInner);
@@ -653,6 +703,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		if(g_Config.m_UiMenuWidgets & WIDGET_NEWS)
 		{
 			CUIRect NewsCard = TakeTop(&Cursor, std::clamp(Cursor.h, 0.0f, 48.0f));
+			NewsCard.y -= Shift;
 			Ui()->RenderFeXCard(NewsCard, 13.0f);
 			CUIRect NewsInner;
 			NewsCard.Margin(11.0f, &NewsInner);
@@ -676,14 +727,20 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Ui()->ClipDisable();
 	}
 
-	if(EditorReveal > 0.001f)
+	if(EditorPosition > 0.001f)
 	{
 		CUIRect Clip = RevealArea;
-		Clip.h *= RevealEase(EditorReveal);
+		Clip.h *= EditorPosition;
 		Ui()->ClipEnable(&Clip);
 		RenderMenuEditor(RevealArea);
 		Ui()->ClipDisable();
 	}
+
+	// The turn itself: the arc sits just above the band where the two panels hand
+	// over, its dot running from the clock's twelve around to six. The cards have
+	// already moved by the same eased value, so both read as one swing.
+	if(Turn > 0.001f && Turn < 0.999f)
+		DrawCardTurnArc(Ui(), Graphics(), RevealArea.x + RevealArea.w - 14.0f, RevealArea.y + 96.0f + CARD_GAP - 9.0f, 6.0f, Turn);
 
 	// Center: deliberately empty. The background scene is the content.
 	(void)Center;
