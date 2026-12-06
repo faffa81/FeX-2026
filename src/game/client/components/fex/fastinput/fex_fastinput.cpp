@@ -1,3 +1,5 @@
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
+
 #include "fex_fastinput.h"
 
 #include <base/time.h>

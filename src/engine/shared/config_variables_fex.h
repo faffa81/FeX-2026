@@ -1,3 +1,5 @@
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
+
 // FeX-only config variables. Included from config_includes.h under the FEX
 // config domain, so everything here is saved to FeX/configs/settings_fex.cfg
 // instead of mixing into the DDNet or TClient settings.

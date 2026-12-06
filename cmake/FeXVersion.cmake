@@ -1,3 +1,5 @@
+# Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
+
 # FeX calendar versioning.
 #
 # The version lives in the VERSION file at the repository root so the build

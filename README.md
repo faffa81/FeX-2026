@@ -24,6 +24,16 @@ Thanks to tela for the logo design, and solly for svg <3
 [Discord](https://discord.gg/BgPSapKRkZ)
 [Website](https://tclient.app)
 
+### License & Attribution
+
+FeX is an independent, unofficial modification of [DDraceNetwork (DDNet)](https://github.com/ddnet/ddnet) and is not affiliated with or endorsed by the official DDNet team.
+
+- Upstream DDNet and Teeworlds code and assets remain under their respective original licenses: zlib/libpng for the code ([`license.txt`](license.txt)), CC-BY-SA 3.0 for maps, skins, assets and language files, and GPL where a bundled third-party component states it.
+- All new custom code and features in FeX are open source under the zlib/libpng license, see [`LICENSE_CUSTOM.md`](LICENSE_CUSTOM.md).
+- The upstream DDNet repository is <https://github.com/ddnet/ddnet>.
+
+FeX is forked from [Tater Client (TClient)](https://github.com/TaterClient/TClient), which is a DDNet fork and keeps the same zlib/libpng license. The FeX logo is artwork by tela with SVG by solly and is not covered by the code license. Release archives bundle `license.txt`, `LICENSE_CUSTOM.md`, `README.md` and `data/`.
+
 ### Installation
 
 * FeX releases are not published yet; build from source for now

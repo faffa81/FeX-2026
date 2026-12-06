@@ -1,3 +1,5 @@
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
+
 #include <base/mem.h>
 #include <base/str.h>
 
