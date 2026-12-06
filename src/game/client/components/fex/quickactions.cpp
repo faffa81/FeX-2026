@@ -8,6 +8,7 @@
 #include <base/time.h>
 
 #include <engine/graphics.h>
+#include <engine/map.h>
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
 
@@ -629,7 +630,8 @@ bool CQuickActions::RunAction(int Index, bool Simulate, std::string *pOut)
 	const int LocalId = GameClient()->m_Snap.m_LocalClientId;
 	Context.m_pName = LocalId >= 0 ? GameClient()->m_aClients[LocalId].m_aName : g_Config.m_PlayerName;
 	Context.m_pClan = LocalId >= 0 ? GameClient()->m_aClients[LocalId].m_aClan : g_Config.m_PlayerClan;
-	Context.m_pMap = GameClient()->Map()->BaseName();
+	const IMap *pMap = GameClient()->Map();
+	Context.m_pMap = pMap && pMap->IsLoaded() ? pMap->BaseName() : "";
 	Context.m_Team = GameClient()->m_Snap.m_pLocalInfo ? GameClient()->m_Snap.m_pLocalInfo->m_Team : -1;
 	Context.m_NumPlayers = GameClient()->m_Snap.m_NumPlayers;
 
