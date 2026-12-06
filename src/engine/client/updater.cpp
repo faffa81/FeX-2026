@@ -67,6 +67,9 @@ CUpdaterVersionTask::CUpdaterVersionTask(CUpdater *pUpdater) :
 	m_pHttpRequest = CreateHttpRequest(aUrl);
 	m_pHttpRequest->WriteToMemory();
 	m_pHttpRequest->HeaderString("Accept", "application/vnd.github+json");
+	// A missing release is a normal answer from this endpoint (404), not a
+	// transport failure. Keep the status code so it can be handled quietly.
+	m_pHttpRequest->FailOnErrorStatus(false);
 	m_pHttpRequest->Timeout(CTimeout{4000, 0, 500, 5});
 	m_pHttpRequest->SetProgressCallback(this);
 }
@@ -465,6 +468,17 @@ void CUpdater::OnVersionResponse(EHttpState State)
 	char aVersion[64] = "";
 	if(State == EHttpState::DONE && pTask)
 	{
+		if(pTask->HttpRequest()->StatusCode() == 404)
+		{
+			log_info("updater", "No GitHub release published for '%s' yet", g_Config.m_FexUpdaterRepo);
+			m_aLatestVersion[0] = '\0';
+			if(m_PendingUpdate)
+			{
+				m_PendingUpdate = false;
+				SetCurrentState(IUpdater::CLEAN);
+			}
+			return;
+		}
 		const json_value *pJson = pTask->HttpRequest()->ResultJson();
 		const json_value *pTag = pJson && pJson->type == json_object ? json_object_get(pJson, "tag_name") : nullptr;
 		if(pTag && pTag->type == json_string)
