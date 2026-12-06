@@ -2163,7 +2163,7 @@ set(EXPECTED_DATA
   # tidy-alphabetical-end
 )
 
-set_glob(DATA GLOB_RECURSE "cfg;chai;frag;json;map;otf;png;rules;ttc;ttf;txt;vert;wv" data ${EXPECTED_DATA})
+set_glob(DATA GLOB_RECURSE "cfg;chai;frag;json;map;opus;otf;png;rules;ttc;ttf;txt;vert;wv" data ${EXPECTED_DATA})
 
 ########################################################################
 # COPY DATA AND SHARED LIBS
@@ -2441,6 +2441,7 @@ set_src(ENGINE_SHARED GLOB_RECURSE src/engine/shared
   config_domains.h
   config_includes.h
   config_variables.h
+  config_variables_fex.h
   config_variables_tclient.h
   console.cpp
   console.h
@@ -2788,28 +2789,35 @@ if(CLIENT)
     components/emoticon.h
     components/envelope_state.cpp
     components/envelope_state.h
+    components/fex/bootintro.cpp
+    components/fex/bootintro.h
     components/fex/clickgui/fex_clickgui.cpp
     components/fex/clickgui/fex_clickgui.h
     components/fex/clickgui/fex_modules.cpp
     components/fex/clickgui/fex_modules.h
-    components/fex/bootintro.cpp
-    components/fex/bootintro.h
+    components/fex/duel.cpp
+    components/fex/duel.h
+    components/fex/easter_eggs.cpp
+    components/fex/easter_eggs.h
     components/fex/encrypted_file.cpp
     components/fex/encrypted_file.h
-    components/fex/playstats.cpp
-    components/fex/playstats.h
-    components/fex/ui/fex_color.h
-    components/fex/ui/fex_ui.cpp
-    components/fex/ui/fex_ui.h
     components/fex/fastinput/fex_fastinput.cpp
     components/fex/fastinput/fex_fastinput.h
-    components/fex/settings/settings_fex.cpp
     components/fex/hud/hud_editor.cpp
     components/fex/hud/hud_editor.h
     components/fex/hud/hud_style.cpp
     components/fex/hud/hud_style.h
-    components/fex/easter_eggs.cpp
-    components/fex/easter_eggs.h
+    components/fex/passwords.cpp
+    components/fex/passwords.h
+    components/fex/playstats.cpp
+    components/fex/playstats.h
+    components/fex/quickactions.cpp
+    components/fex/quickactions.h
+    components/fex/quickactions_plan.h
+    components/fex/settings/settings_fex.cpp
+    components/fex/ui/fex_color.h
+    components/fex/ui/fex_ui.cpp
+    components/fex/ui/fex_ui.h
     components/flow.cpp
     components/flow.h
     components/freezebars.cpp
@@ -2881,8 +2889,6 @@ if(CLIENT)
     components/spectator.h
     components/statboard.cpp
     components/statboard.h
-    components/fex/duel.cpp
-    components/fex/duel.h
     components/tclient/bg_draw.cpp
     components/tclient/bg_draw.h
     components/tclient/bg_draw_file.cpp
@@ -2892,11 +2898,6 @@ if(CLIENT)
     components/tclient/bindwheel.cpp
     components/tclient/bindwheel.h
     components/tclient/colored_parts.h
-    components/fex/passwords.cpp
-    components/fex/passwords.h
-    components/fex/quickactions.cpp
-    components/fex/quickactions.h
-    components/fex/quickactions_plan.h
     components/tclient/custom_communities.cpp
     components/tclient/custom_communities.h
     components/tclient/data_version.h
@@ -2975,13 +2976,13 @@ if(CLIENT)
     sixup_translate_snapshot.cpp
     skin.cpp
     skin.h
+    ui.cpp
+    ui.h
     ui_anim.cpp
     ui_anim.h
     ui_anim_draw.cpp
     ui_anim_draw.h
     ui_anim_tokens.h
-    ui.cpp
-    ui.h
     ui_listbox.cpp
     ui_listbox.h
     ui_popups.cpp
