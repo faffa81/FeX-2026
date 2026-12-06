@@ -1,5 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
 #ifndef GAME_CLIENT_UI_SCROLLREGION_H
 #define GAME_CLIENT_UI_SCROLLREGION_H
 
@@ -19,6 +20,9 @@ struct CScrollRegionParams
 	ColorRGBA m_SliderColorHover;
 	ColorRGBA m_SliderColorGrabbed;
 	bool m_ForceShowScrollbar;
+	// Keeps the rail's slice of the area free even while the rail is hidden, so
+	// a list that does not scroll yet does not jump sideways once it does.
+	bool m_ReserveScrollbarSpace;
 	// FeX track: a hairline that fades from its dark top to a lit red bottom,
 	// with a dot marking the scroll position instead of a proportional grip.
 	bool m_GradientRail;
@@ -45,6 +49,7 @@ struct CScrollRegionParams
 		m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
 		m_SliderColorGrabbed = ColorRGBA(0.9f, 0.9f, 0.9f, 1.0f);
 		m_ForceShowScrollbar = false;
+		m_ReserveScrollbarSpace = false;
 		m_GradientRail = false;
 		m_DotSlider = false;
 		m_DirectInput = false;

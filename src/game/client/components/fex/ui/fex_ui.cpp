@@ -1,3 +1,5 @@
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
+
 #include "fex_ui.h"
 
 #include <base/color.h>
@@ -179,12 +181,20 @@ bool CFeXUi::EditBox(CLineInput *pLineInput, const SFeXRect &Rect, float FontSiz
 
 SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
 {
+	// Room for the content cursor to grow past the viewport. Rows are laid out
+	// one after another, so a cursor clamped to the visible height would squash
+	// every row that does not fit: the list would report no overflow, the rail
+	// could never move and every card after the first would be cut off.
+	constexpr float CONTENT_LAYOUT_HEIGHT = 10000.0f;
+
 	CUIRect Native = Area;
 	CScrollRegionParams Params;
 	Params.m_ScrollUnit = ScrollUnit;
-	// The rail is always visible on FeX lists, so a long module list reads as
-	// scrollable at a glance instead of only after the first wheel event.
-	Params.m_ForceShowScrollbar = true;
+	// The column keeps its width whether or not the rail is visible, so a list
+	// does not jump sideways the moment it grows long enough to scroll. The rail
+	// itself only appears when there is something to scroll, so a short list
+	// never shows a scrollbar that cannot move.
+	Params.m_ReserveScrollbarSpace = true;
 	Params.m_ScrollbarThickness = 13.0f;
 	Params.m_ScrollbarMargin = 5.0f;
 	Params.m_SliderMinSize = 9.0f;
@@ -203,7 +213,9 @@ SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
 	Params.m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
 	Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
 	m_Scroll.Begin(&Native, &Params);
-	return SFeXRect(Native);
+	SFeXRect Content(Native);
+	Content.h = std::max(Content.h, CONTENT_LAYOUT_HEIGHT);
+	return Content;
 }
 
 bool CFeXUi::AddScrollItem(const SFeXRect &Rect)

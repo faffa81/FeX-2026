@@ -1,5 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
 #include "ui_scrollregion.h"
 
 #include <base/vmath.h>
@@ -45,8 +46,12 @@ void CScrollRegion::Begin(CUIRect *pClipRect, const CScrollRegionParams *pParams
 	CUIRect ScrollbarBg = SplitContentArea();
 	DrawBackground(ScrollbarBg);
 
-	if(!ContentOverflows())
-		m_ContentScrollOffset = 0.0f;
+	// The offset the content is laid out with is derived here from the stored
+	// position, so it always matches the position the rail shows. Clamping it
+	// first settles a list that got shorter (a category switch, a resize, a
+	// search) instead of leaving the content scrolled past its end.
+	m_ScrollPos = std::clamp(m_ScrollPos, 0.0f, std::max(0.0f, MaxScroll()));
+	m_ContentScrollOffset = ContentOverflows() ? -m_ScrollPos : 0.0f;
 	m_ContentSize = 0.0f;
 
 	Ui()->ClipEnable(&m_ContentAreaRect);
@@ -187,10 +192,13 @@ float CScrollRegion::MaxScroll() const
 CUIRect CScrollRegion::SplitContentArea()
 {
 	CUIRect ScrollbarBg;
+	// The column can be reserved without showing the rail: a list that does not
+	// scroll yet should not jump sideways the moment it does.
+	const bool Reserve = ScrollbarShown() || m_Params.m_ReserveScrollbarSpace;
 	if(m_Params.m_ScrollHorizontal)
-		m_ContentAreaRect.HSplitBottom(m_Params.m_ScrollbarThickness, ScrollbarShown() ? &m_ContentAreaRect : nullptr, &ScrollbarBg);
+		m_ContentAreaRect.HSplitBottom(m_Params.m_ScrollbarThickness, Reserve ? &m_ContentAreaRect : nullptr, &ScrollbarBg);
 	else
-		m_ContentAreaRect.VSplitRight(m_Params.m_ScrollbarThickness, ScrollbarShown() ? &m_ContentAreaRect : nullptr, &ScrollbarBg);
+		m_ContentAreaRect.VSplitRight(m_Params.m_ScrollbarThickness, Reserve ? &m_ContentAreaRect : nullptr, &ScrollbarBg);
 	if(m_Params.m_ScrollbarNoOuterMargin)
 	{
 		if(m_Params.m_ScrollHorizontal)
@@ -413,8 +421,14 @@ void CScrollRegion::DoFeXSlider()
 	}
 
 	// Dragging: press anywhere on the column and the dot jumps to it, then
-	// follows the pointer until the button is released.
-	if(Overflows && Travel > 0.0f && OverBar && Ui()->MouseButton(0))
+	// follows the pointer until the button is released. The grab is latched, so
+	// leaving the thin column while dragging keeps scrolling instead of stopping
+	// dead, which is what a scrollbar handle is expected to do.
+	if(!Ui()->MouseButton(0))
+	{
+		m_Dragging = false;
+	}
+	else if(Overflows && Travel > 0.0f && (m_Dragging || OverBar))
 	{
 		const float Mouse = Horizontal ? Ui()->MouseX() : Ui()->MouseY();
 		const float Fraction = std::clamp((Mouse - RailStart - DotSize * 0.5f) / Travel, 0.0f, 1.0f);
@@ -425,13 +439,8 @@ void CScrollRegion::DoFeXSlider()
 		m_RenderScrollPos = m_ScrollPos;
 		m_Dragging = true;
 	}
-	else if(!Ui()->MouseButton(0))
-	{
-		m_Dragging = false;
-	}
 
 	m_ScrollPos = std::clamp(m_ScrollPos, 0.0f, Max);
-	m_ContentScrollOffset = -m_ScrollPos;
 
 	// The dot eases toward the scroll position, so a wheel tick or a drag reads
 	// as a movement instead of a jump.

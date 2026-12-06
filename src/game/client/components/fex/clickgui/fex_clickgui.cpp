@@ -1,3 +1,5 @@
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
+
 #include "fex_clickgui.h"
 
 #include <base/str.h>
@@ -81,9 +83,37 @@ namespace
 	}
 
 	/**
-	 * The default ClickGUI look: a red gradient that drifts. The bands are drawn
-	 * with the same rounded rect primitive as the rest of FeX, so it works on
-	 * every backend and in the fallback path without glass support.
+	 * Horizontal inset of a rounded rectangle's outline at height `Y`.
+	 *
+	 * The scissor only knows rectangles, so an overlay that spans the panel
+	 * paints over the glass corner arcs and reads as square corners. Insetting
+	 * each row by the arc's own curve keeps the overlay inside the rounded shape.
+	 */
+	float RoundedInset(float Y, float Top, float Bottom, float Radius)
+	{
+		float Inset = 0.0f;
+		const float FromTop = Y - Top;
+		if(FromTop < Radius)
+		{
+			const float Arm = Radius - std::max(0.0f, FromTop);
+			Inset = std::max(Inset, Radius - std::sqrt(std::max(0.0f, Radius * Radius - Arm * Arm)));
+		}
+		const float FromBottom = Bottom - Y;
+		if(FromBottom < Radius)
+		{
+			const float Arm = Radius - std::max(0.0f, FromBottom);
+			Inset = std::max(Inset, Radius - std::sqrt(std::max(0.0f, Radius * Radius - Arm * Arm)));
+		}
+		return Inset;
+	}
+
+	/**
+	 * The default ClickGUI look: a red gradient that drifts.
+	 *
+	 * The wash and the travelling sheen are painted row by row, each row inset by
+	 * the panel's corner arcs, so nothing is painted outside the rounded glass.
+	 * Clipping one panel-sized rectangle instead would square off the top left
+	 * and top right corners.
 	 */
 	void DrawDynamicGradient(CFeXUi &Ui, const SFeXRect &Panel, float Rounding, float Reveal, float Time)
 	{
@@ -92,46 +122,76 @@ namespace
 			return;
 
 		const bool Dynamics = g_Config.m_FexClickGuiDynamics != 0 && !CAnimations::ReducedMotion() && !CAnimations::Off();
+		const float Radius = std::clamp(Rounding, 0.0f, std::min(Panel.w, Panel.h) * 0.5f);
 
 		SFeXRect Lower = Panel;
 		SFeXRect Upper = Lower.TakeTop(Panel.h * 0.58f);
 		Ui.Fill(Upper, ColorRGBA(Red().r, Red().g, Red().b, 0.16f * Reveal), Rounding, IGraphics::CORNER_T);
 		Ui.Fill(Lower, ColorRGBA(RedDeep().r, RedDeep().g, RedDeep().b, 0.12f * Reveal), Rounding, IGraphics::CORNER_B);
 
-		// A soft red wash across the top that breathes slowly. It is a stack of
-		// wide bands with the panel's own corner radius, not one heavily rounded
-		// rectangle: the latter read as a floating capsule behind the panel.
+		// A soft red wash across the top that breathes slowly, and one slanted
+		// sheen that travels across the panel every few seconds.
 		const float Pulse = Dynamics ? 0.5f + 0.5f * std::sin(Time * 0.9f) : 0.5f;
-		constexpr int WashBands = 10;
-		for(int Band = 0; Band < WashBands; Band++)
-		{
-			const float Top = Panel.h * 0.40f * (float)Band / (float)WashBands;
-			const SFeXRect Slice(Panel.x, Panel.y + Top, Panel.w, Panel.h * 0.40f / (float)WashBands);
-			Ui.Fill(Slice, ColorRGBA(Red().r, Red().g, Red().b, (0.075f - 0.0075f * Band) * (0.85f + 0.15f * Pulse) * Reveal), 0.0f);
-		}
+		const float WashHeight = Panel.h * 0.40f;
+		const float Phase = Dynamics ? (float)std::fmod(Time * 0.18f, 1.0f) : 0.0f;
+		const float BandWidth = Panel.w * 0.30f;
+		const float Skew = Panel.h * 0.55f;
+		const float SheenX = Panel.x - BandWidth + (Panel.w + BandWidth * 2.0f) * Phase;
 
-		// Moving sheen: one slanted band that travels across the panel once every
-		// few seconds. It is clipped to the panel, so the rounded corners stay.
-		if(Dynamics)
-		{
-			const float Phase = (float)(std::fmod(Time * 0.18f, 1.0f));
-			const float BandWidth = Panel.w * 0.30f;
-			const float X = Panel.x - BandWidth + (Panel.w + BandWidth * 2.0f) * Phase;
-			const float Skew = Panel.h * 0.55f;
+		pGraphics->TextureClear();
+		pGraphics->QuadsBegin();
 
-			Ui.Clip(Panel.Shrunk(1.0f));
-			pGraphics->TextureClear();
-			pGraphics->TrianglesBegin();
-			pGraphics->SetColor4(ColorRGBA(1.0f, 1.0f, 1.0f, 0.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.055f * Reveal), ColorRGBA(1.0f, 1.0f, 1.0f, 0.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.02f * Reveal));
-			IGraphics::CFreeformItem Item(
-				X, Panel.y,
-				X + BandWidth * 0.7f, Panel.y,
-				X - Skew, Panel.y + Panel.h,
-				X + BandWidth * 0.7f - Skew, Panel.y + Panel.h);
+		auto DrawRow = [&](float XA, float XB, float YA, float YB, const ColorRGBA &Left, const ColorRGBA &Right) {
+			if(XB - XA < 0.05f || YB - YA < 0.01f)
+				return;
+			pGraphics->SetColor4(Left, Right, Left, Right);
+			const IGraphics::CFreeformItem Item(XA, YA, XB, YA, XA, YB, XB, YB);
 			pGraphics->QuadsDrawFreeform(&Item, 1);
-			pGraphics->TrianglesEnd();
-			Ui.Unclip();
+		};
+
+		const float Bottom = Panel.Bottom();
+		for(float Y = Panel.y; Y < Bottom - 0.01f;)
+		{
+			// One pixel rows inside the corner arcs, where the inset changes from
+			// row to row, and four pixel rows everywhere else.
+			const bool InCorner = Y < Panel.y + Radius || Y > Bottom - Radius;
+			const float Step = std::min(InCorner ? 1.0f : 4.0f, Bottom - Y);
+			const float Y1 = Y + Step;
+			const float MidY = Y + Step * 0.5f;
+			const float Inset = std::max(RoundedInset(Y, Panel.y, Bottom, Radius), RoundedInset(Y1, Panel.y, Bottom, Radius));
+			const float XA = Panel.x + Inset;
+			const float XB = Panel.Right() - Inset;
+
+			const float WashT = WashHeight > 0.0f ? (MidY - Panel.y) / WashHeight : 1.0f;
+			if(WashT < 1.0f)
+			{
+				const ColorRGBA Wash(Red().r, Red().g, Red().b, 0.075f * (1.0f - WashT) * (0.85f + 0.15f * Pulse) * Reveal);
+				DrawRow(XA, XB, Y, Y1, Wash, Wash);
+			}
+
+			if(Dynamics)
+			{
+				const float RowT = std::clamp((MidY - Panel.y) / std::max(1.0f, Panel.h), 0.0f, 1.0f);
+				const float SheenLeft = SheenX - Skew * RowT;
+				const float SheenRight = SheenLeft + BandWidth * 0.7f;
+				const float From = std::max(XA, SheenLeft);
+				const float To = std::min(XB, SheenRight);
+				if(To > From)
+				{
+					// The sheen is a soft horizontal ramp, so a clipped end keeps the
+					// alpha it would have had at that point.
+					const float Span = std::max(0.001f, SheenRight - SheenLeft);
+					const float Peak = 0.055f + (0.02f - 0.055f) * RowT;
+					const ColorRGBA FromColor(1.0f, 1.0f, 1.0f, Peak * std::clamp((From - SheenLeft) / Span, 0.0f, 1.0f) * Reveal);
+					const ColorRGBA ToColor(1.0f, 1.0f, 1.0f, Peak * std::clamp((To - SheenLeft) / Span, 0.0f, 1.0f) * Reveal);
+					DrawRow(From, To, Y, Y1, FromColor, ToColor);
+				}
+			}
+
+			Y = Y1;
 		}
+
+		pGraphics->QuadsEnd();
 
 		// One lit hairline on top, like the glass cards.
 		Ui.Fill(SFeXRect(Panel.x + Rounding, Panel.y, std::max(0.0f, Panel.w - 2.0f * Rounding), 1.0f), ColorRGBA(1.0f, 1.0f, 1.0f, 0.22f * Reveal));
