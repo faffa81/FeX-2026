@@ -947,9 +947,6 @@ namespace
 	{
 		MainView.Draw(ColorRGBA(0.02f, 0.01f, 0.02f, 0.45f), IGraphics::CORNER_ALL, 12.0f);
 		pUi->RenderFeXGlass(MainView, 12.0f, EUiGlassSurface::PANEL);
-		CUIRect Tint = MainView;
-		Tint.HSplitTop(MainView.h * 0.35f, &Tint, nullptr);
-		Tint.Draw(ColorRGBA(0.91f, 0.16f, 0.22f, 0.10f), IGraphics::CORNER_T, 12.0f);
 
 		CUIRect Content = MainView;
 		Content.Margin(14.0f, &Content);
