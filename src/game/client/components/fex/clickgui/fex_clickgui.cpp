@@ -2,6 +2,8 @@
 
 #include "fex_clickgui.h"
 
+#include <base/time.h>
+
 #include <game/client/components/fex/passwords.h>
 #include <game/client/gameclient.h>
 
@@ -499,6 +501,8 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 				m_OpenHudEditorRequested = true;
 			else if(Setting.m_Action == EFeXAction::OPEN_PASSWORDS)
 				m_ShowPasswords = !m_ShowPasswords;
+			else if(Setting.m_Action == EFeXAction::CELEBRATE)
+				m_CelebrateRequested = true;
 			Changed = true;
 		}
 		return Changed;
@@ -842,7 +846,10 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 		SFeXRect FooterInner = Footer.Shrunk(14.0f, 0.0f);
 		const SFeXRect Path = FooterInner.TakeRight(250.0f);
 		const SFeXRect Hint = FooterInner;
-		Ui.Text(Hint, Localize("Right shift opens and closes the ClickGUI. Search filters every module."), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f * Reveal), 7.5f, TEXTALIGN_ML, Hint.w, true));
+		char aDate[8];
+		str_timestamp_format(aDate, sizeof(aDate), "%m-%d");
+		const bool FirstOfApril = str_comp(aDate, "04-01") == 0;
+		Ui.Text(Hint, FirstOfApril ? Localize("Right shift opens and closes the ClickGUI. Today the modules may be lying.") : Localize("Right shift opens and closes the ClickGUI. Search filters every module."), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.34f * Reveal), 7.5f, TEXTALIGN_ML, Hint.w, true));
 		Ui.Text(Path, Localize("Saved to FeX/configs/settings_fex.cfg"), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.28f * Reveal), 7.5f, TEXTALIGN_MR, Path.w, true));
 	}
 
@@ -895,6 +902,13 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 	}
 	else if(MenuAction == MENU_ITEM_CLOSE)
 	{
+		Close();
+	}
+
+	if(m_CelebrateRequested)
+	{
+		m_CelebrateRequested = false;
+		pGameClient->m_EasterEggs.Celebrate();
 		Close();
 	}
 

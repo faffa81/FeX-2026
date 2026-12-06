@@ -65,6 +65,13 @@ namespace
 	};
 	const SFeXModule s_aPasswordModule = {"Saved logins", "Per-server register and login credentials, kept on this computer.", EFeXCategory::GAMEPLAY, s_aPasswordSettings, (int)std::size(s_aPasswordSettings), true};
 
+	// Not listed, not counted and not matched by an empty search: this one only
+	// appears to somebody who already knows what to type.
+	const SFeXSetting s_aSecretSettings[] = {
+		{"...", "You found the entry the release notes do not mention.", EFeXSettingType::ACTION, nullptr, 0, 1, nullptr, nullptr, 0, EFeXAction::CELEBRATE},
+	};
+	const SFeXModule s_aSecretModule = {"???", "There is no module here.", EFeXCategory::VISUALS, s_aSecretSettings, (int)std::size(s_aSecretSettings), false};
+
 	const SFeXModule s_aModules[] = {
 		s_aFastInputModule,
 		s_aPresenceModule,
@@ -72,12 +79,18 @@ namespace
 		s_aDuelModule,
 		s_aHudEditorModule,
 		s_aPasswordModule,
+		s_aSecretModule,
 	};
 	static_assert((int)std::size(s_aModules) <= FeXModules::MAX_MODULES, "FeX module registry is full");
 
 	bool ContainsNoCase(const char *pHaystack, const char *pNeedle)
 	{
 		return pNeedle[0] == '\0' || str_find_nocase(pHaystack, pNeedle) != nullptr;
+	}
+
+	bool IsSecret(const SFeXModule &Module)
+	{
+		return str_comp(Module.m_pName, "???") == 0;
 	}
 } // namespace
 
@@ -119,13 +132,19 @@ int FeXModules::CountInCategory(EFeXCategory Category)
 {
 	int Count = 0;
 	for(const SFeXModule &Module : s_aModules)
-		if(Module.m_Category == Category)
+		if(Module.m_Category == Category && !IsSecret(Module))
 			Count++;
 	return Count;
 }
 
 bool FeXModules::Matches(const SFeXModule &Module, const char *pQuery)
 {
+	if(IsSecret(Module))
+	{
+		if(pQuery[0] == '\0')
+			return false;
+		return str_find_nocase("fex", pQuery) != nullptr || str_find_nocase("konami", pQuery) != nullptr || str_find_nocase("egg", pQuery) != nullptr || str_find_nocase("secret", pQuery) != nullptr;
+	}
 	if(ContainsNoCase(Module.m_pName, pQuery) || ContainsNoCase(Module.m_pDescription, pQuery))
 		return true;
 	for(int i = 0; i < Module.m_NumSettings; i++)

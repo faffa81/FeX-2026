@@ -62,6 +62,7 @@ private:
 	bool m_OpenDuelRequested = false;
 	bool m_OpenHudEditorRequested = false;
 	bool m_ShowPasswords = false;
+	bool m_CelebrateRequested = false;
 	int m_PasswordSelected = 0;
 	int m_SelectedCategory = (int)EFeXCategory::GAMEPLAY;
 	int m_LastCategory = -1;

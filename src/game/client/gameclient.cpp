@@ -168,6 +168,7 @@ void CGameClient::OnConsoleInit()
 					      &m_CustomCommunities, // TClient
 					      &m_Hud,
 					      &m_HudEditor, // FeX
+					      &m_EasterEggs, // FeX
 					      &m_Duel, // FeX
 					      &m_Spectator,
 					      &m_Emoticon,
@@ -205,6 +206,7 @@ void CGameClient::OnConsoleInit()
 						  &m_QuickActions, // TClient
 						  &m_Duel, // FeX
 						  &m_HudEditor, // FeX
+						  &m_EasterEggs, // FeX
 						  &m_Passwords, // TClient
 						  &m_Emoticon,
 						  &m_ImportantAlert,

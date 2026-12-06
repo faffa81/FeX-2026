@@ -60,6 +60,7 @@ Every FeX-created file, at the time of writing:
 | Quick actions | `src/game/client/components/fex/quickactions.h`, `src/game/client/components/fex/quickactions.cpp`, `src/game/client/components/fex/quickactions_plan.h` |
 | Saved logins | `src/game/client/components/fex/passwords.h`, `src/game/client/components/fex/passwords.cpp` |
 | HUD editor | `src/game/client/components/fex/hud/hud_editor.h`, `src/game/client/components/fex/hud/hud_editor.cpp` |
+| Hidden extras | `src/game/client/components/fex/easter_eggs.h`, `src/game/client/components/fex/easter_eggs.cpp` |
 | FeX UI layer | `src/game/client/components/fex/ui/fex_ui.h`, `src/game/client/components/fex/ui/fex_ui.cpp` |
 | Glass theme | `src/game/client/ui_theme.h`, `src/game/client/ui_theme.cpp` |
 | Widgets | `src/game/client/ui_widgets.h`, `src/game/client/ui_widgets.cpp` |

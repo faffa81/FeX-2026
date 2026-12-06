@@ -69,6 +69,7 @@
 #include "components/statboard.h"
 #include "components/fex/duel.h"
 #include "components/fex/hud/hud_editor.h"
+#include "components/fex/easter_eggs.h"
 #include "components/tclient/bg_draw.h"
 #include "components/tclient/bindchat.h"
 #include "components/tclient/bindwheel.h"
@@ -195,6 +196,7 @@ public:
 	CFlow m_Flow;
 	CHud m_Hud;
 	CHudEditor m_HudEditor; // FeX
+	CEasterEggs m_EasterEggs; // FeX
 	CImportantAlert m_ImportantAlert;
 	CDebugHud m_DebugHud;
 	CControls m_Controls;

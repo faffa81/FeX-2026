@@ -31,6 +31,7 @@ enum class EFeXAction
 	OPEN_DUEL,
 	OPEN_HUD_EDITOR,
 	OPEN_PASSWORDS,
+	CELEBRATE,
 };
 
 struct SFeXSetting
