@@ -63,6 +63,12 @@ MACRO_CONFIG_INT(UiMenuWidgets, ui_menu_widgets, 11, 0, 11, CFGFLAG_CLIENT | CFG
 MACRO_CONFIG_INT(UiSettingsCategory, ui_settings_category, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Last opened settings category")
 MACRO_CONFIG_INT(UiWidgetClockTheme, ui_widget_clock_theme, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Clock widget surface: 0 = follow UI theme, 1 = liquid, 2 = frosted, 3 = normal")
 
+// Stretched projection. This changes only the aspect the UI and world are
+// projected with, never the window resolution or the video mode. The scope
+// decides which layers receive the projection.
+MACRO_CONFIG_INT(FexAspectPreset, fex_aspect_preset, 0, 0, 9, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretched aspect preset: 0 = off, 1 = 4:3, 2 = 3:2, 3 = 5:4, 4 = 1:1, 5 = 16:10, 6 = 16:9, 7 = 21:9, 8 = 32:9, 9 = 9:16")
+MACRO_CONFIG_INT(FexAspectScope, fex_aspect_scope, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Stretched aspect scope: 0 = everything, 1 = game only, 2 = HUD only, 3 = menus only")
+
 // FeX motion kit. Shared by the menu, the ClickGUI and the HUD, so it belongs
 // next to the other FeX settings.
 MACRO_CONFIG_INT(FexUiAnimations, fex_ui_animations, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable the FeX spring animation kit")

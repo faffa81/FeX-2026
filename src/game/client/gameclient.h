@@ -35,6 +35,8 @@
 #include "components/censor.h"
 #include "components/chat.h"
 #include "components/console.h"
+#include "components/fex/bootintro.h"
+#include "components/fex/playstats.h"
 #include "components/controls.h"
 #include "components/countryflags.h"
 #include "components/damageind.h"
@@ -190,6 +192,8 @@ public:
 	CKeyBinder m_KeyBinder;
 	CParticles m_Particles;
 	CMenus m_Menus;
+	CPlayStats m_PlayStats; // FeX
+	CBootIntro m_BootIntro; // FeX
 	CSkins m_Skins;
 	CSkins7 m_Skins7;
 	CCountryFlags m_CountryFlags;

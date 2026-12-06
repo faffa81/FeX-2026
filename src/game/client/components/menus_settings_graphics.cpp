@@ -15,6 +15,7 @@
 #include <game/localization.h>
 
 #include <array>
+#include <iterator>
 #include <memory>
 #include <numeric>
 #include <string>
@@ -227,6 +228,49 @@ void CMenus::RenderSettingsGraphics(CUIRect MainView)
 	MainView.HSplitTop(2.0f, nullptr, &MainView);
 	static CButtonContainer s_UiColorResetId;
 	DoLine_ColorPicker(&s_UiColorResetId, 25.0f, 13.0f, 2.0f, &MainView, Localize("UI Color"), &g_Config.m_UiColor, color_cast<ColorRGBA>(ColorHSLA(0xE4A046AFU, true)), false, nullptr, true);
+
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	CUIRect AspectLabel;
+	MainView.HSplitTop(12.0f, &AspectLabel, &MainView);
+	Ui()->DoLabel(&AspectLabel, Localize("STRETCHED ASPECT"), 7.5f, TEXTALIGN_ML, SLabelProperties());
+
+	const char *apAspectPresets[] = {
+		Localize("Off (native aspect)"),
+		Localize("4:3"), Localize("3:2"), Localize("5:4"), Localize("1:1"),
+		Localize("16:10"), Localize("16:9"), Localize("21:9"), Localize("32:9"), Localize("9:16")};
+	static CUi::SDropDownState s_AspectPresetState;
+	static CScrollRegion s_AspectPresetScrollRegion;
+	s_AspectPresetState.m_SelectionPopupContext.m_pScrollRegion = &s_AspectPresetScrollRegion;
+	CUIRect AspectPreset;
+	MainView.HSplitTop(20.0f, &AspectPreset, &MainView);
+	const int NewAspectPreset = Ui()->DoDropDown(&AspectPreset, g_Config.m_FexAspectPreset, apAspectPresets, std::size(apAspectPresets), s_AspectPresetState);
+	if(NewAspectPreset != g_Config.m_FexAspectPreset)
+		g_Config.m_FexAspectPreset = NewAspectPreset;
+
+	const char *apAspectScopes[] = {
+		Localize("Everything"),
+		Localize("Game only"),
+		Localize("HUD only"),
+		Localize("Menus only")};
+	static CUi::SDropDownState s_AspectScopeState;
+	static CScrollRegion s_AspectScopeScrollRegion;
+	s_AspectScopeState.m_SelectionPopupContext.m_pScrollRegion = &s_AspectScopeScrollRegion;
+	CUIRect AspectScope;
+	MainView.HSplitTop(2.0f, nullptr, &MainView);
+	MainView.HSplitTop(20.0f, &AspectScope, &MainView);
+	const int NewAspectScope = Ui()->DoDropDown(&AspectScope, g_Config.m_FexAspectScope, apAspectScopes, std::size(apAspectScopes), s_AspectScopeState);
+	if(NewAspectScope != g_Config.m_FexAspectScope)
+		g_Config.m_FexAspectScope = NewAspectScope;
+
+	CUIRect AspectNote;
+	MainView.HSplitTop(3.0f, nullptr, &MainView);
+	MainView.HSplitTop(24.0f, &AspectNote, &MainView);
+	SLabelProperties AspectNoteProps;
+	AspectNoteProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f));
+	AspectNoteProps.m_MaxWidth = AspectNote.w;
+	AspectNoteProps.m_EllipsisAtEnd = true;
+	AspectNoteProps.m_EnableWidthCheck = false;
+	Ui()->DoLabel(&AspectNote, Localize("Keeps your resolution; only the projection is stretched."), 7.5f, TEXTALIGN_ML, AspectNoteProps);
 
 	// Backend list
 	struct SMenuBackendInfo

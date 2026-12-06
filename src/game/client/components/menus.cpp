@@ -40,6 +40,7 @@
 #include <game/client/ui_listbox.h>
 #include <game/client/ui_theme.h>
 #include <game/localization.h>
+#include <game/version.h>
 
 #include <algorithm>
 #include <chrono>
@@ -681,6 +682,39 @@ void CMenus::RenderMenubar(CUIRect Box, IClient::EClientState ClientState)
 	}
 }
 
+namespace
+{
+	SLabelProperties LoadingLabel(ColorRGBA Color)
+	{
+		SLabelProperties Props;
+		Props.SetColor(Color);
+		return Props;
+	}
+
+	float LoadingHash(int Index)
+	{
+		return std::fabs(std::fmod(std::sin((float)Index * 91.7f) * 43758.5453f, 1.0f));
+	}
+
+	void DrawLoadingRing(IGraphics *pGraphics, vec2 Center, float Radius, float Phase, ColorRGBA Color)
+	{
+		pGraphics->TextureClear();
+		pGraphics->LinesBegin();
+		for(int i = 0; i < 72; i++)
+		{
+			const float A0 = 2.0f * pi * (float)i / 72.0f + Phase;
+			const float A1 = 2.0f * pi * (float)(i + 1) / 72.0f + Phase;
+			const float Fade = 0.25f + 0.75f * (0.5f + 0.5f * std::sin(A0 * 3.0f + Phase * 2.0f));
+			IGraphics::CLineItem Line(
+				Center.x + std::cos(A0) * Radius, Center.y + std::sin(A0) * Radius,
+				Center.x + std::cos(A1) * Radius, Center.y + std::sin(A1) * Radius);
+			pGraphics->SetColor(Color.WithAlpha(Color.a * Fade));
+			pGraphics->LinesDraw(&Line, 1);
+		}
+		pGraphics->LinesEnd();
+	}
+} // namespace
+
 void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std::optional<float> Progress)
 {
 	// TODO: not supported right now due to separate render thread
@@ -716,31 +750,81 @@ void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std
 
 	m_LoadingState.m_LastRender = Now;
 
-	CUIRect Box;
-	Ui()->Screen()->Margin(160.0f, &Box);
+	const CUIRect Screen = *Ui()->Screen();
+	const float W = Screen.w;
+	const float H = Screen.h;
+	const float Time = (float)((double)time_get() / (double)time_freq());
+	const ColorRGBA Accent = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_UiColor, true)).WithAlpha(1.0f);
+	const bool FirstLaunch = GameClient()->m_PlayStats.WasFirstLaunch();
 
+	Screen.Draw4(
+		ColorRGBA(0.014f, 0.020f, 0.045f, 0.97f),
+		ColorRGBA(0.022f, 0.026f, 0.055f, 0.97f),
+		ColorRGBA(0.035f, 0.020f, 0.050f, 0.97f),
+		ColorRGBA(0.006f, 0.008f, 0.018f, 0.97f),
+		IGraphics::CORNER_NONE, 0.0f);
+
+	// A drifting field of stars and two slow orbit rings make the wait feel
+	// like the opening of the client rather than a progress dialog.
 	Graphics()->TextureClear();
-	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
-	Box.Margin(20.0f, &Box);
-
-	CUIRect Label;
-	Box.HSplitTop(24.0f, &Label, &Box);
-	Ui()->DoLabel(&Label, pCaption, 24.0f, TEXTALIGN_MC);
-
-	Box.HSplitTop(20.0f, nullptr, &Box);
-	Box.HSplitTop(24.0f, &Label, &Box);
-	Ui()->DoLabel(&Label, pContent, 20.0f, TEXTALIGN_MC);
-
-	if(Progress.has_value())
+	for(int i = 0; i < 130; i++)
 	{
-		CUIRect ProgressBar;
-		Box.HSplitBottom(30.0f, &Box, nullptr);
-		Box.HSplitBottom(25.0f, &Box, &ProgressBar);
-		ProgressBar.VMargin(20.0f, &ProgressBar);
-		Ui()->RenderProgressBar(ProgressBar, std::clamp(Progress.value(), 0.0f, 1.0f));
+		const float X = std::fabs(LoadingHash(i + 3));
+		const float Y = std::fabs(LoadingHash(i + 191));
+		const float S = 0.7f + std::fabs(LoadingHash(i + 401)) * 1.7f;
+		const float Twinkle = 0.35f + 0.65f * (0.5f + 0.5f * std::sin(Time * (0.7f + S * 0.8f) + (float)i));
+		CUIRect Star = {Screen.x + X * W, Screen.y + Y * H, S, S};
+		Star.Draw(ColorRGBA(0.75f, 0.84f, 1.0f, 0.62f * Twinkle), IGraphics::CORNER_ALL, S);
 	}
 
+	const vec2 Center(W * 0.5f, H * 0.36f);
+	DrawLoadingRing(Graphics(), Center, 66.0f, Time * 0.34f, Accent.WithAlpha(0.24f));
+	DrawLoadingRing(Graphics(), Center, 88.0f, -Time * 0.19f, Accent.WithAlpha(0.10f));
+
+	const float MarkSize = 84.0f;
+	CUIRect Mark = {Center.x - MarkSize * 0.5f, Center.y - MarkSize * 0.5f, MarkSize, MarkSize};
+	CUIRect Glow = Mark;
+	Glow.Margin(-14.0f, &Glow);
+	Glow.Draw(Accent.WithAlpha(0.07f), IGraphics::CORNER_ALL, Glow.w * 0.5f);
+	Mark.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.20f), IGraphics::CORNER_ALL, 22.0f);
+	static IGraphics::CTextureHandle s_LoadingLogo = Graphics()->LoadTexture("fex_logo.png", IStorage::TYPE_ALL);
+	if(s_LoadingLogo.IsValid())
+	{
+		Graphics()->TextureSet(s_LoadingLogo);
+		Graphics()->QuadsBegin();
+		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.98f);
+		IGraphics::CQuadItem LogoQuad(Mark.x, Mark.y, Mark.w, Mark.h);
+		Graphics()->QuadsDrawTL(&LogoQuad, 1);
+		Graphics()->QuadsEnd();
+	}
+
+	CUIRect Title = {0.0f, Center.y + MarkSize * 0.5f + 14.0f, W, 38.0f};
+	Ui()->DoLabel(&Title, FirstLaunch ? Localize("Welcome to FeX") : pCaption, 25.0f, TEXTALIGN_MC, LoadingLabel(ColorRGBA(1.0f, 1.0f, 1.0f, 0.97f)));
+
+	CUIRect Subtitle = {0.0f, Title.y + 32.0f, W, 22.0f};
+	SLabelProperties SubProps = LoadingLabel(ColorRGBA(0.72f, 0.80f, 0.96f, 0.66f));
+	Ui()->DoLabel(&Subtitle, FirstLaunch ? Localize("Preparing your first flight") : pContent, 10.0f, TEXTALIGN_MC, SubProps);
+
+	CUIRect ProgressBar = {W * 0.31f, H * 0.76f, W * 0.38f, 4.0f};
+	ProgressBar.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.12f), IGraphics::CORNER_ALL, 2.0f);
+	CUIRect Fill = ProgressBar;
+	if(Progress.has_value())
+		Fill.w *= std::clamp(Progress.value(), 0.0f, 1.0f);
+	else
+	{
+		Fill.w *= 0.30f;
+		Fill.x += (ProgressBar.w - Fill.w) * (0.5f + 0.5f * std::sin(Time * 1.6f));
+	}
+	Fill.Draw(Accent.WithAlpha(0.88f), IGraphics::CORNER_ALL, 2.0f);
+
+	CUIRect Status = {0.0f, ProgressBar.y + 11.0f, W, 18.0f};
+	Ui()->DoLabel(&Status, pContent, 8.0f, TEXTALIGN_MC, LoadingLabel(ColorRGBA(1.0f, 1.0f, 1.0f, 0.38f)));
+
+	CUIRect Version = {W - 14.0f - 120.0f, H - 22.0f, 120.0f, 14.0f};
+	Ui()->DoLabel(&Version, CLIENT_RELEASE_VERSION, 7.0f, TEXTALIGN_MR, LoadingLabel(ColorRGBA(1.0f, 1.0f, 1.0f, 0.24f)));
+
 	Graphics()->SetColor(1.0, 1.0, 1.0, 1.0);
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
 
 	Client()->UpdateAndSwap();
 }
@@ -894,7 +978,7 @@ void CMenus::ConchainUpdateMusicState(IConsole::IResult *pResult, void *pUserDat
 
 void CMenus::UpdateMusicState()
 {
-	const bool ShouldPlay = Client()->State() == IClient::STATE_OFFLINE && g_Config.m_SndEnable && g_Config.m_SndMusic;
+	const bool ShouldPlay = Client()->State() == IClient::STATE_OFFLINE && g_Config.m_SndEnable && g_Config.m_SndMusic && !GameClient()->m_BootIntro.IsActive();
 	if(ShouldPlay && !GameClient()->m_Sounds.IsPlaying(SOUND_MENU))
 		GameClient()->m_Sounds.Enqueue(CSounds::CHN_MUSIC, SOUND_MENU);
 	else if(!ShouldPlay && GameClient()->m_Sounds.IsPlaying(SOUND_MENU))
@@ -961,6 +1045,11 @@ void CMenus::Render()
 {
 	Ui()->MapScreen();
 	Ui()->SetMouseSlow(false);
+
+	// First launch: the intro owns the frame until it completes or the player
+	// skips it. Returning here also keeps clicks from reaching the dashboard.
+	if(GameClient()->m_BootIntro.Render())
+		return;
 
 	static int s_Frame = 0;
 	if(s_Frame == 0)

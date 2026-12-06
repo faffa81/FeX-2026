@@ -17,6 +17,8 @@
 #include "components/debughud.h"
 #include "components/effects.h"
 #include "components/emoticon.h"
+#include "components/fex/bootintro.h"
+#include "components/fex/playstats.h"
 #include "components/freezebars.h"
 #include "components/ghost.h"
 #include "components/hud.h"
@@ -188,6 +190,8 @@ void CGameClient::OnConsoleInit()
 					      &m_Statboard,
 					      &m_Motd,
 					      &m_Menus,
+					      &m_PlayStats, // FeX
+					      &m_BootIntro, // FeX
 					      &m_Tooltips,
 					      &m_Scripting, // TClient
 					      &m_KeyBinder,
@@ -852,9 +856,45 @@ void CGameClient::UpdatePositions()
 	UpdateRenderedCharacters();
 }
 
+static float FexAspectRatio(int Preset)
+{
+	switch(Preset)
+	{
+	case 1: return 4.0f / 3.0f;
+	case 2: return 3.0f / 2.0f;
+	case 3: return 5.0f / 4.0f;
+	case 4: return 1.0f;
+	case 5: return 16.0f / 10.0f;
+	case 6: return 16.0f / 9.0f;
+	case 7: return 21.0f / 9.0f;
+	case 8: return 32.0f / 9.0f;
+	case 9: return 9.0f / 16.0f;
+	default: return 0.0f;
+	}
+}
+
 void CGameClient::OnRender()
 {
 	m_SmoothNow = time_get();
+	const float Aspect = FexAspectRatio(g_Config.m_FexAspectPreset);
+	const int AspectScope = g_Config.m_FexAspectScope;
+	const bool AspectEverything = Aspect > 0.0f && AspectScope == 0;
+	if(AspectEverything || (Aspect > 0.0f && AspectScope == 1 && !m_Menus.IsActive()))
+		Graphics()->SetScreenAspectOverride(Aspect);
+	else
+		Graphics()->ClearScreenAspectOverride();
+
+	auto IsHud = [this](CComponent *pComponent) {
+		return pComponent == &m_Hud || pComponent == &m_HudEditor || pComponent == &m_Scoreboard ||
+		       pComponent == &m_Statboard || pComponent == &m_StatusBar || pComponent == &m_FreezeBars ||
+		       pComponent == &m_DamageInd || pComponent == &m_PlayerIndicator || pComponent == &m_InfoMessages ||
+		       pComponent == &m_Broadcast || pComponent == &m_ImportantAlert || pComponent == &m_DebugHud ||
+		       pComponent == &m_Chat || pComponent == &m_Emoticon || pComponent == &m_Spectator || pComponent == &m_Voting ||
+		       pComponent == &m_Motd;
+	};
+	auto IsMenu = [this](CComponent *pComponent) {
+		return pComponent == &m_Menus || pComponent == &m_MenuBackground;
+	};
 
 	// One motion clock for every FeX surface, advanced exactly once per rendered
 	// frame. The driver runs here rather than in OnUpdate, which runs at the
@@ -906,7 +946,25 @@ void CGameClient::OnRender()
 
 	// render all systems
 	for(auto &pComponent : m_vpAll)
+	{
+		bool ApplyAspect = false;
+		if(Aspect > 0.0f && !AspectEverything)
+		{
+			if(AspectScope == 1)
+				ApplyAspect = !IsMenu(pComponent);
+			else if(AspectScope == 2)
+				ApplyAspect = IsHud(pComponent);
+			else if(AspectScope == 3)
+				ApplyAspect = IsMenu(pComponent);
+		}
+		if(ApplyAspect)
+			Graphics()->SetScreenAspectOverride(Aspect);
+		else if(!AspectEverything)
+			Graphics()->ClearScreenAspectOverride();
 		pComponent->OnRender();
+		if(ApplyAspect)
+			Graphics()->ClearScreenAspectOverride();
+	}
 
 	// Build watermark. Drawn after every component, including the menus and the
 	// console, so the running client version is visible wherever the player is.
@@ -921,6 +979,8 @@ void CGameClient::OnRender()
 		TextRender()->Text(300.0f * Graphics()->ScreenAspect() - Width - 6.0f, 292.0f, FontSize, aVersion, -1.0f);
 		TextRender()->TextColor(TextRender()->DefaultTextColor());
 	}
+
+	Graphics()->ClearScreenAspectOverride();
 
 	// clear all events/input for this frame
 	Input()->Clear();

@@ -247,6 +247,9 @@ protected:
 	int m_DrawableHeight;
 	int m_ScreenRefreshRate;
 	float m_ScreenHiDPIScale;
+	// FeX: projection aspect used by the UI and world without changing the
+	// window, drawable size or resolution. Zero means use the real aspect.
+	float m_ScreenAspectOverride = 0.0f;
 	ivec2 m_DesktopSize;
 
 public:
@@ -277,7 +280,9 @@ public:
 	int ScreenWidth() const { return m_ScreenWidth; }
 	int ScreenHeight() const { return m_ScreenHeight; }
 	vec2 ScreenSize() const { return vec2(m_ScreenWidth, m_ScreenHeight); }
-	float ScreenAspect() const { return (float)ScreenWidth() / (float)ScreenHeight(); }
+	float ScreenAspect() const { return m_ScreenAspectOverride > 0.0f ? m_ScreenAspectOverride : (float)ScreenWidth() / (float)ScreenHeight(); }
+	void SetScreenAspectOverride(float Aspect) { m_ScreenAspectOverride = Aspect > 0.0f ? Aspect : 0.0f; }
+	void ClearScreenAspectOverride() { m_ScreenAspectOverride = 0.0f; }
 	float ScreenHiDPIScale() const { return m_ScreenHiDPIScale; }
 	int WindowWidth() const { return m_ScreenWidth / m_ScreenHiDPIScale; }
 	int WindowHeight() const { return m_ScreenHeight / m_ScreenHiDPIScale; }

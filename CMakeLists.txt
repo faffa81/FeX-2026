@@ -1222,6 +1222,7 @@ set(EXPECTED_DATA
   assets/entities/comfort/ddnet.png
   assets/entities/license.txt
   assets/game/game_06.png
+  audio/fex_boot.opus
   audio/foley_body_impact-01.wv
   audio/foley_body_impact-02.wv
   audio/foley_body_impact-03.wv
@@ -2791,6 +2792,12 @@ if(CLIENT)
     components/fex/clickgui/fex_clickgui.h
     components/fex/clickgui/fex_modules.cpp
     components/fex/clickgui/fex_modules.h
+    components/fex/bootintro.cpp
+    components/fex/bootintro.h
+    components/fex/encrypted_file.cpp
+    components/fex/encrypted_file.h
+    components/fex/playstats.cpp
+    components/fex/playstats.h
     components/fex/ui/fex_color.h
     components/fex/ui/fex_ui.cpp
     components/fex/ui/fex_ui.h

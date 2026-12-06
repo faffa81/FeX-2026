@@ -680,11 +680,28 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			PlayInner.HSplitBottom(38.0f, &PlayInner, &PlayButton);
 			Ui()->DoLabel(&PlayTitle, Localize("Ready to play?"), 14.0f, TEXTALIGN_ML, LabelProps(TextPrimary.WithAlpha(TextPrimary.a * CardsAlpha)));
 
-			SLabelProperties SelectedNameProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.68f * CardsAlpha));
-			SelectedNameProps.m_MaxWidth = PlayMeta.w;
-			SelectedNameProps.m_EllipsisAtEnd = true;
-			SelectedNameProps.m_EnableWidthCheck = false;
-			Ui()->DoLabel(&PlayMeta, Localize("Browse servers and choose your next game."), 8.5f, TEXTALIGN_ML, SelectedNameProps);
+			CUIRect PlayTime, PlayLaunch;
+			PlayMeta.HSplitMid(&PlayTime, &PlayLaunch, 0.0f);
+			char aTotal[32], aGame[32], aFirst[32];
+			CPlayStats::FormatDuration(GameClient()->m_PlayStats.TotalSeconds(), aTotal, sizeof(aTotal));
+			CPlayStats::FormatDuration(GameClient()->m_PlayStats.GameSeconds(), aGame, sizeof(aGame));
+			GameClient()->m_PlayStats.FormatFirstLaunch(aFirst, sizeof(aFirst));
+
+			SLabelProperties StatsProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.68f * CardsAlpha));
+			StatsProps.m_MaxWidth = PlayTime.w;
+			StatsProps.m_EllipsisAtEnd = true;
+			StatsProps.m_EnableWidthCheck = false;
+			char aPlayTime[96];
+			str_format(aPlayTime, sizeof(aPlayTime), Localize("%s total · %s in game"), aTotal, aGame);
+			Ui()->DoLabel(&PlayTime, aPlayTime, 8.2f, TEXTALIGN_ML, StatsProps);
+
+			SLabelProperties LaunchProps = LabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f * CardsAlpha));
+			LaunchProps.m_MaxWidth = PlayLaunch.w;
+			LaunchProps.m_EllipsisAtEnd = true;
+			LaunchProps.m_EnableWidthCheck = false;
+			char aLaunch[96];
+			str_format(aLaunch, sizeof(aLaunch), Localize("Launch #%llu · first played %s"), (unsigned long long)GameClient()->m_PlayStats.Launches(), aFirst);
+			Ui()->DoLabel(&PlayLaunch, aLaunch, 7.2f, TEXTALIGN_ML, LaunchProps);
 
 			// A slow accent pulse makes the primary action feel alive without
 			// moving its hit rectangle.
