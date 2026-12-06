@@ -4,8 +4,11 @@
 
 #include <base/color.h>
 #include <base/math.h>
+#include <base/time.h>
 
 #include <engine/shared/config.h>
+
+#include "fex_color.h"
 
 #include <algorithm>
 #include <cmath>
@@ -227,6 +230,42 @@ void CFeXUi::EndScroll()
 	m_Scroll.End();
 }
 
+namespace
+{
+	void CursorRing(IGraphics *pGraphics, const vec2 &Pos, float Outer, float Inner, const ColorRGBA &Color)
+	{
+		if(Color.a <= 0.0f || Outer <= Inner)
+			return;
+		pGraphics->TextureClear();
+		pGraphics->QuadsBegin();
+		pGraphics->SetColor(Color.r, Color.g, Color.b, Color.a);
+		constexpr int Segments = 48;
+		constexpr float TwoPi = 6.28318530718f;
+		for(int i = 0; i < Segments; i++)
+		{
+			const float A0 = (float)i / (float)Segments * TwoPi;
+			const float A1 = (float)(i + 1) / (float)Segments * TwoPi;
+			const IGraphics::CFreeformItem Segment(
+				Pos.x + std::cos(A0) * Outer, Pos.y + std::sin(A0) * Outer,
+				Pos.x + std::cos(A1) * Outer, Pos.y + std::sin(A1) * Outer,
+				Pos.x + std::cos(A0) * Inner, Pos.y + std::sin(A0) * Inner,
+				Pos.x + std::cos(A1) * Inner, Pos.y + std::sin(A1) * Inner);
+			pGraphics->QuadsDrawFreeform(&Segment, 1);
+		}
+		pGraphics->QuadsEnd();
+	}
+
+	SFeXColor CursorColor(unsigned Packed, bool Rainbow, int Alpha)
+	{
+		SFeXColor Color;
+		Color.m_Base = FeXUnpackColor(Packed);
+		Color.m_Rainbow = Rainbow;
+		Color.m_RainbowSpeed = g_Config.m_FexCursorRainbowSpeed / 100.0f * 0.30f;
+		Color.m_Opacity = std::clamp(Alpha / 100.0f, 0.0f, 1.0f);
+		return Color;
+	}
+} // namespace
+
 void FeXDrawCursor(CUi *pUi)
 {
 	if(pUi == nullptr || g_Config.m_FexCursor == 0)
@@ -234,38 +273,63 @@ void FeXDrawCursor(CUi *pUi)
 
 	IGraphics *pGraphics = pUi->Graphics();
 	const vec2 Pos = pUi->MousePos();
-	const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_FexCursorColor, true));
 	const float Size = std::clamp((float)g_Config.m_FexCursorSize, 8.0f, 64.0f);
-	const float Outer = Size * 0.5f;
-	const float Thickness = std::max(1.5f, Size * 0.085f);
-	const float Inner = std::max(1.0f, Outer - Thickness);
+	const float Time = (float)((double)time_get() / (double)time_freq());
 
-	// The ring is built from freeform quads instead of a texture, so it stays
-	// crisp at every UI scale and needs no extra asset.
-	pGraphics->TextureClear();
-	pGraphics->QuadsBegin();
-	pGraphics->SetColor(Color.r, Color.g, Color.b, Color.a);
-	constexpr int Segments = 40;
-	constexpr float TwoPi = 6.28318530718f;
-	for(int i = 0; i < Segments; i++)
+	if(g_Config.m_FexCursor == 1)
 	{
-		const float A0 = (float)i / (float)Segments * TwoPi;
-		const float A1 = (float)(i + 1) / (float)Segments * TwoPi;
-		const IGraphics::CFreeformItem Segment(
-			Pos.x + std::cos(A0) * Outer, Pos.y + std::sin(A0) * Outer,
-			Pos.x + std::cos(A1) * Outer, Pos.y + std::sin(A1) * Outer,
-			Pos.x + std::cos(A0) * Inner, Pos.y + std::sin(A0) * Inner,
-			Pos.x + std::cos(A1) * Inner, Pos.y + std::sin(A1) * Inner);
-		pGraphics->QuadsDrawFreeform(&Segment, 1);
-	}
-	pGraphics->QuadsEnd();
+		// The original FeX cursor: a crisp ring and a dot.
+		const ColorRGBA Color = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_FexCursorColor, true));
+		const float Outer = Size * 0.5f;
+		const float Thickness = std::max(1.5f, Size * 0.085f);
+		CursorRing(pGraphics, Pos, Outer, std::max(1.0f, Outer - Thickness), Color);
 
-	// The dot marks the exact click point.
-	const float DotSize = std::max(2.0f, Size * 0.22f);
-	CUIRect Dot;
-	Dot.x = Pos.x - DotSize * 0.5f;
-	Dot.y = Pos.y - DotSize * 0.5f;
-	Dot.w = DotSize;
-	Dot.h = DotSize;
-	Dot.Draw(Color, IGraphics::CORNER_ALL, DotSize * 0.5f);
+		const float DotSize = std::max(2.0f, Size * 0.22f);
+		CUIRect Dot = {Pos.x - DotSize * 0.5f, Pos.y - DotSize * 0.5f, DotSize, DotSize};
+		Dot.Draw(Color, IGraphics::CORNER_ALL, DotSize * 0.5f);
+		return;
+	}
+
+	// Halo preset: a soft outer ring with a lit inner dot. Each part has its own
+	// colour, opacity and rainbow switch, resolved by the shared FeX colour.
+	const SFeXColor OuterStyle = CursorColor(g_Config.m_FexCursorOuterColor, g_Config.m_FexCursorOuterRainbow != 0, g_Config.m_FexCursorOuterAlpha);
+	const SFeXColor InnerStyle = CursorColor(g_Config.m_FexCursorInnerColor, g_Config.m_FexCursorInnerRainbow != 0, g_Config.m_FexCursorInnerAlpha);
+	const ColorRGBA OuterColor = OuterStyle.Resolve(Time);
+	const ColorRGBA InnerColor = InnerStyle.Resolve(Time, 0.12f);
+	const float Glow = std::clamp(g_Config.m_FexCursorGlow / 100.0f, 0.0f, 1.0f);
+
+	const float Radius = Size * 0.5f;
+	const float RingThickness = std::max(1.2f, Size * 0.065f);
+
+	// Blurred halo around the ring. A handful of thin rings is cheaper than a
+	// blur pass and reads the same at cursor size.
+	if(Glow > 0.01f)
+	{
+		constexpr int HaloLayers = 7;
+		for(int i = HaloLayers; i >= 1; i--)
+		{
+			const float Spread = (float)i * (1.3f + Size * 0.035f);
+			const float Alpha = OuterColor.a * Glow * 0.055f * (1.0f - (float)i / (HaloLayers + 1));
+			CursorRing(pGraphics, Pos, Radius + Spread, Radius + Spread - 2.2f, ColorRGBA(OuterColor.r, OuterColor.g, OuterColor.b, Alpha));
+		}
+	}
+
+	CursorRing(pGraphics, Pos, Radius + RingThickness * 0.5f, Radius - RingThickness * 0.5f, OuterColor);
+	// A faint inner ring gives the halo its glass-like depth.
+	CursorRing(pGraphics, Pos, Radius * 0.64f + 0.5f, Radius * 0.64f - 0.5f, ColorRGBA(OuterColor.r, OuterColor.g, OuterColor.b, OuterColor.a * 0.30f));
+
+	const float DotSize = std::max(2.5f, Size * 0.20f);
+	if(Glow > 0.01f)
+	{
+		constexpr int DotLayers = 5;
+		for(int i = DotLayers; i >= 1; i--)
+		{
+			const float LayerSize = DotSize + (float)i * (1.2f + Size * 0.022f);
+			const float Alpha = InnerColor.a * Glow * 0.10f * (1.0f - (float)i / (DotLayers + 1));
+			CUIRect Layer = {Pos.x - LayerSize * 0.5f, Pos.y - LayerSize * 0.5f, LayerSize, LayerSize};
+			Layer.Draw(ColorRGBA(InnerColor.r, InnerColor.g, InnerColor.b, Alpha), IGraphics::CORNER_ALL, LayerSize * 0.5f);
+		}
+	}
+	CUIRect Dot = {Pos.x - DotSize * 0.5f, Pos.y - DotSize * 0.5f, DotSize, DotSize};
+	Dot.Draw(InnerColor, IGraphics::CORNER_ALL, DotSize * 0.5f);
 }

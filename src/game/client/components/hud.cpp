@@ -135,6 +135,7 @@ void CHud::RenderGameTimer()
 		return;
 	const float S = L.m_Scale / 100.0f;
 	float Half = m_Width / 2.0f + L.m_OffsetX;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::GAME_TIMER);
 
 	if(!(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_SUDDENDEATH))
 	{
@@ -186,6 +187,7 @@ void CHud::RenderPauseNotification()
 		if(!L.m_Visible)
 			return;
 		const float S = L.m_Scale / 100.0f;
+		GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::PAUSE);
 		const char *pText = Localize("Game paused");
 		float FontSize = 20.0f * S;
 		float w = TextRender()->TextWidth(FontSize, pText, -1, -1.0f);
@@ -204,6 +206,7 @@ void CHud::RenderSuddenDeath()
 			return;
 		const float S = L.m_Scale / 100.0f;
 		float Half = m_Width / 2.0f + L.m_OffsetX;
+		GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::SUDDEN_DEATH);
 		const char *pText = Localize("Sudden Death");
 		float FontSize = 12.0f * S;
 		float w = TextRender()->TextWidth(FontSize, pText, -1, -1.0f);
@@ -218,6 +221,7 @@ void CHud::RenderScoreHud()
 	if(!L.m_Visible)
 		return;
 	const float DX = L.m_OffsetX;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::SCORE_HUD);
 	PublishHudRect(EFeXHudElement::SCORE_HUD, m_Width - 60.0f + DX, 229.0f + L.m_OffsetY, 60.0f, 56.0f);
 	// render small score hud
 	if(!(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER))
@@ -560,6 +564,7 @@ void CHud::RenderWarmupTimer()
 		return;
 	const float S = L.m_Scale / 100.0f;
 	const float FontSize = 20.0f * S;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::WARMUP);
 	const char *pTitle = Localize("Warmup");
 	TextRender()->Text(150.0f * Graphics()->ScreenAspect() - TextRender()->TextWidth(FontSize, pTitle) / 2.0f + L.m_OffsetX, 50.0f + L.m_OffsetY, FontSize, pTitle);
 
@@ -583,7 +588,10 @@ void CHud::RenderWarmupTimer()
 void CHud::RenderTextInfo()
 {
 	const SFeXHudElement &Dbg = this->Layout(EFeXHudElement::DEBUG_TEXT);
+	if(!Dbg.m_Visible)
+		return;
 	const float DbgS = Dbg.m_Scale / 100.0f;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::DEBUG_TEXT);
 	int Showfps = g_Config.m_ClShowfps;
 #if defined(CONF_VIDEORECORDER)
 	if(IVideo::Current())
@@ -731,8 +739,11 @@ void CHud::RenderTextInfo()
 		// str_format(aBuf, sizeof(aBuf), "%d", g_Config.m_ClWhatsMyPing);
 		// TextRender()->Text(0, m_Width / 2 - TextRender()->TextWidth(0, 10, aBuf, -1, -1.0f) / 2, 20, 10, aBuf, -1.0f);
 
-		if(g_Config.m_TcShowFrozenHud > 0 && !GameClient()->m_Scoreboard.IsActive() && !(LocalTeamID == 0 && g_Config.m_TcFrozenHudTeamOnly))
+		const SFeXHudElement &FrozenLayout = Layout(EFeXHudElement::FROZEN_HUD);
+		if(g_Config.m_TcShowFrozenHud > 0 && FrozenLayout.m_Visible && !GameClient()->m_Scoreboard.IsActive() && !(LocalTeamID == 0 && g_Config.m_TcFrozenHudTeamOnly))
 		{
+			const float FrozenOX = FrozenLayout.m_OffsetX;
+			const float FrozenOY = FrozenLayout.m_OffsetY;
 			CTeeRenderInfo FreezeInfo;
 			const CSkin *pSkin = GameClient()->m_Skins.Find("x_ninja");
 			FreezeInfo.m_OriginalRenderSkin = pSkin->m_OriginalSkin;
@@ -744,18 +755,19 @@ void CHud::RenderTextInfo()
 			FreezeInfo.m_CustomColoredSkin = false;
 
 			float ProgressiveOffset = 0.0f;
-			float TeeSize = g_Config.m_TcFrozenHudTeeSize;
+			float TeeSize = g_Config.m_TcFrozenHudTeeSize * std::clamp(FrozenLayout.m_Scale / 100.0f, 0.5f, 2.5f);
 			int MaxTees = (int)(8.3f * (m_Width / m_Height) * 13.0f / TeeSize);
 			if(!g_Config.m_ClShowfps && !g_Config.m_ClShowpred)
 				MaxTees = (int)(9.5f * (m_Width / m_Height) * 13.0f / TeeSize);
 			int MaxRows = g_Config.m_TcFrozenMaxRows;
-			float StartPos = m_Width / 2.0f + 38.0f * (m_Width / m_Height) / 1.78f;
+			float StartPos = m_Width / 2.0f + 38.0f * (m_Width / m_Height) / 1.78f + FrozenOX;
 
 			int TotalRows = std::min(MaxRows, (NumInTeam + MaxTees - 1) / MaxTees);
 			Graphics()->TextureClear();
 			Graphics()->QuadsBegin();
 			Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.4f);
-			Graphics()->DrawRectExt(StartPos - TeeSize / 2.0f, 0.0f, TeeSize * std::min(NumInTeam, MaxTees), TeeSize + 3.0f + (TotalRows - 1) * TeeSize, 5.0f, IGraphics::CORNER_B);
+			Graphics()->DrawRectExt(StartPos - TeeSize / 2.0f, FrozenOY, TeeSize * std::min(NumInTeam, MaxTees), TeeSize + 3.0f + (TotalRows - 1) * TeeSize, 5.0f, IGraphics::CORNER_B);
+			PublishHudRect(EFeXHudElement::FROZEN_HUD, StartPos - TeeSize / 2.0f, FrozenOY, TeeSize * std::min(NumInTeam, MaxTees), TeeSize + 3.0f + (TotalRows - 1) * TeeSize);
 			Graphics()->QuadsEnd();
 
 			bool Overflow = NumInTeam > MaxTees * MaxRows;
@@ -799,7 +811,7 @@ void CHud::RenderTextInfo()
 						const CAnimState *pIdleState = CAnimState::GetIdle();
 						vec2 OffsetToMid;
 						CRenderTools::GetRenderTeeOffsetToRenderedTee(pIdleState, &TeeInfo, OffsetToMid);
-						vec2 TeeRenderPos(StartPos + ProgressiveOffset, TeeSize * (0.7f) + CurrentRow * TeeSize);
+						vec2 TeeRenderPos(StartPos + ProgressiveOffset, TeeSize * (0.7f) + CurrentRow * TeeSize + FrozenOY);
 						float Alpha = 1.0f;
 						CNetObj_Character CurChar = GameClient()->m_aClients[i].m_RenderCur;
 						if(g_Config.m_TcShowFrozenHudSkins && Frozen)
@@ -1554,6 +1566,7 @@ void CHud::RenderSpectatorCount()
 	if(!L.m_Visible)
 		return;
 	const float S = L.m_Scale / 100.0f;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::SPECTATOR_COUNT);
 
 	char aBuf[16];
 	str_format(aBuf, sizeof(aBuf), "%d", Count);
@@ -1602,6 +1615,7 @@ void CHud::RenderDummyActions()
 	if(!L.m_Visible)
 		return;
 	const float S = L.m_Scale / 100.0f;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::DUMMY_ACTIONS);
 
 	// render small dummy actions hud
 	const float BoxHeight = 29.0f * S;
@@ -1760,6 +1774,7 @@ void CHud::RenderMovementInformation()
 	if(!L.m_Visible)
 		return;
 	const float S = L.m_Scale / 100.0f;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::MOVEMENT_INFO);
 	const float LineHeight = MOVEMENT_INFORMATION_LINE_HEIGHT * S;
 	const float LineSpacer = 1.0f * S; // above and below each entry
 	const float Fontsize = 6.0f * S;
@@ -1947,6 +1962,7 @@ void CHud::RenderSpectatorHud()
 	if(!L.m_Visible)
 		return;
 	const float S = L.m_Scale / 100.0f;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::SPECTATOR_BAR);
 	const float BoxX = m_Width - 180.0f * S + L.m_OffsetX;
 	const float BoxY = AdjustedHeight - 15.0f * S + L.m_OffsetY;
 	// draw the box
@@ -2004,6 +2020,7 @@ void CHud::RenderLocalTime(float x)
 	if(!L.m_Visible)
 		return;
 	const float S = L.m_Scale / 100.0f;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::LOCAL_TIME);
 	const bool Seconds = g_Config.m_TcShowLocalTimeSeconds; // TClient
 
 	char aTimeStr[16];
@@ -2081,6 +2098,12 @@ void CHud::OnRender()
 	m_Height = 300.0f;
 	Graphics()->MapScreenToSize(m_Width, m_Height);
 	GameClient()->m_HudEditor.SetHudWidth(m_Width);
+
+	// The editor owns every HUD background, including the elements rendered by
+	// other components (chat, TClient status bar). It uses the rectangles those
+	// components published on the previous frame, so the surfaces sit directly
+	// under their content without a frame of lag that the eye can see.
+	GameClient()->m_HudEditor.RenderBackgrounds();
 
 #if defined(CONF_VIDEORECORDER)
 	if((IVideo::Current() && g_Config.m_ClVideoShowhud) || (!IVideo::Current() && g_Config.m_ClShowhud))
@@ -2194,6 +2217,7 @@ void CHud::RenderDDRaceEffects()
 	if(!L.m_Visible)
 		return;
 	const float S = L.m_Scale / 100.0f;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::DDRACE_EFFECTS);
 	if(m_DDRaceTime)
 	{
 		char aBuf[64];
@@ -2294,6 +2318,7 @@ void CHud::RenderRecord()
 	if(!L.m_Visible)
 		return;
 	const float S = L.m_Scale / 100.0f;
+	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::RECORD);
 	PublishHudRect(EFeXHudElement::RECORD, 5.0f + L.m_OffsetX, 75.0f + L.m_OffsetY, 100.0f * S, 15.0f * S);
 	if(GameClient()->m_MapBestTimeSeconds != FinishTime::UNSET && GameClient()->m_MapBestTimeSeconds != FinishTime::NOT_FINISHED_MILLIS)
 	{

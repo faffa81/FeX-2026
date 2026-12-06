@@ -957,12 +957,17 @@ void CChat::AddLine(int ClientId, int Team, const char *pLine)
 
 void CChat::OnPrepareLines(float y)
 {
-	float x = 5.0f;
+	float x = 5.0f + m_LayoutOffsetX;
 	float FontSize = this->FontSize();
+	const bool ScaleChanged = absolute(m_LastPreparedScale - m_RenderScale) > 0.001f;
+	const bool OffsetChanged = absolute(m_LastPreparedOffsetX - m_LayoutOffsetX) > 0.001f || absolute(m_LastPreparedOffsetY - m_LayoutOffsetY) > 0.001f;
+	m_LastPreparedScale = m_RenderScale;
+	m_LastPreparedOffsetX = m_LayoutOffsetX;
+	m_LastPreparedOffsetY = m_LayoutOffsetY;
 
 	const bool IsScoreBoardOpen = GameClient()->m_Scoreboard.IsActive() && (Graphics()->ScreenAspect() > 1.7f); // only assume scoreboard when screen ratio is widescreen(something around 16:9)
 	const bool ShowLargeArea = m_Show || (m_Mode != MODE_NONE && g_Config.m_ClShowChat == 1) || g_Config.m_ClShowChat == 2;
-	const bool ForceRecreate = IsScoreBoardOpen != m_PrevScoreBoardShowed || ShowLargeArea != m_PrevShowChat;
+	const bool ForceRecreate = IsScoreBoardOpen != m_PrevScoreBoardShowed || ShowLargeArea != m_PrevShowChat || ScaleChanged || OffsetChanged;
 	m_PrevScoreBoardShowed = IsScoreBoardOpen;
 	m_PrevShowChat = ShowLargeArea;
 
@@ -979,7 +984,7 @@ void CChat::OnPrepareLines(float y)
 	}
 
 	int64_t Now = time();
-	float LineWidth = (IsScoreBoardOpen ? std::max(85.0f, FontSize * 85.0f / 6.0f) : g_Config.m_ClChatWidth) - (RealMsgPaddingX * 1.5f) - RealMsgPaddingTee;
+	float LineWidth = (IsScoreBoardOpen ? std::max(85.0f, FontSize * 85.0f / 6.0f) : g_Config.m_ClChatWidth * m_RenderScale) - (RealMsgPaddingX * 1.5f) - RealMsgPaddingTee;
 
 	float HeightLimit = IsScoreBoardOpen ? 180.0f : (m_PrevShowChat ? 50.0f : 200.0f);
 	float Begin = x;
@@ -1313,14 +1318,19 @@ void CChat::OnRender()
 	if(!ChatLayout.m_Visible)
 		return;
 
-	float x = 5.0f + ChatLayout.m_OffsetX;
+	m_RenderScale = std::clamp(ChatLayout.m_Scale / 100.0f, 0.5f, 2.5f);
+	m_LayoutOffsetX = ChatLayout.m_OffsetX;
+	m_LayoutOffsetY = ChatLayout.m_OffsetY;
+	float x = 5.0f + m_LayoutOffsetX;
 
 	// TClient
 	float y = 300.0f - (20.0f * FontSize() / 6.0f + (g_Config.m_TcStatusBar ? g_Config.m_TcStatusBarHeight : 0.0f)) + ChatLayout.m_OffsetY;
 	// float y = 300.0f - 20.0f * FontSize() / 6.0f;
 
 	// Publish the visible chat block so the editor can outline and drag it.
-	GameClient()->m_HudEditor.RegisterRect(EFeXHudElement::CHAT, x, std::max(0.0f, y - 70.0f), std::clamp(Width - x - 6.0f, 20.0f, 140.0f), 70.0f);
+	const float ChatHeight = 70.0f * m_RenderScale;
+	const float ChatWidth = std::clamp(g_Config.m_ClChatWidth * m_RenderScale, 20.0f, std::max(20.0f, Width - x - 6.0f));
+	GameClient()->m_HudEditor.RegisterRect(EFeXHudElement::CHAT, x, std::max(0.0f, y - ChatHeight), ChatWidth, ChatHeight);
 
 	float ScaledFontSize = FontSize() * (8.0f / 6.0f);
 	if(m_Mode != MODE_NONE)

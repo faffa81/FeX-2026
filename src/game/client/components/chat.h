@@ -204,7 +204,18 @@ public:
 	void EnsureCoherentFontSize() const;
 	void EnsureCoherentWidth() const;
 
-	float FontSize() const { return g_Config.m_ClChatFontSize / 10.0f; }
+	// The HUD editor scales the chat through the same two cvars the game
+	// already uses for its size and width (cl_chat_size, cl_chat_width).
+	float m_RenderScale = 1.0f;
+	float m_LastPreparedScale = 1.0f;
+	float m_LayoutOffsetX = 0.0f;
+	float m_LayoutOffsetY = 0.0f;
+	// Text containers bake their absolute position, so a moved chat has to be
+	// laid out again; otherwise only newly arrived lines use the new offset.
+	float m_LastPreparedOffsetX = 0.0f;
+	float m_LastPreparedOffsetY = 0.0f;
+
+	float FontSize() const { return g_Config.m_ClChatFontSize / 10.0f * m_RenderScale; }
 	float MessagePaddingX() const { return FontSize() * (5 / 6.f); }
 	float MessagePaddingY() const { return FontSize() * (1 / 6.f); }
 	float MessageTeeSize() const { return FontSize() * (7 / 6.f); }

@@ -45,6 +45,22 @@ bool CPasswords::Add(const char *pLabel, const char *pName, const char *pPasswor
 	return true;
 }
 
+bool CPasswords::Update(int Index, const char *pLabel, const char *pName, const char *pPassword)
+{
+	if(Index < 0 || Index >= (int)m_vEntries.size())
+		return false;
+	if(pLabel[0] == '\0' || pName[0] == '\0' || pPassword[0] == '\0')
+		return false;
+	for(size_t i = 0; i < m_vEntries.size(); i++)
+		if((int)i != Index && str_comp_nocase(m_vEntries[i].m_aLabel, pLabel) == 0)
+			return false;
+	SEntry &Entry = m_vEntries[Index];
+	str_copy(Entry.m_aLabel, pLabel);
+	str_copy(Entry.m_aName, pName);
+	str_copy(Entry.m_aPassword, pPassword);
+	return true;
+}
+
 void CPasswords::Remove(int Index)
 {
 	if(Index < 0 || Index >= (int)m_vEntries.size())

@@ -307,11 +307,28 @@ void CStatusBar::OnRender()
 	if(GameClient()->m_Snap.m_SpecInfo.m_Active)
 		m_PlayerId = GameClient()->m_Snap.m_SpecInfo.m_SpectatorId;
 
+	const SFeXHudElement &Layout = GameClient()->m_HudEditor.Get(EFeXHudElement::STATUS_BAR);
+	if(!Layout.m_Visible)
+		return;
+
 	UpdateStatusBarSize();
+	const float BarScale = std::clamp(Layout.m_Scale / 100.0f, 0.5f, 2.5f);
+	m_BarHeight *= BarScale;
+	m_Margin = m_BarHeight * 0.3f;
+	m_FontSize = m_BarHeight * 0.6f;
+	m_BarY = m_Height - m_BarHeight;
+	m_BarX = Layout.m_OffsetX;
+	m_BarY += Layout.m_OffsetY;
+	GameClient()->m_HudEditor.RegisterRect(EFeXHudElement::STATUS_BAR, m_BarX, m_BarY, m_Width, m_BarHeight);
 
 	Graphics()->MapScreen({0.0f, 0.0f, m_Width, m_Height});
 	Graphics()->DrawRect(m_BarX, m_BarY, m_Width, m_BarHeight, color_cast<ColorRGBA>(ColorHSLA(g_Config.m_TcStatusBarColor)).WithAlpha(g_Config.m_TcStatusBarAlpha / 100.0f), 0, 0);
-	TextRender()->TextColor(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_TcStatusBarTextColor)).WithAlpha(g_Config.m_TcStatusBarTextAlpha / 100.0f));
+	// Keep the TClient text colour until the HUD editor's colour is changed from
+	// its white default, so existing configs look exactly as they did.
+	if(Layout.m_TextColor != 0xFFFFFFFF)
+		GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::STATUS_BAR);
+	else
+		TextRender()->TextColor(color_cast<ColorRGBA>(ColorHSLA(g_Config.m_TcStatusBarTextColor)).WithAlpha(g_Config.m_TcStatusBarTextAlpha / 100.0f));
 
 	// std::vector<CStatusItem *> m_StatusBarItems = {&m_LocalTime, &m_LocalTime, &m_Space, &m_LocalTime};
 	int SpaceCount = 0;

@@ -57,6 +57,8 @@ public:
 
 	const std::vector<SEntry> &Entries() const { return m_vEntries; }
 	bool Add(const char *pLabel, const char *pName, const char *pPassword);
+	/** Rewrites an existing entry. False for an empty field or a duplicate label. */
+	bool Update(int Index, const char *pLabel, const char *pName, const char *pPassword);
 	void Remove(int Index);
 	/** Sends the chat command for an entry. Returns false when it could not be sent. */
 	bool Send(int Index, int Mode);

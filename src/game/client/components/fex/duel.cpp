@@ -604,7 +604,13 @@ void CDuel::RenderPanel(CUi *pUi)
 		CScrollRegionParams Params;
 		Params.m_ScrollUnit = 44.0f;
 		Params.m_DirectInput = true;
-		Params.m_RailBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+		// The default rail is 20 px wide and its grip 25 px tall, which reads as
+		// a second scrollbar in the middle of a 300-unit panel. A hairline with a
+		// small dot keeps the player list usable without dominating it.
+		Params.m_ScrollbarThickness = 6.0f;
+		Params.m_ScrollbarMargin = 2.0f;
+		Params.m_SliderMinSize = 10.0f;
+		Params.m_RailBgColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.06f);
 		Params.m_RailColorTop = ColorRGBA(Accent().r, Accent().g, Accent().b, 0.90f);
 		Params.m_RailColorBottom = ColorRGBA(AccentDeep().r, AccentDeep().g, AccentDeep().b, 0.55f);
 		Params.m_SliderColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.90f);

@@ -2796,6 +2796,8 @@ if(CLIENT)
     components/fex/settings/settings_fex.cpp
     components/fex/hud/hud_editor.cpp
     components/fex/hud/hud_editor.h
+    components/fex/hud/hud_style.cpp
+    components/fex/hud/hud_style.h
     components/fex/easter_eggs.cpp
     components/fex/easter_eggs.h
     components/flow.cpp

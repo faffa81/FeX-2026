@@ -3,6 +3,7 @@
 #include <game/client/components/menus.h>
 
 #include <base/str.h>
+#include <base/time.h>
 
 #include <engine/client.h>
 #include <engine/font_icons.h>
@@ -119,29 +120,6 @@ namespace
 
 void CMenus::RenderSettingsFeX(CUIRect MainView)
 {
-	// The two FeX editors are full-width pages of their own, so a row in this
-	// page opens one and the header row is replaced by a back button.
-	static int s_Editor = 0;
-	if(s_Editor != 0)
-	{
-		CUIRect Back;
-		MainView.HSplitTop(22.0f, &Back, &MainView);
-		MainView.HSplitTop(6.0f, nullptr, &MainView);
-		static CButtonContainer s_aBackButtons[2];
-		CButtonContainer &BackButton = s_aBackButtons[s_Editor - 1];
-		Back.w = 90.0f;
-		Back.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Ui()->HotItem() == &BackButton ? 0.12f : 0.06f), IGraphics::CORNER_ALL, 5.0f);
-		Ui()->DoLabel(&Back, Localize("< Back"), 9.0f, TEXTALIGN_MC);
-		if(Ui()->DoButtonLogic(&BackButton, 0, &Back, BUTTONFLAG_LEFT))
-			s_Editor = 0;
-
-		if(s_Editor == 1)
-			RenderSettingsFeXPasswords(MainView);
-		else
-			RenderSettingsFeXQuickActions(MainView);
-		return;
-	}
-
 	const SUiThemeStyle Theme = CUiTheme::Style();
 
 	static CScrollRegion s_ScrollRegion;
@@ -196,9 +174,9 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 			CUIRect Logins, Actions;
 			Row.VSplitMid(&Logins, &Actions, 6.0f);
 			if(Ui()->DoFeXButton(&s_aEditorButtons[0], Logins, FontIcon::KEY, Localize("Saved logins"), false, false, true, 8.5f))
-				s_Editor = 1;
+				SetSettingsPage(SETTINGS_FEX_PASSWORDS);
 			if(Ui()->DoFeXButton(&s_aEditorButtons[1], Actions, FontIcon::LIST_UL, Localize("Quick actions"), false, false, true, 8.5f))
-				s_Editor = 2;
+				SetSettingsPage(SETTINGS_FEX_QUICKACTIONS);
 		}
 	}
 
@@ -660,62 +638,155 @@ void CMenus::RenderSettingsFeXTheme(CUIRect MainView)
 
 	{
 		CUIRect Row;
-		Right.HSplitTop(22.0f, &Row, &Right);
-		Right.HSplitTop(3.0f, nullptr, &Right);
+		Right.HSplitTop(24.0f, &Row, &Right);
+		Right.HSplitTop(4.0f, nullptr, &Right);
 		if(s_ScrollRegion.AddRect(Row))
 		{
-			static CButtonContainer s_CursorStyleId;
-			if(DoFeXToggle(Ui(), &s_CursorStyleId, Row, Localize("FeX cursor (dot with a ring)"), &g_Config.m_FexCursor))
-				g_Config.m_FexCursor = g_Config.m_FexCursor ? 0 : 1;
-		}
-	}
-
-	{
-		CUIRect Row, Label, Slider;
-		Right.HSplitTop(22.0f, &Row, &Right);
-		Right.HSplitTop(3.0f, nullptr, &Right);
-		if(s_ScrollRegion.AddRect(Row))
-		{
-			Row.VSplitLeft(Row.w * 0.45f, &Label, &Slider);
-			Ui()->DoLabel(&Label, Localize("Cursor size"), 9.0f, TEXTALIGN_ML, FeXWrappedProps(Theme.m_Text, Label.w));
-			static CButtonContainer s_CursorSizeId;
-			const float Value = Ui()->DoScrollbarH(&s_CursorSizeId, &Slider, (g_Config.m_FexCursorSize - 8) / 56.0f);
-			g_Config.m_FexCursorSize = std::clamp(8 + (int)std::lround(Value * 56.0f), 8, 64);
+			static CButtonContainer s_aCursorStyleButtons[3];
+			const char *apNames[3] = {Localize("Off"), Localize("Dot"), Localize("Halo")};
+			const float Gap = 4.0f;
+			const float Width = (Row.w - Gap * 2.0f) / 3.0f;
+			for(int i = 0; i < 3; i++)
+			{
+				CUIRect Choice;
+				Row.VSplitLeft(Width, &Choice, &Row);
+				if(i < 2)
+					Row.VSplitLeft(Gap, nullptr, &Row);
+				if(Ui()->DoFeXButton(&s_aCursorStyleButtons[i], Choice, nullptr, apNames[i], g_Config.m_FexCursor == i, false, true, 8.5f))
+					g_Config.m_FexCursor = i;
+			}
 		}
 	}
 
 	{
 		CUIRect Row;
-		Right.HSplitTop(24.0f, &Row, &Right);
-		Right.HSplitTop(3.0f, nullptr, &Right);
+		Right.HSplitTop(20.0f, &Row, &Right);
+		Right.HSplitTop(4.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Row))
+			Ui()->DoScrollbarOption(&g_Config.m_FexCursorSize, &g_Config.m_FexCursorSize, &Row, Localize("Cursor size"), 8, 64, &CUi::ms_LinearScrollbarScale, 0, "px");
+	}
+
+	{
+		CUIRect Preview;
+		Right.HSplitTop(56.0f, &Preview, &Right);
+		Right.HSplitTop(6.0f, nullptr, &Right);
+		if(s_ScrollRegion.AddRect(Preview))
+		{
+			Preview.Draw(ColorRGBA(0.05f, 0.04f, 0.05f, 0.92f), IGraphics::CORNER_ALL, 8.0f);
+			const vec2 Center = Preview.Center();
+			const float Time = (float)((double)time_get() / (double)time_freq());
+			const float Radius = std::clamp(g_Config.m_FexCursorSize * 0.5f, 6.0f, 26.0f);
+			const ColorRGBA Outer = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_FexCursorOuterColor, true)).WithMultipliedAlpha(g_Config.m_FexCursorOuterAlpha / 100.0f);
+			const ColorRGBA Inner = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_FexCursorInnerColor, true)).WithMultipliedAlpha(g_Config.m_FexCursorInnerAlpha / 100.0f);
+			if(g_Config.m_FexCursor == 2)
+			{
+				CUIRect RingRect = {Center.x - Radius, Center.y - Radius, Radius * 2.0f, Radius * 2.0f};
+				RingRect.Draw(Outer, IGraphics::CORNER_ALL, Radius);
+				CUIRect Hole = {Center.x - Radius + 1.6f, Center.y - Radius + 1.6f, (Radius - 1.6f) * 2.0f, (Radius - 1.6f) * 2.0f};
+				Hole.Draw(ColorRGBA(0.05f, 0.04f, 0.05f, 1.0f), IGraphics::CORNER_ALL, std::max(1.0f, Radius - 1.6f));
+				const float Dot = std::max(3.0f, Radius * 0.22f);
+				CUIRect DotRect = {Center.x - Dot, Center.y - Dot, Dot * 2.0f, Dot * 2.0f};
+				DotRect.Draw(Inner, IGraphics::CORNER_ALL, Dot);
+			}
+			else if(g_Config.m_FexCursor == 1)
+			{
+				const ColorRGBA DotColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_FexCursorColor, true));
+				CUIRect RingRect = {Center.x - Radius, Center.y - Radius, Radius * 2.0f, Radius * 2.0f};
+				RingRect.Draw(DotColor, IGraphics::CORNER_ALL, Radius);
+				CUIRect Hole = {Center.x - Radius + 1.6f, Center.y - Radius + 1.6f, (Radius - 1.6f) * 2.0f, (Radius - 1.6f) * 2.0f};
+				Hole.Draw(ColorRGBA(0.05f, 0.04f, 0.05f, 1.0f), IGraphics::CORNER_ALL, std::max(1.0f, Radius - 1.6f));
+				const float Dot = std::max(2.0f, Radius * 0.22f);
+				CUIRect DotRect = {Center.x - Dot, Center.y - Dot, Dot * 2.0f, Dot * 2.0f};
+				DotRect.Draw(DotColor, IGraphics::CORNER_ALL, Dot);
+			}
+			else
+			{
+				Ui()->DoLabel(&Preview, Localize("Cursor is off"), 8.0f, TEXTALIGN_MC, FeXLabelProps(Theme.m_TextFaint));
+			}
+		}
+	}
+
+	if(g_Config.m_FexCursor == 2)
+	{
+		FeXSection(Ui(), &Right, Theme, Localize("HALO COLOURS"), s_ScrollRegion);
+
+		{
+			CUIRect Row;
+			Right.HSplitTop(22.0f, &Row, &Right);
+			if(s_ScrollRegion.AddRect(Row))
+			{
+				static CButtonContainer s_OuterReset;
+				DoLine_ColorPicker(&s_OuterReset, 18.0f, 9.0f, 4.0f, &Row, Localize("Outer ring colour"), &g_Config.m_FexCursorOuterColor, ColorRGBA(1.0f, 1.0f, 1.0f), false, nullptr, true);
+			}
+		}
+		{
+			CUIRect Row;
+			Right.HSplitTop(20.0f, &Row, &Right);
+			Right.HSplitTop(3.0f, nullptr, &Right);
+			if(s_ScrollRegion.AddRect(Row))
+				Ui()->DoScrollbarOption(&g_Config.m_FexCursorOuterAlpha, &g_Config.m_FexCursorOuterAlpha, &Row, Localize("Outer ring opacity"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+		}
+		{
+			CUIRect Row;
+			Right.HSplitTop(22.0f, &Row, &Right);
+			Right.HSplitTop(3.0f, nullptr, &Right);
+			if(s_ScrollRegion.AddRect(Row))
+			{
+				static CButtonContainer s_OuterRainbow;
+				if(DoFeXToggle(Ui(), &s_OuterRainbow, Row, Localize("Rainbow outer ring"), &g_Config.m_FexCursorOuterRainbow))
+					g_Config.m_FexCursorOuterRainbow = g_Config.m_FexCursorOuterRainbow ? 0 : 1;
+			}
+		}
+		{
+			CUIRect Row;
+			Right.HSplitTop(22.0f, &Row, &Right);
+			if(s_ScrollRegion.AddRect(Row))
+			{
+				static CButtonContainer s_InnerReset;
+				DoLine_ColorPicker(&s_InnerReset, 18.0f, 9.0f, 4.0f, &Row, Localize("Inner dot colour"), &g_Config.m_FexCursorInnerColor, ColorRGBA(1.0f, 1.0f, 1.0f), false, nullptr, true);
+			}
+		}
+		{
+			CUIRect Row;
+			Right.HSplitTop(20.0f, &Row, &Right);
+			Right.HSplitTop(3.0f, nullptr, &Right);
+			if(s_ScrollRegion.AddRect(Row))
+				Ui()->DoScrollbarOption(&g_Config.m_FexCursorInnerAlpha, &g_Config.m_FexCursorInnerAlpha, &Row, Localize("Inner dot opacity"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+		}
+		{
+			CUIRect Row;
+			Right.HSplitTop(22.0f, &Row, &Right);
+			Right.HSplitTop(3.0f, nullptr, &Right);
+			if(s_ScrollRegion.AddRect(Row))
+			{
+				static CButtonContainer s_InnerRainbow;
+				if(DoFeXToggle(Ui(), &s_InnerRainbow, Row, Localize("Rainbow inner dot"), &g_Config.m_FexCursorInnerRainbow))
+					g_Config.m_FexCursorInnerRainbow = g_Config.m_FexCursorInnerRainbow ? 0 : 1;
+			}
+		}
+		{
+			CUIRect Row;
+			Right.HSplitTop(20.0f, &Row, &Right);
+			Right.HSplitTop(3.0f, nullptr, &Right);
+			if(s_ScrollRegion.AddRect(Row))
+				Ui()->DoScrollbarOption(&g_Config.m_FexCursorRainbowSpeed, &g_Config.m_FexCursorRainbowSpeed, &Row, Localize("Rainbow speed"), 0, 300, &CUi::ms_LinearScrollbarScale, 0, "%");
+		}
+		{
+			CUIRect Row;
+			Right.HSplitTop(20.0f, &Row, &Right);
+			Right.HSplitTop(3.0f, nullptr, &Right);
+			if(s_ScrollRegion.AddRect(Row))
+				Ui()->DoScrollbarOption(&g_Config.m_FexCursorGlow, &g_Config.m_FexCursorGlow, &Row, Localize("Halo glow"), 0, 100, &CUi::ms_LinearScrollbarScale, 0, "%");
+		}
+	}
+	else if(g_Config.m_FexCursor == 1)
+	{
+		CUIRect Row;
+		Right.HSplitTop(22.0f, &Row, &Right);
 		if(s_ScrollRegion.AddRect(Row))
 		{
-			static const unsigned s_aCursorColors[] = {0xFFFFFFFF, 0xFF3B30FF, 0xFF9500FF, 0x34C759FF, 0x32ADE6FF, 0xAF52DEFF};
-			static CButtonContainer s_aCursorColorButtons[6];
-			constexpr int NumColors = (int)(sizeof(s_aCursorColors) / sizeof(s_aCursorColors[0]));
-			const float Gap = 6.0f;
-			const float Width = (Row.w - Gap * (NumColors - 1)) / NumColors;
-			CUIRect Remaining = Row;
-			for(int i = 0; i < NumColors; i++)
-			{
-				CUIRect Swatch;
-				Remaining.VSplitLeft(Width, &Swatch, &Remaining);
-				if(i < NumColors - 1)
-					Remaining.VSplitLeft(Gap, nullptr, &Remaining);
-				Swatch.VMargin(2.0f, &Swatch);
-				if(g_Config.m_FexCursorColor == s_aCursorColors[i])
-				{
-					CUIRect Outline = Swatch;
-					Outline.x -= 2.0f;
-					Outline.y -= 2.0f;
-					Outline.w += 4.0f;
-					Outline.h += 4.0f;
-					Outline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f), IGraphics::CORNER_ALL, 6.0f);
-				}
-				Swatch.Draw(color_cast<ColorRGBA>(ColorHSLA(s_aCursorColors[i], true)), IGraphics::CORNER_ALL, 4.0f);
-				if(Ui()->DoButtonLogic(&s_aCursorColorButtons[i], 0, &Swatch, BUTTONFLAG_LEFT))
-					g_Config.m_FexCursorColor = s_aCursorColors[i];
-			}
+			static CButtonContainer s_DotReset;
+			DoLine_ColorPicker(&s_DotReset, 18.0f, 9.0f, 4.0f, &Row, Localize("Cursor colour"), &g_Config.m_FexCursorColor, ColorRGBA(1.0f, 1.0f, 1.0f), false, nullptr, true);
 		}
 	}
 
@@ -923,6 +994,7 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 	static CLineInputBuffered<CPasswords::MAX_PASSWORD> s_Password;
 	static CScrollRegion s_Scroll;
 	static int s_Selected = 0;
+	static int s_EditIndex = -1;
 	static CButtonContainer s_aRows[CPasswords::MAX_ENTRIES];
 	static CButtonContainer s_aLogin, s_aRegister, s_aLoginOnly, s_aRemove, s_aCopy, s_aGenerate, s_aAdd;
 
@@ -969,7 +1041,13 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 			Label.w -= 10.0f;
 			Ui()->DoLabel(&Label, vEntries[i].m_aLabel, 8.5f, TEXTALIGN_ML, Props);
 			if(Ui()->DoButtonLogic(&s_aRows[i], 0, &Row, BUTTONFLAG_LEFT))
+			{
 				s_Selected = i;
+				s_EditIndex = i;
+				s_Label.Set(vEntries[i].m_aLabel);
+				s_Name.Set(vEntries[i].m_aName);
+				s_Password.Set(vEntries[i].m_aPassword);
+			}
 		}
 		if(vEntries.empty())
 		{
@@ -1032,7 +1110,13 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 			if(FeXEditorButton(Ui(), &s_aCopy, Copy, Localize("Copy password"), false))
 				Input()->SetClipboardText(Entry.m_aPassword);
 			if(FeXEditorButton(Ui(), &s_aRemove, Remove, Localize("Remove"), false))
+			{
 				GameClient()->m_Passwords.Remove(s_Selected);
+				s_EditIndex = -1;
+				s_Label.Clear();
+				s_Name.Clear();
+				s_Password.Clear();
+			}
 		}
 	}
 
@@ -1071,11 +1155,14 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 		Actions.VSplitLeft(10.0f, nullptr, &Note);
 		Note = Actions;
 
-		if(FeXEditorButton(Ui(), &s_aAdd, Add, Localize("Add login"), true))
+		const bool Saving = s_EditIndex >= 0 && s_EditIndex < (int)GameClient()->m_Passwords.Entries().size();
+		if(FeXEditorButton(Ui(), &s_aAdd, Add, Saving ? Localize("Save changes") : Localize("Add login"), true))
 		{
-			if(GameClient()->m_Passwords.Add(s_Label.GetString(), s_Name.GetString(), s_Password.GetString()))
+			const bool Saved = Saving ? GameClient()->m_Passwords.Update(s_EditIndex, s_Label.GetString(), s_Name.GetString(), s_Password.GetString()) : GameClient()->m_Passwords.Add(s_Label.GetString(), s_Name.GetString(), s_Password.GetString());
+			if(Saved)
 			{
-				s_Selected = (int)GameClient()->m_Passwords.Entries().size() - 1;
+				s_Selected = Saving ? s_EditIndex : (int)GameClient()->m_Passwords.Entries().size() - 1;
+				s_EditIndex = -1;
 				s_Label.Clear();
 				s_Name.Clear();
 				s_Password.Clear();
@@ -1087,7 +1174,14 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 			CPasswords::SuggestPassword(aSuggested, sizeof(aSuggested));
 			s_Password.Set(aSuggested);
 		}
-		Ui()->DoLabel(&Note, Localize("Empty, duplicate and over-long entries are rejected."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
+		if(Saving)
+		{
+			char aNote[128];
+			str_format(aNote, sizeof(aNote), Localize("Editing %s. Pick another row or save below."), s_Label.GetString());
+			Ui()->DoLabel(&Note, aNote, 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f), Note.w));
+		}
+		else
+			Ui()->DoLabel(&Note, Localize("Click a row to edit it. Empty, duplicate and over-long entries are rejected."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
 	}
 }
 
@@ -1097,16 +1191,20 @@ void CMenus::RenderSettingsFeXQuickActions(CUIRect MainView)
 	static CLineInputBuffered<CQuickActions::MAX_STEP> s_Line;
 	static CScrollRegion s_Scroll;
 	static int s_Selected = 0;
+	static int s_EditIndex = -1;
+	static int s_When = 0;
+	static int s_Cooldown = 250;
 	static CButtonContainer s_aRows[CQuickActions::MAX_ACTIONS];
 	static CButtonContainer s_aRun, s_aRemove, s_aImport, s_aAdd;
+	static CButtonContainer s_aCooldownMinus, s_aCooldownPlus, s_aWhen;
 
 	CUIRect Body;
 	FeXEditorPage(Ui(), MainView, Localize("Quick actions"), Localize("Named console lines, one click away. Hold steps release their -command on release."), &Body);
 
 	CUIRect Form = Body;
-	Body.h = std::max(60.0f, Body.h - 96.0f);
+	Body.h = std::max(60.0f, Body.h - 118.0f);
 	Form.y = Body.y + Body.h + 10.0f;
-	Form.h = 86.0f;
+	Form.h = 108.0f;
 
 	const std::vector<CQuickActions::SAction> &vActions = GameClient()->m_QuickActions.Actions();
 	s_Selected = std::clamp(s_Selected, 0, std::max(0, (int)vActions.size() - 1));
@@ -1144,7 +1242,14 @@ void CMenus::RenderSettingsFeXQuickActions(CUIRect MainView)
 			Label.w -= 10.0f;
 			Ui()->DoLabel(&Label, aBuf, 8.5f, TEXTALIGN_ML, Props);
 			if(Ui()->DoButtonLogic(&s_aRows[i], 0, &Row, BUTTONFLAG_LEFT))
+			{
 				s_Selected = i;
+				s_EditIndex = i;
+				s_Label.Set(vActions[i].m_aLabel);
+				s_Line.Set(vActions[i].m_vSteps.empty() ? "" : vActions[i].m_vSteps[0].m_aLine);
+				s_When = vActions[i].m_When;
+				s_Cooldown = vActions[i].m_CooldownMs;
+			}
 		}
 		if(vActions.empty())
 		{
@@ -1205,17 +1310,21 @@ void CMenus::RenderSettingsFeXQuickActions(CUIRect MainView)
 			if(FeXEditorButton(Ui(), &s_aRun, Run, Localize("Run now"), true))
 				GameClient()->m_QuickActions.RunAction(s_Selected, false);
 			if(FeXEditorButton(Ui(), &s_aRemove, Remove, Localize("Remove"), false))
+			{
 				GameClient()->m_QuickActions.RemoveAction(s_Selected);
+				s_EditIndex = -1;
+				s_Label.Clear();
+				s_Line.Clear();
+			}
 			if(FeXEditorButton(Ui(), &s_aImport, Import, Localize("Import bind wheel"), false))
 				GameClient()->m_QuickActions.ImportBindwheel();
 		}
 	}
 
 	{
-		CUIRect Fields, Actions;
+		CUIRect Fields;
 		Form.HSplitTop(26.0f, &Fields, &Form);
 		Form.HSplitTop(6.0f, nullptr, &Form);
-		Form.HSplitTop(22.0f, &Actions, &Form);
 
 		CUIRect LabelCol, LineCol;
 		Fields.VSplitLeft(Fields.w * 0.32f, &LabelCol, &Fields);
@@ -1234,19 +1343,49 @@ void CMenus::RenderSettingsFeXQuickActions(CUIRect MainView)
 		Column(LabelCol, Localize("LABEL"), &s_Label);
 		Column(LineCol, Localize("CONSOLE LINE"), &s_Line);
 
+		CUIRect Meta, Minus, Value, Plus, WhenRect;
+		Form.HSplitTop(20.0f, &Meta, &Form);
+		Form.HSplitTop(6.0f, nullptr, &Form);
+		CUIRect Actions;
+		Form.HSplitTop(22.0f, &Actions, &Form);
+		Meta.VSplitLeft(24.0f, &Minus, &Meta);
+		Meta.VSplitLeft(4.0f, nullptr, &Meta);
+		Meta.VSplitLeft(92.0f, &Value, &Meta);
+		Meta.VSplitLeft(4.0f, nullptr, &Meta);
+		Meta.VSplitLeft(24.0f, &Plus, &Meta);
+		Meta.VSplitLeft(12.0f, nullptr, &Meta);
+		WhenRect = Meta;
+		if(FeXEditorButton(Ui(), &s_aCooldownMinus, Minus, Localize("-"), false))
+			s_Cooldown = std::clamp(s_Cooldown - 50, 0, 5000);
+		if(FeXEditorButton(Ui(), &s_aCooldownPlus, Plus, Localize("+"), false))
+			s_Cooldown = std::clamp(s_Cooldown + 50, 0, 5000);
+		char aCooldown[48];
+		str_format(aCooldown, sizeof(aCooldown), Localize("Cooldown %d ms"), s_Cooldown);
+		Ui()->DoLabel(&Value, aCooldown, 7.5f, TEXTALIGN_MC, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.70f)));
+
+		const int WhenIndex = s_When == CQuickActions::WHEN_INGAME ? 1 : s_When == CQuickActions::WHEN_TEAM ? 2 : s_When == CQuickActions::WHEN_SPECTATE ? 3 : 0;
+		const char *apWhen[4] = {Localize("Always"), Localize("In game"), Localize("Team"), Localize("Spectate")};
+		char aWhen[32];
+		str_format(aWhen, sizeof(aWhen), "%s: %s", Localize("When"), apWhen[WhenIndex]);
+		if(FeXEditorButton(Ui(), &s_aWhen, WhenRect, aWhen, WhenIndex != 0))
+			s_When = WhenIndex == 0 ? CQuickActions::WHEN_INGAME : WhenIndex == 1 ? CQuickActions::WHEN_TEAM : WhenIndex == 2 ? CQuickActions::WHEN_SPECTATE : 0;
+
 		CUIRect Add, Note;
-		Actions.VSplitLeft(70.0f, &Add, &Actions);
+		Actions.VSplitLeft(84.0f, &Add, &Actions);
 		Actions.VSplitLeft(10.0f, nullptr, &Note);
 		Note = Actions;
-		if(FeXEditorButton(Ui(), &s_aAdd, Add, Localize("Add action"), true))
+		const bool Saving = s_EditIndex >= 0 && s_EditIndex < (int)GameClient()->m_QuickActions.Actions().size();
+		if(FeXEditorButton(Ui(), &s_aAdd, Add, Saving ? Localize("Save changes") : Localize("Add action"), true))
 		{
-			if(GameClient()->m_QuickActions.AddAction(s_Label.GetString(), s_Line.GetString()))
+			const bool Saved = Saving ? GameClient()->m_QuickActions.UpdateAction(s_EditIndex, s_Label.GetString(), s_Line.GetString(), s_Cooldown, s_When) : GameClient()->m_QuickActions.AddAction(s_Label.GetString(), s_Line.GetString());
+			if(Saved)
 			{
-				s_Selected = (int)GameClient()->m_QuickActions.Actions().size() - 1;
+				s_Selected = Saving ? s_EditIndex : (int)GameClient()->m_QuickActions.Actions().size() - 1;
+				s_EditIndex = -1;
 				s_Label.Clear();
 				s_Line.Clear();
 			}
 		}
-		Ui()->DoLabel(&Note, Localize("The line runs through the client console. Use ; to separate several lines."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
+		Ui()->DoLabel(&Note, Saving ? Localize("Editing the first line. Extra hold and delay steps are kept.") : Localize("The line runs through the client console. Use ; to separate several lines."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
 	}
 }

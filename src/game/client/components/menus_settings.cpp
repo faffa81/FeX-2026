@@ -638,12 +638,14 @@ void CMenus::RenderSettings(CUIRect MainView)
 	else if(ActivePage == SETTINGS_FEX_QUICKACTIONS)
 	{
 		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
-		RenderSettingsTClientQuickActions(Page);
+		// The FeX pages are the editable ones: the TClient pages remain for the
+		// TClient settings and do not share their selection state.
+		RenderSettingsFeXQuickActions(Page);
 	}
 	else if(ActivePage == SETTINGS_FEX_PASSWORDS)
 	{
 		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_START);
-		RenderSettingsTClientPasswords(Page);
+		RenderSettingsFeXPasswords(Page);
 	}
 	else if(ActivePage == SETTINGS_CREDITS)
 	{

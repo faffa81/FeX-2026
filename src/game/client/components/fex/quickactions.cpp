@@ -330,6 +330,32 @@ bool CQuickActions::AddAction(const char *pLabel, const char *pLine)
 	return true;
 }
 
+bool CQuickActions::UpdateAction(int Index, const char *pLabel, const char *pLine, int CooldownMs, int When)
+{
+	if(Index < 0 || Index >= (int)m_vActions.size())
+		return false;
+	if(pLabel[0] == '\0' || pLine[0] == '\0')
+		return false;
+	const int Duplicate = FindAction(pLabel);
+	if(Duplicate >= 0 && Duplicate != Index)
+		return false;
+
+	SAction &Action = m_vActions[Index];
+	str_copy(Action.m_aLabel, pLabel);
+	Action.m_CooldownMs = std::clamp(CooldownMs, 0, 60000);
+	Action.m_When = When;
+	if(Action.m_vSteps.empty())
+	{
+		SStep Step;
+		str_copy(Step.m_aLine, pLine);
+		Action.m_vSteps.push_back(Step);
+	}
+	else
+		str_copy(Action.m_vSteps[0].m_aLine, pLine);
+	m_vPending.clear();
+	return true;
+}
+
 void CQuickActions::ConOneLiner(IConsole::IResult *pResult, void *pUserData)
 {
 	auto *pThis = static_cast<CQuickActions *>(pUserData);

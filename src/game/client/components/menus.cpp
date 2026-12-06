@@ -2405,6 +2405,11 @@ bool CMenus::IsClickGuiOpen() const
 
 bool CMenus::OnInput(const IInput::CEvent &Event)
 {
+	// ClickGUI hotkeys work in game and over the menu, but never while text is
+	// being typed into the console, chat, search or a HUD editor field.
+	if((Event.m_Flags & IInput::FLAG_PRESS) && !GameClient()->m_GameConsole.IsActive() && !GameClient()->m_Chat.IsActive() && !GameClient()->m_HudEditor.IsPanelOpen() && !m_ClickGui.SearchActive() && (!IsActive() || IsClickGuiOpen()) && m_ClickGui.OnKeyPressed(Event.m_Key))
+		return true;
+
 	// Escape key is always handled to activate/deactivate menu. While the FeX
 	// ClickGUI is open it owns every event, so a click on a module cannot also
 	// fire a weapon or start a movement bind behind the panel.
@@ -2566,6 +2571,12 @@ void CMenus::OnRender()
 	{
 		SetActive(true);
 		SetSettingsPage(SETTINGS_FEX);
+	}
+
+	if(m_ClickGui.ConsumeOpenQuickActionsRequest())
+	{
+		SetActive(true);
+		SetSettingsPage(SETTINGS_FEX_QUICKACTIONS);
 	}
 
 	if(m_ClickGui.ConsumeOpenDuelRequest())

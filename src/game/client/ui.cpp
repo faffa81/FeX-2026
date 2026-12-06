@@ -1397,7 +1397,10 @@ float CUi::DoScrollbarV(const void *pId, const CUIRect *pRect, float Current)
 			SetActiveItem(nullptr);
 		}
 	}
-	else if(HotItem() == pId)
+	// Pressing anywhere on the rail grabs the slider, not only pressing the
+	// handle. HotItem is resolved on the frame before the press, so a pointer
+	// that lands on the rail and clicks in the same frame used to be ignored.
+	else if(HotItem() == pId || (InsideRail && MouseButtonClicked(0)))
 	{
 		if(InsideHandle)
 		{
@@ -1430,9 +1433,15 @@ float CUi::DoScrollbarV(const void *pId, const CUIRect *pRect, float Current)
 		ReturnValue = std::clamp((Cur - Min) / Max, 0.0f, 1.0f);
 	}
 
-	// render
+	// render. The handle follows the value with the shared FeX ease curve, so a
+	// drag glides into place instead of stepping one pixel per frame.
+	CAnimator &Animator = CAnimations::Animator(pId);
+	Animator.Reveal(ReturnValue);
+	const float Shown = (CAnimations::Off() || CAnimations::ReducedMotion()) ? ReturnValue : std::clamp(Animator.RevealValue(), 0.0f, 1.0f);
+	CUIRect DrawHandle = Handle;
+	DrawHandle.y = Rail.y + (Rail.h - Handle.h) * Shown;
 	Rail.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f), IGraphics::CORNER_ALL, Rail.w / 2.0f);
-	Handle.Draw(ms_ScrollBarColorFunction.GetColor(CheckActiveItem(pId), HotItem() == pId), IGraphics::CORNER_ALL, Handle.w / 2.0f);
+	DrawHandle.Draw(ms_ScrollBarColorFunction.GetColor(CheckActiveItem(pId), HotItem() == pId), IGraphics::CORNER_ALL, Handle.w / 2.0f);
 
 	return ReturnValue;
 }
@@ -1479,7 +1488,9 @@ float CUi::DoScrollbarH(const void *pId, const CUIRect *pRect, float Current, co
 			SetActiveItem(nullptr);
 		}
 	}
-	else if(HotItem() == pId)
+	// Any press on the rail engages the slider. Waiting for HotItem == pId made
+	// a click that arrived together with the pointer look dead for one frame.
+	else if(HotItem() == pId || (InsideRail && MouseButtonClicked(0)))
 	{
 		if(InsideHandle)
 		{
@@ -1520,12 +1531,18 @@ float CUi::DoScrollbarH(const void *pId, const CUIRect *pRect, float Current, co
 		ReturnValue = std::clamp((Cur - Min) / Max, 0.0f, 1.0f);
 	}
 
-	// render
+	// render. The handle eases towards the value it was just given, which makes
+	// a drag read as one smooth motion rather than a line of jumps.
+	CAnimator &Animator = CAnimations::Animator(pId);
+	Animator.Reveal(ReturnValue);
+	const float Shown = (CAnimations::Off() || CAnimations::ReducedMotion()) ? ReturnValue : std::clamp(Animator.RevealValue(), 0.0f, 1.0f);
+	CUIRect DrawHandle = Handle;
+	DrawHandle.x = Rail.x + (Rail.w - Handle.w) * Shown;
 	const ColorRGBA HandleColor = ms_ScrollBarColorFunction.GetColor(CheckActiveItem(pId), HotItem() == pId);
 	if(pColorInner)
 	{
 		CUIRect Slider;
-		Handle.VMargin(-2.0f, &Slider);
+		DrawHandle.VMargin(-2.0f, &Slider);
 		Slider.HMargin(-3.0f, &Slider);
 		Slider.Draw(ColorRGBA(0.15f, 0.15f, 0.15f, 1.0f).Multiply(HandleColor).WithMultipliedAlpha(Alpha), IGraphics::CORNER_ALL, 5.0f);
 		Slider.Margin(2.0f, &Slider);
@@ -1534,7 +1551,7 @@ float CUi::DoScrollbarH(const void *pId, const CUIRect *pRect, float Current, co
 	else
 	{
 		Rail.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f * Alpha), IGraphics::CORNER_ALL, Rail.h / 2.0f);
-		Handle.Draw(HandleColor.WithMultipliedAlpha(Alpha), IGraphics::CORNER_ALL, Rail.h / 2.0f);
+		DrawHandle.Draw(HandleColor.WithMultipliedAlpha(Alpha), IGraphics::CORNER_ALL, Rail.h / 2.0f);
 	}
 
 	return ReturnValue;

@@ -25,9 +25,19 @@ MACRO_CONFIG_STR(FexUpdaterRepo, fex_updater_repo, 64, "faffa81/FeX-2026", CFGFL
 MACRO_CONFIG_INT(FexClickGui, fex_clickgui, 0, 0, 1, CFGFLAG_CLIENT, "Show the FeX ClickGUI overlay (right shift)")
 MACRO_CONFIG_INT(FexClickGuiGlass, fex_clickgui_glass, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI surface: 0 liquid glass, 1 frosted glass, 2 solid")
 MACRO_CONFIG_INT(FexClickGuiDynamics, fex_clickgui_dynamics, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate the ClickGUI gradient and its opening motion")
-MACRO_CONFIG_INT(FexCursor, fex_cursor, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI cursor: 0 = default arrow, 1 = FeX dot with a ring")
-MACRO_CONFIG_COL(FexCursorColor, fex_cursor_color, 0xFFFFFFFF, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI cursor colour")
+MACRO_CONFIG_INT(FexCursor, fex_cursor, 2, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI cursor: 0 = default arrow, 1 = FeX dot with a ring, 2 = FeX halo")
+MACRO_CONFIG_COL(FexCursorColor, fex_cursor_color, 0xFFFFFFFF, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Classic FeX cursor colour")
 MACRO_CONFIG_INT(FexCursorSize, fex_cursor_size, 22, 8, 64, CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI cursor size")
+// The halo cursor is built from the shared FeX colour system, so the outer ring
+// and the inner dot can each be solid or cycle through the rainbow.
+MACRO_CONFIG_COL(FexCursorOuterColor, fex_cursor_outer_color, 0x8CFFFFFF, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Halo cursor: outer ring colour")
+MACRO_CONFIG_INT(FexCursorOuterAlpha, fex_cursor_outer_alpha, 55, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Halo cursor: outer ring opacity in percent")
+MACRO_CONFIG_INT(FexCursorOuterRainbow, fex_cursor_outer_rainbow, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Halo cursor: cycle the outer ring through the rainbow")
+MACRO_CONFIG_COL(FexCursorInnerColor, fex_cursor_inner_color, 0xFFFFFFFF, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Halo cursor: inner dot colour")
+MACRO_CONFIG_INT(FexCursorInnerAlpha, fex_cursor_inner_alpha, 100, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Halo cursor: inner dot opacity in percent")
+MACRO_CONFIG_INT(FexCursorInnerRainbow, fex_cursor_inner_rainbow, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Halo cursor: cycle the inner dot through the rainbow")
+MACRO_CONFIG_INT(FexCursorRainbowSpeed, fex_cursor_rainbow_speed, 100, 0, 300, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Halo cursor: rainbow speed in percent")
+MACRO_CONFIG_INT(FexCursorGlow, fex_cursor_glow, 70, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Halo cursor: soft glow strength in percent")
 
 // FeX Fast input. The value is measured in game ticks instead of milliseconds:
 // FeX UI look and menu. This is the customization the ClickGUI deliberately
@@ -60,6 +70,8 @@ MACRO_CONFIG_INT(FexUiAnimSpeed, fex_ui_anim_speed, 100, 50, 200, CFGFLAG_CLIENT
 // hundredths so 1.25 is exact.
 MACRO_CONFIG_INT(FexFastInput, fex_fastinput, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FeX Fast input: predict your input earlier than the next tick")
 MACRO_CONFIG_INT(FexFastInputTicks, fex_fastinput_ticks, 200, 100, 500, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Fast input lead in hundredths of a tick (100 = normal, 200 = one extra tick, 500 = four)")
+// ClickGUI hotkeys. `action:key;` with the action index used by the binds page.
+MACRO_CONFIG_STR(FexClickGuiBinds, fex_clickgui_binds, 512, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "ClickGUI hotkeys as action:key;... (edited on the ClickGUI binds page)")
 MACRO_CONFIG_INT(FexFastInputSmoothing, fex_fastinput_smoothing, 65, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "How softly the fast input lead follows its target (0 = instant)")
 MACRO_CONFIG_INT(FexFastInputAutoMargin, fex_fastinput_auto_margin, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Reserve one extra predicted tick so the lead stays inside the prediction window")
 MACRO_CONFIG_INT(FexFastInputOthers, fex_fastinput_others, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Apply the FeX fast input lead to other players too")
@@ -81,5 +93,8 @@ MACRO_CONFIG_INT(FexDuelHud, fex_duel_hud, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAV
 // and an appended element falls back to its default. Offsets are in HUD units
 // (the HUD draws in a 300-unit-high space), scale is percent.
 MACRO_CONFIG_STR(FeXHudLayout, fex_hud_layout, 1024, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "FeX HUD layout as id:x:y:scale:visible;... (see /fex_hud_layout)")
+MACRO_CONFIG_STR(FeXHudStyle, fex_hud_style, 2048, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "FeX HUD backgrounds as id:mode:bg:text:pad:round:opacity:anchor;...")
+MACRO_CONFIG_STR(FeXHudLinks, fex_hud_links, 512, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "FeX HUD connections as from>to;...")
 MACRO_CONFIG_INT(FeXHudEditorSnap, fex_hud_editor_snap, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "HUD editor: snap moved elements to the grid")
 MACRO_CONFIG_INT(FeXHudEditorGrid, fex_hud_editor_grid, 8, 2, 32, CFGFLAG_CLIENT | CFGFLAG_SAVE, "HUD editor grid size in HUD units")
+MACRO_CONFIG_INT(FeXHudEditorGridReveal, fex_hud_editor_grid_reveal, 90, 20, 220, CFGFLAG_CLIENT | CFGFLAG_SAVE, "HUD editor: radius of the grid disc around the cursor, in UI pixels")

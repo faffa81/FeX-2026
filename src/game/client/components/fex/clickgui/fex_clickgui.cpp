@@ -43,6 +43,9 @@ namespace
 	enum
 	{
 		MENU_ITEM_SETTINGS = 0,
+		MENU_ITEM_QUICKACTIONS,
+		MENU_ITEM_PASSWORDS,
+		MENU_ITEM_BINDS,
 		MENU_ITEM_DISCORD,
 		MENU_ITEM_GITHUB,
 		MENU_ITEM_CHANGELOG,
@@ -278,6 +281,193 @@ bool CFeXClickGui::ConsumeOpenHudEditorRequest()
 	const bool Requested = m_OpenHudEditorRequested;
 	m_OpenHudEditorRequested = false;
 	return Requested;
+}
+
+bool CFeXClickGui::ConsumeOpenQuickActionsRequest()
+{
+	const bool Requested = m_OpenQuickActionsRequested;
+	m_OpenQuickActionsRequested = false;
+	return Requested;
+}
+
+const char *CFeXClickGui::BindActionName(int Action) const
+{
+	switch(Action)
+	{
+	case BIND_TOGGLE_GUI: return Localize("Toggle ClickGUI");
+	case BIND_PASSWORDS: return Localize("Password manager");
+	case BIND_QUICK_ACTIONS: return Localize("Quick actions");
+	case BIND_HUD_EDITOR: return Localize("HUD editor");
+	case BIND_DUEL: return Localize("1v1 panel");
+	default: return "";
+	}
+}
+
+void CFeXClickGui::LoadBinds()
+{
+	for(int &Key : m_aBindKeys)
+		Key = 0;
+	char aBuf[512];
+	str_copy(aBuf, g_Config.m_FexClickGuiBinds);
+	char *pEntry = aBuf;
+	while(pEntry && *pEntry)
+	{
+		char *pNext = const_cast<char *>(str_find(pEntry, ";"));
+		if(pNext)
+			*pNext++ = '\0';
+		int Action = -1, Key = 0;
+		if(sscanf(pEntry, "%d:%d", &Action, &Key) == 2 && Action >= 0 && Action < BIND_NUM)
+			m_aBindKeys[Action] = Key;
+		pEntry = pNext;
+	}
+}
+
+void CFeXClickGui::SaveBinds() const
+{
+	char aBuf[512] = "";
+	int Length = 0;
+	for(int i = 0; i < BIND_NUM; i++)
+	{
+		if(m_aBindKeys[i] == 0)
+			continue;
+		const int Written = str_format(aBuf + Length, sizeof(aBuf) - Length, "%d:%d;", i, m_aBindKeys[i]);
+		if(Written <= 0 || Length + Written >= (int)sizeof(aBuf))
+			break;
+		Length += Written;
+	}
+	str_copy(g_Config.m_FexClickGuiBinds, aBuf);
+}
+
+bool CFeXClickGui::OnKeyPressed(int Key)
+{
+	if(!m_BindsLoaded)
+	{
+		LoadBinds();
+		m_BindsLoaded = true;
+	}
+	if(m_BindCapture >= 0)
+	{
+		if(Key != KEY_ESCAPE)
+			m_aBindKeys[m_BindCapture] = Key;
+		m_BindCapture = -1;
+		SaveBinds();
+		return true;
+	}
+	for(int i = 0; i < BIND_NUM; i++)
+	{
+		if(m_aBindKeys[i] == 0 || m_aBindKeys[i] != Key)
+			continue;
+		switch(i)
+		{
+		case BIND_TOGGLE_GUI:
+			Toggle();
+			break;
+		case BIND_PASSWORDS:
+			Open();
+			m_ShowBinds = false;
+			m_ShowPasswords = true;
+			m_MenuOpen = false;
+			break;
+		case BIND_QUICK_ACTIONS:
+			m_OpenQuickActionsRequested = true;
+			Close();
+			break;
+		case BIND_HUD_EDITOR:
+			m_OpenHudEditorRequested = true;
+			Close();
+			break;
+		case BIND_DUEL:
+			m_OpenDuelRequested = true;
+			Close();
+			break;
+		default:
+			break;
+		}
+		return true;
+	}
+	return false;
+}
+
+void CFeXClickGui::RenderBinds(CUi *pUi, float Reveal)
+{
+	if(Reveal <= 0.001f)
+		return;
+	pUi->MapScreen();
+	const CUIRect Screen = *pUi->Screen();
+	const float WidgetScale = 0.94f + 0.06f * Reveal;
+	const float Width = 460.0f * WidgetScale, Height = 330.0f * WidgetScale;
+	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f + (1.0f - Reveal) * 10.0f, Width, Height};
+
+	CUIRect Scrim = Screen;
+	Scrim.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.45f), IGraphics::CORNER_NONE, 0.0f);
+
+	pUi->RenderFeXGlass(Panel, 14.0f, EUiGlassSurface::PANEL);
+	CUIRect Tint = Panel;
+	Tint.HSplitTop(Panel.h * 0.5f, &Tint, nullptr);
+	Tint.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.12f), IGraphics::CORNER_T, 14.0f);
+
+	CUIRect Content = Panel;
+	Content.Margin(12.0f, &Content);
+	CUIRect Header, Body;
+	Content.HSplitTop(22.0f, &Header, &Body);
+	Body.HSplitTop(8.0f, nullptr, &Body);
+
+	SLabelProperties Props;
+	Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+	Props.m_EnableWidthCheck = false;
+	CUIRect Title = Header, Close;
+	Header.VSplitRight(18.0f, &Title, &Close);
+	pUi->DoLabel(&Title, Localize("ClickGUI hotkeys"), 11.0f, TEXTALIGN_ML, Props);
+	Close.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, pUi->HotItem() == &m_BindsCloseButton ? 0.14f : 0.06f), IGraphics::CORNER_ALL, 5.0f);
+	pUi->RenderFeXFontIcon(Close, FontIcon::XMARK, 8.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f));
+	if(pUi->DoButtonLogic(&m_BindsCloseButton, 0, &Close, BUTTONFLAG_LEFT))
+		m_ShowBinds = false;
+
+	SLabelProperties HintProps;
+	HintProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f));
+	HintProps.m_MaxWidth = Body.w;
+	HintProps.m_EnableWidthCheck = false;
+	CUIRect Hint;
+	Body.HSplitTop(14.0f, &Hint, &Body);
+	pUi->DoLabel(&Hint, Localize("Click a key to rebind it. Escape cancels. Binds work in game and in the menu."), 7.5f, TEXTALIGN_ML, HintProps);
+	Body.HSplitTop(8.0f, nullptr, &Body);
+
+	for(int i = 0; i < BIND_NUM; i++)
+	{
+		CUIRect Row, KeyButton, Clear;
+		Body.HSplitTop(26.0f, &Row, &Body);
+		Body.HSplitTop(6.0f, nullptr, &Body);
+		Row.VSplitRight(54.0f, &Row, &Clear);
+		Clear.VSplitLeft(6.0f, nullptr, &Clear);
+		Row.VSplitRight(110.0f, &Row, &KeyButton);
+
+		pUi->DoLabel(&Row, BindActionName(i), 9.5f, TEXTALIGN_ML, Props);
+		KeyButton.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, pUi->HotItem() == &m_aBindKeyButtons[i] ? 0.16f : 0.08f), IGraphics::CORNER_ALL, 5.0f);
+		const char *pKey = m_BindCapture == i ? Localize("press a key...") : (m_aBindKeys[i] != 0 ? pUi->Input()->KeyName(m_aBindKeys[i]) : Localize("unbound"));
+		SLabelProperties KeyProps;
+		KeyProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, m_BindCapture == i ? 0.95f : 0.78f));
+		KeyProps.m_EnableWidthCheck = false;
+		pUi->DoLabel(&KeyButton, pKey, 8.0f, TEXTALIGN_MC, KeyProps);
+		if(pUi->DoButtonLogic(&m_aBindKeyButtons[i], 0, &KeyButton, BUTTONFLAG_LEFT))
+			m_BindCapture = i;
+
+		Clear.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, pUi->HotItem() == &m_aBindClearButtons[i] ? 0.12f : 0.05f), IGraphics::CORNER_ALL, 5.0f);
+		pUi->DoLabel(&Clear, Localize("Clear"), 7.5f, TEXTALIGN_MC, KeyProps);
+		if(pUi->DoButtonLogic(&m_aBindClearButtons[i], 0, &Clear, BUTTONFLAG_LEFT))
+		{
+			m_aBindKeys[i] = 0;
+			SaveBinds();
+		}
+	}
+
+	CUIRect Footer;
+	Body.HSplitTop(10.0f, nullptr, &Body);
+	Body.HSplitTop(14.0f, &Footer, &Body);
+	SLabelProperties FooterProps;
+	FooterProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.32f));
+	FooterProps.m_MaxWidth = Footer.w;
+	FooterProps.m_EnableWidthCheck = false;
+	pUi->DoLabel(&Footer, Localize("Saved to fex_clickgui_binds in the FeX settings file."), 7.0f, TEXTALIGN_ML, FooterProps);
 }
 
 void CFeXClickGui::RenderPasswords(CUi *pUi, CGameClient *pGameClient, float Reveal)
@@ -763,6 +953,12 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 
 	m_CelebrateAvailable = pGameClient != nullptr && pGameClient->Client()->State() == IClient::STATE_ONLINE;
 
+	if(!m_BindsLoaded)
+	{
+		LoadBinds();
+		m_BindsLoaded = true;
+	}
+
 	if(!m_Initialised)
 	{
 		for(int i = 0; i < FeXModules::Count(); i++)
@@ -975,8 +1171,8 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 		Ui.Fill(Menu, ColorRGBA(0.05f, 0.02f, 0.04f, 0.97f * Reveal), 9.0f);
 		Ui.Fill(Menu, ColorRGBA(Red().r, Red().g, Red().b, 0.10f * Reveal), 9.0f);
 
-		const char *apLabels[NUM_MENU_ITEMS] = {Localize("FeX settings"), Localize("Discord"), Localize("GitHub"), Localize("Changelog"), Localize("Close")};
-		const char *apIcons[NUM_MENU_ITEMS] = {FontIcon::GEAR, FontIcon::COMMENT, FontIcon::ARROW_UP_RIGHT_FROM_SQUARE, FontIcon::NEWSPAPER, FontIcon::POWER_OFF};
+		const char *apLabels[NUM_MENU_ITEMS] = {Localize("FeX settings"), Localize("Quick actions"), Localize("Passwords"), Localize("ClickGUI hotkeys"), Localize("Discord"), Localize("GitHub"), Localize("Changelog"), Localize("Close")};
+		const char *apIcons[NUM_MENU_ITEMS] = {FontIcon::GEAR, FontIcon::LIST_UL, FontIcon::KEY, FontIcon::KEYBOARD, FontIcon::COMMENT, FontIcon::ARROW_UP_RIGHT_FROM_SQUARE, FontIcon::NEWSPAPER, FontIcon::POWER_OFF};
 		for(int i = 0; i < NUM_MENU_ITEMS; i++)
 		{
 			const SFeXRect Row(Menu.x + MENU_PADDING, Menu.y + MENU_PADDING + MENU_ROW_HEIGHT * i, Menu.w - MENU_PADDING * 2.0f, MENU_ROW_HEIGHT);
@@ -995,6 +1191,23 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 	{
 		m_OpenSettingsRequested = true;
 		Close();
+	}
+	else if(MenuAction == MENU_ITEM_QUICKACTIONS)
+	{
+		m_OpenQuickActionsRequested = true;
+		Close();
+	}
+	else if(MenuAction == MENU_ITEM_PASSWORDS)
+	{
+		m_MenuOpen = false;
+		m_ShowBinds = false;
+		m_ShowPasswords = true;
+	}
+	else if(MenuAction == MENU_ITEM_BINDS)
+	{
+		m_MenuOpen = false;
+		m_ShowPasswords = false;
+		m_ShowBinds = true;
 	}
 	else if(MenuAction == MENU_ITEM_DISCORD)
 	{
@@ -1026,4 +1239,8 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 	const float PasswordReveal = OpenAmount(&m_PasswordCloseButton, m_ShowPasswords);
 	if(m_ShowPasswords || PasswordReveal > 0.001f)
 		RenderPasswords(pUi, pGameClient, PasswordReveal);
+
+	const float BindsReveal = OpenAmount(&m_BindsCloseButton, m_ShowBinds);
+	if(m_ShowBinds || BindsReveal > 0.001f)
+		RenderBinds(pUi, BindsReveal);
 }
