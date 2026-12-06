@@ -28,7 +28,7 @@ Thanks to tela for the logo design, and solly for svg <3
 
 FeX is an independent, unofficial modification of [DDraceNetwork (DDNet)](https://github.com/ddnet/ddnet) and is not affiliated with or endorsed by the official DDNet team.
 
-- Upstream DDNet and Teeworlds code and assets remain under their respective original licenses: zlib/libpng for the code ([`license.txt`](license.txt)), CC-BY-SA 3.0 for maps, skins, assets and language files, and GPL where a bundled third-party component states it.
+- Upstream DDNet and Teeworlds code and assets remain under their respective original licenses: zlib/libpng for the code ([`license.txt`](license.txt)), CC-BY-SA 3.0 for the content under `data/` that does not state a license of its own, the per-file license in `data/*/license.txt` where an individual map, skin, asset or font states one, and GPL where a bundled third-party component states it.
 - All new custom code and features in FeX are open source under the zlib/libpng license, see [`LICENSE_CUSTOM.md`](LICENSE_CUSTOM.md).
 - The upstream DDNet repository is <https://github.com/ddnet/ddnet>.
 

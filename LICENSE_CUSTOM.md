@@ -90,7 +90,7 @@ copyright notice or license file.
 | --- | --- | --- |
 | Teeworlds (2007–2014 Magnus Auvinen), DDRace (2010–2011 Shereef Marzouk), DDNet (Dennis Felsing and contributors) | zlib/libpng | [`license.txt`](license.txt) |
 | Tater Client (TClient), the fork FeX starts from | DDNet's zlib/libpng `license.txt`, unchanged | [`license.txt`](license.txt), [TClient](https://github.com/TaterClient/TClient) |
-| Maps, assets, skins, language files and other content under `data/` | CC-BY-SA 3.0, except the assets, font, language and skin files that carry their own license | [`license.txt`](license.txt), `data/*/license.txt` |
+| Content under `data/` (maps, assets, skins, language files) | CC-BY-SA 3.0, except the asset, font, language and skin files, which state their own license (CC-BY, CC0, zlib and others) | [`license.txt`](license.txt), `data/*/license.txt` |
 | Bundled fonts (DejaVu, Font Awesome, Glow Sans, Noto Emoji, Source Han Sans) | SIL Open Font License 1.1, Bitstream Vera and Arev notices | `license.txt` |
 | Stripped third-party libraries under `src/engine/external/` (GLEW, json-parser, ChaiScript, regex, zlib, tinyexpr, …) | their own licenses, mostly BSD or zlib/libpng | each library's `LICENSE*` and `license.txt` |
 | Prebuilt libraries in `ddnet-libs/` | their own licenses | `ddnet-libs/`, upstream DDNet |
