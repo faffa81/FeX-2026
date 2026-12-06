@@ -76,3 +76,10 @@ MACRO_CONFIG_INT(FexDuelMaxScore, fex_duel_max_score, 5, 1, 100, CFGFLAG_CLIENT 
 MACRO_CONFIG_INT(FexDuelDelay, fex_duel_delay, 2, 0, 30, CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: seconds a side has to stay frozen before the other side scores")
 MACRO_CONFIG_INT(FexDuelFreezeMode, fex_duel_freeze_mode, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: give a side the point when the other side is frozen in a team")
 MACRO_CONFIG_INT(FexDuelHud, fex_duel_hud, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "1v1: show the score on screen")
+
+// HUD editor. One string holds every element so a reset is a single assignment
+// and an appended element falls back to its default. Offsets are in HUD units
+// (the HUD draws in a 300-unit-high space), scale is percent.
+MACRO_CONFIG_STR(FeXHudLayout, fex_hud_layout, 1024, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "FeX HUD layout as id:x:y:scale:visible;... (see /fex_hud_layout)")
+MACRO_CONFIG_INT(FeXHudEditorSnap, fex_hud_editor_snap, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "HUD editor: snap moved elements to the grid")
+MACRO_CONFIG_INT(FeXHudEditorGrid, fex_hud_editor_grid, 8, 2, 32, CFGFLAG_CLIENT | CFGFLAG_SAVE, "HUD editor grid size in HUD units")

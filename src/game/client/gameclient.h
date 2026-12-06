@@ -68,11 +68,12 @@
 #include "components/spectator.h"
 #include "components/statboard.h"
 #include "components/fex/duel.h"
+#include "components/fex/hud/hud_editor.h"
 #include "components/tclient/bg_draw.h"
 #include "components/tclient/bindchat.h"
 #include "components/tclient/bindwheel.h"
-#include "components/tclient/passwords.h"
-#include "components/tclient/quickactions.h"
+#include "components/fex/passwords.h"
+#include "components/fex/quickactions.h"
 #include "components/tclient/custom_communities.h"
 #include "components/tclient/mod.h"
 #include "components/tclient/moving_tiles.h"
@@ -193,6 +194,7 @@ public:
 	CCountryFlags m_CountryFlags;
 	CFlow m_Flow;
 	CHud m_Hud;
+	CHudEditor m_HudEditor; // FeX
 	CImportantAlert m_ImportantAlert;
 	CDebugHud m_DebugHud;
 	CControls m_Controls;

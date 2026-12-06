@@ -2,7 +2,7 @@
 
 #include <gtest/gtest.h>
 
-#include <game/client/components/tclient/quickactions_plan.h>
+#include <game/client/components/fex/quickactions_plan.h>
 
 #include <cstdio>
 #include <string>

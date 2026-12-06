@@ -2,6 +2,9 @@
 
 #include "fex_clickgui.h"
 
+#include <game/client/components/fex/passwords.h>
+#include <game/client/gameclient.h>
+
 #include <base/str.h>
 #include <base/time.h>
 
@@ -268,6 +271,134 @@ bool CFeXClickGui::ConsumeOpenDuelRequest()
 	return Requested;
 }
 
+bool CFeXClickGui::ConsumeOpenHudEditorRequest()
+{
+	const bool Requested = m_OpenHudEditorRequested;
+	m_OpenHudEditorRequested = false;
+	return Requested;
+}
+
+void CFeXClickGui::RenderPasswords(CUi *pUi, CGameClient *pGameClient)
+{
+	CGameClient *const pGame = pGameClient;
+	pUi->MapScreen();
+	const CUIRect Screen = *pUi->Screen();
+	const float Width = 470.0f, Height = 330.0f;
+	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f, Width, Height};
+
+	// Scrim: eats clicks and dims the module list behind the manager.
+	CUIRect Scrim = Screen;
+	Scrim.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.45f), IGraphics::CORNER_NONE, 0.0f);
+
+	pUi->RenderFeXGlass(Panel, 14.0f, EUiGlassSurface::PANEL);
+	CUIRect Tint = Panel;
+	Tint.HSplitTop(Panel.h * 0.5f, &Tint, nullptr);
+	Tint.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.12f), IGraphics::CORNER_T, 14.0f);
+
+	CUIRect Content = Panel;
+	Content.Margin(12.0f, &Content);
+	CUIRect Header, Body;
+	Content.HSplitTop(22.0f, &Header, &Body);
+	Body.HSplitTop(6.0f, nullptr, &Body);
+
+	SLabelProperties Props;
+	Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+	Props.m_EnableWidthCheck = false;
+	{
+		CUIRect Title = Header, Close;
+		Header.VSplitRight(18.0f, &Title, &Close);
+		pUi->DoLabel(&Title, Localize("Password manager"), 11.0f, TEXTALIGN_ML, Props);
+		Close.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, pUi->HotItem() == &m_PasswordCloseButton ? 0.14f : 0.06f), IGraphics::CORNER_ALL, 5.0f);
+		pUi->RenderFeXFontIcon(Close, FontIcon::XMARK, 8.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f));
+		if(pUi->DoButtonLogic(&m_PasswordCloseButton, 0, &Close, BUTTONFLAG_LEFT))
+			m_ShowPasswords = false;
+	}
+
+	const std::vector<CPasswords::SEntry> &vEntries = pGame->m_Passwords.Entries();
+	m_PasswordSelected = std::clamp(m_PasswordSelected, 0, std::max(0, (int)vEntries.size() - 1));
+
+	CUIRect List, Detail;
+	Body.VSplitLeft(200.0f, &List, &Detail);
+	Detail.VSplitLeft(8.0f, nullptr, &Detail);
+
+	for(int i = 0; i < (int)vEntries.size() && i < CPasswords::MAX_ENTRIES; i++)
+	{
+		CUIRect Row;
+		List.HSplitTop(19.0f, &Row, &List);
+		List.HSplitTop(2.0f, nullptr, &List);
+		if(i == m_PasswordSelected)
+			Row.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.28f), IGraphics::CORNER_ALL, 4.0f);
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, i == m_PasswordSelected ? 1.0f : 0.70f));
+		pUi->DoLabel(&Row, vEntries[i].m_aLabel, 8.5f, TEXTALIGN_ML, Props);
+		if(pUi->DoButtonLogic(&m_aPasswordRows[i], 0, &Row, BUTTONFLAG_LEFT))
+			m_PasswordSelected = i;
+	}
+	if(vEntries.empty())
+	{
+		CUIRect Empty;
+		List.HSplitTop(40.0f, &Empty, &List);
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f));
+		pUi->DoLabel(&Empty, Localize("No saved logins yet. Add one on the FeX settings page."), 8.0f, TEXTALIGN_TL, Props);
+	}
+
+	if(!vEntries.empty())
+	{
+		const CPasswords::SEntry &Entry = vEntries[m_PasswordSelected];
+		char aBuf[CPasswords::MAX_NAME + CPasswords::MAX_PASSWORD + 64];
+		CUIRect Name, Pass, Buttons;
+		Detail.HSplitTop(20.0f, &Name, &Detail);
+		Detail.HSplitTop(20.0f, &Pass, &Detail);
+		Detail.HSplitTop(8.0f, nullptr, &Detail);
+		Detail.HSplitTop(22.0f, &Buttons, &Detail);
+		Detail.HSplitTop(6.0f, nullptr, &Detail);
+
+		str_format(aBuf, sizeof(aBuf), "%s (%s)", Entry.m_aName, Entry.m_aLabel);
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+		pUi->DoLabel(&Name, aBuf, 9.5f, TEXTALIGN_ML, Props);
+		str_format(aBuf, sizeof(aBuf), Localize("password: %s"), Entry.m_aPassword);
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.62f));
+		pUi->DoLabel(&Pass, aBuf, 8.0f, TEXTALIGN_ML, Props);
+
+		CUIRect Login, Register, Copy;
+		Buttons.VSplitLeft(64.0f, &Login, &Buttons);
+		Buttons.VSplitLeft(4.0f, nullptr, &Buttons);
+		Buttons.VSplitLeft(64.0f, &Register, &Buttons);
+		Buttons.VSplitLeft(4.0f, nullptr, &Buttons);
+		Buttons.VSplitLeft(64.0f, &Copy, &Buttons);
+		const char *apLabels[3] = {Localize("Login"), Localize("Register"), Localize("Login only")};
+		CUIRect *apRects[3] = {&Login, &Register, &Copy};
+		for(int i = 0; i < 3; i++)
+		{
+			apRects[i]->Draw(ColorRGBA(1.0f, 1.0f, 1.0f, pUi->HotItem() == &m_aPasswordActions[i] ? 0.14f : 0.07f), IGraphics::CORNER_ALL, 4.0f);
+			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f));
+			pUi->DoLabel(apRects[i], apLabels[i], 8.0f, TEXTALIGN_MC, Props);
+			if(pUi->DoButtonLogic(&m_aPasswordActions[i], 0, apRects[i], BUTTONFLAG_LEFT))
+			{
+				if(i == 0)
+					pGame->m_Passwords.Send(m_PasswordSelected, CPasswords::MODE_LOGIN);
+				else if(i == 1)
+					pGame->m_Passwords.Send(m_PasswordSelected, CPasswords::MODE_REGISTER);
+				else
+					pGame->m_Passwords.Send(m_PasswordSelected, CPasswords::MODE_LOGIN_ONLY);
+			}
+		}
+
+		CUIRect Remove;
+		Detail.HSplitTop(20.0f, &Remove, &Detail);
+		Remove.w = 100.0f;
+		Remove.Draw(ColorRGBA(0.55f, 0.08f, 0.10f, pUi->HotItem() == &m_aPasswordActions[3] ? 0.85f : 0.62f), IGraphics::CORNER_ALL, 4.0f);
+		Props.SetColor(ColorRGBA(1.0f, 0.85f, 0.85f, 0.95f));
+		pUi->DoLabel(&Remove, Localize("Remove"), 8.0f, TEXTALIGN_MC, Props);
+		if(pUi->DoButtonLogic(&m_aPasswordActions[3], 0, &Remove, BUTTONFLAG_LEFT))
+			pGame->m_Passwords.Remove(m_PasswordSelected);
+	}
+
+	CUIRect Hint;
+	Panel.HSplitTop(Panel.h - 18.0f, nullptr, &Hint);
+	Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f));
+	pUi->DoLabel(&Hint, Localize("Stored on this computer only. /password_add adds entries."), 7.0f, TEXTALIGN_MC, Props);
+}
+
 void CFeXClickGui::DoCategoryRail(CFeXUi &Ui, const SFeXRect &Rail, float Alpha)
 {
 	const float RowHeight = 38.0f;
@@ -364,6 +495,10 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 		{
 			if(Setting.m_Action == EFeXAction::OPEN_DUEL)
 				m_OpenDuelRequested = true;
+			else if(Setting.m_Action == EFeXAction::OPEN_HUD_EDITOR)
+				m_OpenHudEditorRequested = true;
+			else if(Setting.m_Action == EFeXAction::OPEN_PASSWORDS)
+				m_ShowPasswords = !m_ShowPasswords;
 			Changed = true;
 		}
 		return Changed;
@@ -505,7 +640,7 @@ void CFeXClickGui::DoModule(CFeXUi &Ui, SFeXRect &Content, const SFeXModule &Mod
 	Ui.Unclip();
 }
 
-void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient)
+void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CGameClient *pGameClient)
 {
 	// In game the HUD leaves its own world-space screen mapping behind, while
 	// the UI measures and hit-tests in its 600-high space. Restore that mapping
@@ -762,4 +897,7 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient)
 	{
 		Close();
 	}
+
+	if(m_ShowPasswords)
+		RenderPasswords(pUi, pGameClient);
 }

@@ -353,9 +353,14 @@ void CVoting::Render()
 		return;
 	}
 
-	CUIRect View = {0.0f, 60.0f, 120.0f, 38.0f};
-	View.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_R, 3.0f);
-	View.Margin(3.0f, &View);
+	const SFeXHudElement &L = GameClient()->m_HudEditor.Get(EFeXHudElement::VOTE);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
+	CUIRect View = {L.m_OffsetX, 60.0f + L.m_OffsetY, 120.0f * S, 38.0f * S};
+	View.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_R, 3.0f * S);
+	View.Margin(3.0f * S, &View);
+	GameClient()->m_HudEditor.RegisterRect(EFeXHudElement::VOTE, L.m_OffsetX, 60.0f + L.m_OffsetY, 120.0f * S, 38.0f * S);
 
 	SLabelProperties Props;
 	Props.m_EllipsisAtEnd = true;
@@ -364,8 +369,8 @@ void CVoting::Render()
 	str_format(aBuf, sizeof(aBuf), Localize("%ds left"), Seconds);
 
 	CUIRect Row, LeftColumn, RightColumn, ProgressSpinner;
-	View.HSplitTop(6.0f, &Row, &View);
-	Row.VSplitRight(TextRender()->TextWidth(6.0f, aBuf), &LeftColumn, &RightColumn);
+	View.HSplitTop(6.0f * S, &Row, &View);
+	Row.VSplitRight(TextRender()->TextWidth(6.0f * S, aBuf), &LeftColumn, &RightColumn);
 	LeftColumn.VSplitRight(2.0f, &LeftColumn, nullptr);
 	LeftColumn.VSplitRight(6.0f, &LeftColumn, &ProgressSpinner);
 	LeftColumn.VSplitRight(2.0f, &LeftColumn, nullptr);
@@ -374,35 +379,35 @@ void CVoting::Render()
 	ProgressProps.m_Progress = std::clamp((time() - m_Opentime) / (float)(m_Closetime - m_Opentime), 0.0f, 1.0f);
 	Ui()->RenderProgressSpinner(ProgressSpinner.Center(), ProgressSpinner.h / 2.0f, ProgressProps);
 
-	Ui()->DoLabel(&RightColumn, aBuf, 6.0f, TEXTALIGN_MR);
+	Ui()->DoLabel(&RightColumn, aBuf, 6.0f * S, TEXTALIGN_MR);
 
 	Props.m_MaxWidth = LeftColumn.w;
-	Ui()->DoLabel(&LeftColumn, VoteDescription(), 6.0f, TEXTALIGN_ML, Props);
+	Ui()->DoLabel(&LeftColumn, VoteDescription(), 6.0f * S, TEXTALIGN_ML, Props);
 
-	View.HSplitTop(3.0f, nullptr, &View);
-	View.HSplitTop(6.0f, &Row, &View);
+	View.HSplitTop(3.0f * S, nullptr, &View);
+	View.HSplitTop(6.0f * S, &Row, &View);
 	str_format(aBuf, sizeof(aBuf), "%s %s", Localize("Reason:"), VoteReason());
 	Props.m_MaxWidth = Row.w;
-	Ui()->DoLabel(&Row, aBuf, 6.0f, TEXTALIGN_ML, Props);
+	Ui()->DoLabel(&Row, aBuf, 6.0f * S, TEXTALIGN_ML, Props);
 
-	View.HSplitTop(3.0f, nullptr, &View);
-	View.HSplitTop(4.0f, &Row, &View);
+	View.HSplitTop(3.0f * S, nullptr, &View);
+	View.HSplitTop(4.0f * S, &Row, &View);
 	RenderBars(Row);
 
-	View.HSplitTop(3.0f, nullptr, &View);
-	View.HSplitTop(6.0f, &Row, &View);
+	View.HSplitTop(3.0f * S, nullptr, &View);
+	View.HSplitTop(6.0f * S, &Row, &View);
 	Row.VSplitMid(&LeftColumn, &RightColumn, 4.0f);
 
 	char aKey[64];
 	GameClient()->m_Binds.GetKey("vote yes", aKey, sizeof(aKey));
 	str_format(aBuf, sizeof(aBuf), "%s - %s", aKey, Localize("Vote yes"));
 	TextRender()->TextColor(TakenChoice() == 1 ? ColorRGBA(0.2f, 0.9f, 0.2f, 0.85f) : TextRender()->DefaultTextColor());
-	Ui()->DoLabel(&LeftColumn, aBuf, 6.0f, TEXTALIGN_ML);
+	Ui()->DoLabel(&LeftColumn, aBuf, 6.0f * S, TEXTALIGN_ML);
 
 	GameClient()->m_Binds.GetKey("vote no", aKey, sizeof(aKey));
 	str_format(aBuf, sizeof(aBuf), "%s - %s", Localize("Vote no"), aKey);
 	TextRender()->TextColor(TakenChoice() == -1 ? ColorRGBA(0.95f, 0.25f, 0.25f, 0.85f) : TextRender()->DefaultTextColor());
-	Ui()->DoLabel(&RightColumn, aBuf, 6.0f, TEXTALIGN_MR);
+	Ui()->DoLabel(&RightColumn, aBuf, 6.0f * S, TEXTALIGN_MR);
 
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
 }

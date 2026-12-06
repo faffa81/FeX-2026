@@ -29,6 +29,8 @@ enum class EFeXAction
 {
 	NONE = 0,
 	OPEN_DUEL,
+	OPEN_HUD_EDITOR,
+	OPEN_PASSWORDS,
 };
 
 struct SFeXSetting

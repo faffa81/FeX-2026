@@ -1,7 +1,7 @@
 // Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
 
-#ifndef GAME_CLIENT_COMPONENTS_TCLIENT_PASSWORDS_H
-#define GAME_CLIENT_COMPONENTS_TCLIENT_PASSWORDS_H
+#ifndef GAME_CLIENT_COMPONENTS_FEX_PASSWORDS_H
+#define GAME_CLIENT_COMPONENTS_FEX_PASSWORDS_H
 
 #include <engine/console.h>
 

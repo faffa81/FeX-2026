@@ -2794,6 +2794,8 @@ if(CLIENT)
     components/fex/fastinput/fex_fastinput.cpp
     components/fex/fastinput/fex_fastinput.h
     components/fex/settings/settings_fex.cpp
+    components/fex/hud/hud_editor.cpp
+    components/fex/hud/hud_editor.h
     components/flow.cpp
     components/flow.h
     components/freezebars.cpp
@@ -2876,10 +2878,10 @@ if(CLIENT)
     components/tclient/bindwheel.cpp
     components/tclient/bindwheel.h
     components/tclient/colored_parts.h
-    components/tclient/passwords.cpp
-    components/tclient/passwords.h
-    components/tclient/quickactions.cpp
-    components/tclient/quickactions.h
+    components/fex/passwords.cpp
+    components/fex/passwords.h
+    components/fex/quickactions.cpp
+    components/fex/quickactions.h
     components/tclient/custom_communities.cpp
     components/tclient/custom_communities.h
     components/tclient/data_version.h

@@ -52,11 +52,26 @@ namespace
 	};
 	const SFeXModule s_aDuelModule = {"1v1", "Your own and the other player's name, with a win target, a point delay and freeze detection.", EFeXCategory::GAMEPLAY, s_aDuelSettings, (int)std::size(s_aDuelSettings), true};
 
+	// ------------------------------------------------------------ HUD editor
+	const SFeXSetting s_aHudEditorSettings[] = {
+		{"Open the HUD editor", "Every HUD element on a 16:9 canvas: drag to move, corner to resize.", EFeXSettingType::ACTION, nullptr, 0, 1, nullptr, nullptr, 0, EFeXAction::OPEN_HUD_EDITOR},
+		{"Snap to grid", "Snap moved elements to the grid instead of free placement.", EFeXSettingType::TOGGLE, &g_Config.m_FeXHudEditorSnap, 0, 1, nullptr, nullptr, 0, EFeXAction::NONE},
+		{"Grid size", "Grid spacing in HUD units (the HUD is 300 units high).", EFeXSettingType::SLIDER, &g_Config.m_FeXHudEditorGrid, 2, 32, nullptr, nullptr, 0, EFeXAction::NONE},
+	};
+	const SFeXModule s_aHudEditorModule = {"HUD editor", "Move, resize and hide health, timer, score, vote and the rest of the HUD.", EFeXCategory::HUD, s_aHudEditorSettings, (int)std::size(s_aHudEditorSettings), true};
+
+	const SFeXSetting s_aPasswordSettings[] = {
+		{"Open the password manager", "Saved logins with one-click /login and /register.", EFeXSettingType::ACTION, nullptr, 0, 1, nullptr, nullptr, 0, EFeXAction::OPEN_PASSWORDS},
+	};
+	const SFeXModule s_aPasswordModule = {"Saved logins", "Per-server register and login credentials, kept on this computer.", EFeXCategory::GAMEPLAY, s_aPasswordSettings, (int)std::size(s_aPasswordSettings), true};
+
 	const SFeXModule s_aModules[] = {
 		s_aFastInputModule,
 		s_aPresenceModule,
 		s_aMotionModule,
 		s_aDuelModule,
+		s_aHudEditorModule,
+		s_aPasswordModule,
 	};
 	static_assert((int)std::size(s_aModules) <= FeXModules::MAX_MODULES, "FeX module registry is full");
 

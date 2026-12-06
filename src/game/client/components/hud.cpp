@@ -117,9 +117,23 @@ void CHud::OnInit()
 	Graphics()->QuadContainerUpload(m_HudQuadContainerIndex);
 }
 
+const SFeXHudElement &CHud::Layout(EFeXHudElement Element) const
+{
+	return GameClient()->m_HudEditor.Get(Element);
+}
+
+void CHud::PublishHudRect(EFeXHudElement Element, float x, float y, float w, float h) const
+{
+	GameClient()->m_HudEditor.RegisterRect(Element, x, y, w, h);
+}
+
 void CHud::RenderGameTimer()
 {
-	float Half = m_Width / 2.0f;
+	const SFeXHudElement &L = Layout(EFeXHudElement::GAME_TIMER);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
+	float Half = m_Width / 2.0f + L.m_OffsetX;
 
 	if(!(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_SUDDENDEATH))
 	{
@@ -143,7 +157,7 @@ void CHud::RenderGameTimer()
 		}
 
 		str_time((int64_t)Time * 100, ETimeFormat::DAYS, aBuf, sizeof(aBuf));
-		float FontSize = 10.0f;
+		float FontSize = 10.0f * S;
 		static float s_TextWidthM = TextRender()->TextWidth(FontSize, "00:00", -1, -1.0f);
 		static float s_TextWidthH = TextRender()->TextWidth(FontSize, "00:00:00", -1, -1.0f);
 		static float s_TextWidth0D = TextRender()->TextWidth(FontSize, "0d 00:00:00", -1, -1.0f);
@@ -156,7 +170,8 @@ void CHud::RenderGameTimer()
 			float Alpha = Time <= 10 && (2 * time() / time_freq()) % 2 ? 0.5f : 1.0f;
 			TextRender()->TextColor(1.0f, 0.25f, 0.25f, Alpha);
 		}
-		TextRender()->Text(Half - w / 2, 2, FontSize, aBuf, -1.0f);
+		TextRender()->Text(Half - w * S / 2, 2 + L.m_OffsetY, FontSize, aBuf, -1.0f);
+		PublishHudRect(EFeXHudElement::GAME_TIMER, Half - w * S / 2, 2 + L.m_OffsetY, w * S, 14.0f * S);
 		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 	}
 }
@@ -166,10 +181,16 @@ void CHud::RenderPauseNotification()
 	if(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_PAUSED &&
 		!(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER))
 	{
+		const SFeXHudElement &L = Layout(EFeXHudElement::PAUSE);
+		if(!L.m_Visible)
+			return;
+		const float S = L.m_Scale / 100.0f;
 		const char *pText = Localize("Game paused");
-		float FontSize = 20.0f;
+		float FontSize = 20.0f * S;
 		float w = TextRender()->TextWidth(FontSize, pText, -1, -1.0f);
-		TextRender()->Text(150.0f * Graphics()->ScreenAspect() + -w / 2.0f, 50.0f, FontSize, pText, -1.0f);
+		const float X = 150.0f * Graphics()->ScreenAspect() + -w / 2.0f + L.m_OffsetX;
+		TextRender()->Text(X, 50.0f + L.m_OffsetY, FontSize, pText, -1.0f);
+		PublishHudRect(EFeXHudElement::PAUSE, X, 50.0f + L.m_OffsetY, w, 24.0f * S);
 	}
 }
 
@@ -177,20 +198,30 @@ void CHud::RenderSuddenDeath()
 {
 	if(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_SUDDENDEATH)
 	{
-		float Half = m_Width / 2.0f;
+		const SFeXHudElement &L = Layout(EFeXHudElement::SUDDEN_DEATH);
+		if(!L.m_Visible)
+			return;
+		const float S = L.m_Scale / 100.0f;
+		float Half = m_Width / 2.0f + L.m_OffsetX;
 		const char *pText = Localize("Sudden Death");
-		float FontSize = 12.0f;
+		float FontSize = 12.0f * S;
 		float w = TextRender()->TextWidth(FontSize, pText, -1, -1.0f);
-		TextRender()->Text(Half - w / 2, 2, FontSize, pText, -1.0f);
+		TextRender()->Text(Half - w / 2, 2 + L.m_OffsetY, FontSize, pText, -1.0f);
+		PublishHudRect(EFeXHudElement::SUDDEN_DEATH, Half - w / 2, 2 + L.m_OffsetY, w, 16.0f * S);
 	}
 }
 
 void CHud::RenderScoreHud()
 {
+	const SFeXHudElement &L = Layout(EFeXHudElement::SCORE_HUD);
+	if(!L.m_Visible)
+		return;
+	const float DX = L.m_OffsetX;
+	PublishHudRect(EFeXHudElement::SCORE_HUD, m_Width - 60.0f + DX, 229.0f + L.m_OffsetY, 60.0f, 56.0f);
 	// render small score hud
 	if(!(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER))
 	{
-		float StartY = 229.0f; // the height of this display is 56, so EndY is 285
+		float StartY = 229.0f + L.m_OffsetY; // the height of this display is 56, so EndY is 285
 
 		const float ScoreSingleBoxHeight = 18.0f;
 
@@ -235,7 +266,7 @@ void CHud::RenderScoreHud()
 						Graphics()->SetColor(0.975f, 0.17f, 0.17f, 0.3f);
 					else
 						Graphics()->SetColor(0.17f, 0.46f, 0.975f, 0.3f);
-					m_aScoreInfo[t].m_RoundRectQuadContainerIndex = Graphics()->CreateRectQuadContainer(m_Width - ScoreWidthMax - ImageSize - 2 * Split, StartY + t * 20, ScoreWidthMax + ImageSize + 2 * Split, ScoreSingleBoxHeight, 5.0f, IGraphics::CORNER_L);
+					m_aScoreInfo[t].m_RoundRectQuadContainerIndex = Graphics()->CreateRectQuadContainer(m_Width + DX - ScoreWidthMax - ImageSize - 2 * Split, StartY + t * 20, ScoreWidthMax + ImageSize + 2 * Split, ScoreSingleBoxHeight, 5.0f, IGraphics::CORNER_L);
 				}
 				Graphics()->TextureClear();
 				Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -246,7 +277,7 @@ void CHud::RenderScoreHud()
 				if(aRecreateTeamScore[t])
 				{
 					CTextCursor Cursor;
-					Cursor.SetPosition(vec2(m_Width - ScoreWidthMax + (ScoreWidthMax - m_aScoreInfo[t].m_ScoreTextWidth) / 2 - Split, StartY + t * 20 + (18.f - 14.f) / 2.f));
+					Cursor.SetPosition(vec2(m_Width + DX - ScoreWidthMax + (ScoreWidthMax - m_aScoreInfo[t].m_ScoreTextWidth) / 2 - Split, StartY + t * 20 + (18.f - 14.f) / 2.f));
 					Cursor.m_FontSize = 14.0f;
 					TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_TextScoreContainerIndex, &Cursor, aScoreTeam[t]);
 				}
@@ -268,7 +299,7 @@ void CHud::RenderScoreHud()
 						// draw flag
 						Graphics()->TextureSet(t == 0 ? GameClient()->m_GameSkin.m_SpriteFlagRed : GameClient()->m_GameSkin.m_SpriteFlagBlue);
 						Graphics()->SetColor(1.f, 1.f, 1.f, 1.f);
-						Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_FlagOffset, m_Width - ScoreWidthMax - ImageSize, StartY + 1.0f + t * 20);
+						Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_FlagOffset, m_Width + DX - ScoreWidthMax - ImageSize, StartY + 1.0f + t * 20);
 					}
 					else if(aFlagCarrier[t] >= 0)
 					{
@@ -282,7 +313,7 @@ void CHud::RenderScoreHud()
 							float w = TextRender()->TextWidth(8.0f, pName, -1, -1.0f);
 
 							CTextCursor Cursor;
-							Cursor.SetPosition(vec2(std::min(m_Width - w - 1.0f, m_Width - ScoreWidthMax - ImageSize - 2 * Split), StartY + (t + 1) * 20.0f - 2.0f));
+							Cursor.SetPosition(vec2(std::min(m_Width + DX - w - 1.0f, m_Width + DX - ScoreWidthMax - ImageSize - 2 * Split), StartY + (t + 1) * 20.0f - 2.0f));
 							Cursor.m_FontSize = 8.0f;
 							TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_OptionalNameTextContainerIndex, &Cursor, pName);
 						}
@@ -301,7 +332,7 @@ void CHud::RenderScoreHud()
 						const CAnimState *pIdleState = CAnimState::GetIdle();
 						vec2 OffsetToMid;
 						CRenderTools::GetRenderTeeOffsetToRenderedTee(pIdleState, &TeeInfo, OffsetToMid);
-						vec2 TeeRenderPos(m_Width - ScoreWidthMax - TeeInfo.m_Size / 2 - Split, StartY + (t * 20) + ScoreSingleBoxHeight / 2.0f + OffsetToMid.y);
+						vec2 TeeRenderPos(m_Width + DX - ScoreWidthMax - TeeInfo.m_Size / 2 - Split, StartY + (t * 20) + ScoreSingleBoxHeight / 2.0f + OffsetToMid.y);
 
 						RenderTools()->RenderTee(pIdleState, &TeeInfo, EMOTE_NORMAL, vec2(1.0f, 0.0f), TeeRenderPos);
 					}
@@ -427,7 +458,7 @@ void CHud::RenderScoreHud()
 						Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.25f);
 					else
 						Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.25f);
-					m_aScoreInfo[t].m_RoundRectQuadContainerIndex = Graphics()->CreateRectQuadContainer(m_Width - ScoreWidthMax - ImageSize - 2 * Split - PosSize, StartY + t * 20, ScoreWidthMax + ImageSize + 2 * Split + PosSize, ScoreSingleBoxHeight, 5.0f, IGraphics::CORNER_L);
+					m_aScoreInfo[t].m_RoundRectQuadContainerIndex = Graphics()->CreateRectQuadContainer(m_Width + DX - ScoreWidthMax - ImageSize - 2 * Split - PosSize, StartY + t * 20, ScoreWidthMax + ImageSize + 2 * Split + PosSize, ScoreSingleBoxHeight, 5.0f, IGraphics::CORNER_L);
 				}
 				Graphics()->TextureClear();
 				Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -437,7 +468,7 @@ void CHud::RenderScoreHud()
 				if(RecreateScores)
 				{
 					CTextCursor Cursor;
-					Cursor.SetPosition(vec2(m_Width - ScoreWidthMax + (ScoreWidthMax - m_aScoreInfo[t].m_ScoreTextWidth) - Split, StartY + t * 20 + (18.f - 14.f) / 2.f));
+					Cursor.SetPosition(vec2(m_Width + DX - ScoreWidthMax + (ScoreWidthMax - m_aScoreInfo[t].m_ScoreTextWidth) - Split, StartY + t * 20 + (18.f - 14.f) / 2.f));
 					Cursor.m_FontSize = 14.0f;
 					TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_TextScoreContainerIndex, &Cursor, aScore[t]);
 				}
@@ -461,7 +492,7 @@ void CHud::RenderScoreHud()
 							str_copy(m_aScoreInfo[t].m_aPlayerNameText, pName);
 
 							CTextCursor Cursor;
-							Cursor.SetPosition(vec2(std::min(m_Width - TextRender()->TextWidth(8.0f, pName) - 1.0f, m_Width - ScoreWidthMax - ImageSize - 2 * Split - PosSize), StartY + (t + 1) * 20.0f - 2.0f));
+							Cursor.SetPosition(vec2(std::min(m_Width + DX - TextRender()->TextWidth(8.0f, pName) - 1.0f, m_Width + DX - ScoreWidthMax - ImageSize - 2 * Split - PosSize), StartY + (t + 1) * 20.0f - 2.0f));
 							Cursor.m_FontSize = 8.0f;
 							TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_OptionalNameTextContainerIndex, &Cursor, pName);
 						}
@@ -480,7 +511,7 @@ void CHud::RenderScoreHud()
 						const CAnimState *pIdleState = CAnimState::GetIdle();
 						vec2 OffsetToMid;
 						CRenderTools::GetRenderTeeOffsetToRenderedTee(pIdleState, &TeeInfo, OffsetToMid);
-						vec2 TeeRenderPos(m_Width - ScoreWidthMax - TeeInfo.m_Size / 2 - Split, StartY + (t * 20) + ScoreSingleBoxHeight / 2.0f + OffsetToMid.y);
+						vec2 TeeRenderPos(m_Width + DX - ScoreWidthMax - TeeInfo.m_Size / 2 - Split, StartY + (t * 20) + ScoreSingleBoxHeight / 2.0f + OffsetToMid.y);
 
 						RenderTools()->RenderTee(pIdleState, &TeeInfo, EMOTE_NORMAL, vec2(1.0f, 0.0f), TeeRenderPos);
 					}
@@ -523,9 +554,13 @@ void CHud::RenderWarmupTimer()
 		return;
 	}
 
-	const float FontSize = 20.0f;
+	const SFeXHudElement &L = Layout(EFeXHudElement::WARMUP);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
+	const float FontSize = 20.0f * S;
 	const char *pTitle = Localize("Warmup");
-	TextRender()->Text(150.0f * Graphics()->ScreenAspect() - TextRender()->TextWidth(FontSize, pTitle) / 2.0f, 50.0f, FontSize, pTitle);
+	TextRender()->Text(150.0f * Graphics()->ScreenAspect() - TextRender()->TextWidth(FontSize, pTitle) / 2.0f + L.m_OffsetX, 50.0f + L.m_OffsetY, FontSize, pTitle);
 
 	const int Seconds = GameClient()->m_Snap.m_pGameInfoObj->m_WarmupTimer / Client()->GameTickSpeed();
 	char aWarmupTime[16];
@@ -540,11 +575,14 @@ void CHud::RenderWarmupTimer()
 		str_format(aWarmupTime, sizeof(aWarmupTime), "%d", Seconds);
 		TextWidth = TextRender()->TextWidth(FontSize, aWarmupTime);
 	}
-	TextRender()->Text(150.0f * Graphics()->ScreenAspect() - TextWidth / 2.0f, 75.0f, FontSize, aWarmupTime);
+	TextRender()->Text(150.0f * Graphics()->ScreenAspect() - TextWidth / 2.0f + L.m_OffsetX, 50.0f + L.m_OffsetY + 25.0f * S, FontSize, aWarmupTime);
+	PublishHudRect(EFeXHudElement::WARMUP, 150.0f * Graphics()->ScreenAspect() - TextWidth / 2.0f + L.m_OffsetX, 50.0f + L.m_OffsetY, TextWidth, 30.0f * S);
 }
 
 void CHud::RenderTextInfo()
 {
+	const SFeXHudElement &Dbg = this->Layout(EFeXHudElement::DEBUG_TEXT);
+	const float DbgS = Dbg.m_Scale / 100.0f;
 	int Showfps = g_Config.m_ClShowfps;
 #if defined(CONF_VIDEORECORDER)
 	if(IVideo::Current())
@@ -566,8 +604,9 @@ void CHud::RenderTextInfo()
 		int DigitIndex = GetDigitsIndex(FramesPerSecond, 4);
 
 		CTextCursor Cursor;
-		Cursor.SetPosition(vec2(m_Width - 10 - s_aTextWidth[DigitIndex], 5));
-		Cursor.m_FontSize = 12.0f;
+		Cursor.SetPosition(vec2(m_Width - 10 - s_aTextWidth[DigitIndex] * DbgS + Dbg.m_OffsetX, 5 + Dbg.m_OffsetY));
+		Cursor.m_FontSize = 12.0f * DbgS;
+		PublishHudRect(EFeXHudElement::DEBUG_TEXT, m_Width - 10 - s_aTextWidth[DigitIndex] * DbgS + Dbg.m_OffsetX, 5 + Dbg.m_OffsetY, s_aTextWidth[DigitIndex] * DbgS, 15.0f * DbgS);
 		auto OldFlags = TextRender()->GetRenderFlags();
 		TextRender()->SetRenderFlags(OldFlags | TEXT_RENDER_FLAG_ONE_TIME_USE);
 		if(m_FPSTextContainerIndex.Valid())
@@ -584,7 +623,7 @@ void CHud::RenderTextInfo()
 	{
 		char aBuf[64];
 		str_format(aBuf, sizeof(aBuf), "%d", Client()->GetPredictionTime());
-		TextRender()->Text(m_Width - 10 - TextRender()->TextWidth(12, aBuf, -1, -1.0f), Showfps ? 20 : 5, 12, aBuf, -1.0f);
+		TextRender()->Text(m_Width - 10 - TextRender()->TextWidth(12.0f * DbgS, aBuf, -1, -1.0f) + Dbg.m_OffsetX, (Showfps ? 20.0f : 5.0f) + Dbg.m_OffsetY, 12.0f * DbgS, aBuf, -1.0f);
 	}
 
 	if(g_Config.m_TcMiniDebug)
@@ -942,6 +981,16 @@ void CHud::RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter)
 	if(!pCharacter)
 		return;
 
+	const SFeXHudElement &L = Layout(EFeXHudElement::HEALTH_ARMOR_AMMO);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
+	// The quads are baked at (5, 5); render them through the Ex variant so the
+	// whole cluster scales about that origin and then moves by the offset.
+	const float TX = (5.0f + L.m_OffsetX) / S - 5.0f;
+	const float TY = (5.0f + L.m_OffsetY) / S - 5.0f;
+	PublishHudRect(EFeXHudElement::HEALTH_ARMOR_AMMO, 5.0f + L.m_OffsetX, 5.0f + L.m_OffsetY, 124.0f * S, 24.0f * S);
+
 	bool IsSixupGameSkin = GameClient()->m_GameSkin.IsSixup();
 	int QuadOffsetSixup = (IsSixupGameSkin ? 10 : 0);
 
@@ -957,7 +1006,7 @@ void CHud::RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter)
 			{
 				const int Max = g_pData->m_Weapons.m_Ninja.m_Duration * Client()->GameTickSpeed() / 1000;
 				float NinjaProgress = std::clamp(pCharacter->m_AmmoCount - Client()->GameTick(g_Config.m_ClDummy), 0, Max) / (float)Max;
-				RenderNinjaBarPos(5 + 10 * 12, 5, 6.f, 24.f, NinjaProgress);
+				RenderNinjaBarPos(5.0f + L.m_OffsetX + 120.0f * S, 5.0f + L.m_OffsetY, 6.f * S, 24.f * S, NinjaProgress);
 			}
 		}
 		else if(CurWeapon >= 0 && GameClient()->m_GameSkin.m_aSpriteWeaponProjectiles[CurWeapon].IsValid())
@@ -965,11 +1014,11 @@ void CHud::RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter)
 			Graphics()->TextureSet(GameClient()->m_GameSkin.m_aSpriteWeaponProjectiles[CurWeapon]);
 			if(AmmoOffsetY > 0)
 			{
-				Graphics()->RenderQuadContainerEx(m_HudQuadContainerIndex, m_aAmmoOffset[CurWeapon] + QuadOffsetSixup, std::clamp(pCharacter->m_AmmoCount, 0, 10), 0, AmmoOffsetY);
+				Graphics()->RenderQuadContainerEx(m_HudQuadContainerIndex, m_aAmmoOffset[CurWeapon] + QuadOffsetSixup, std::clamp(pCharacter->m_AmmoCount, 0, 10), TX, TY + AmmoOffsetY, S, S);
 			}
 			else
 			{
-				Graphics()->RenderQuadContainer(m_HudQuadContainerIndex, m_aAmmoOffset[CurWeapon] + QuadOffsetSixup, std::clamp(pCharacter->m_AmmoCount, 0, 10));
+				Graphics()->RenderQuadContainerEx(m_HudQuadContainerIndex, m_aAmmoOffset[CurWeapon] + QuadOffsetSixup, std::clamp(pCharacter->m_AmmoCount, 0, 10), TX, TY, S, S);
 			}
 		}
 	}
@@ -979,16 +1028,16 @@ void CHud::RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter)
 		// health display
 		const int DisplayHealth = std::min(pCharacter->m_Health, 10);
 		Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteHealthFull);
-		Graphics()->RenderQuadContainer(m_HudQuadContainerIndex, m_HealthOffset + QuadOffsetSixup, DisplayHealth);
+		Graphics()->RenderQuadContainerEx(m_HudQuadContainerIndex, m_HealthOffset + QuadOffsetSixup, DisplayHealth, TX, TY, S, S);
 		Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteHealthEmpty);
-		Graphics()->RenderQuadContainer(m_HudQuadContainerIndex, m_EmptyHealthOffset + QuadOffsetSixup + DisplayHealth, 10 - DisplayHealth);
+		Graphics()->RenderQuadContainerEx(m_HudQuadContainerIndex, m_EmptyHealthOffset + QuadOffsetSixup + DisplayHealth, 10 - DisplayHealth, TX, TY, S, S);
 
 		// armor display
 		const int DisplayArmor = std::min(pCharacter->m_Armor, 10);
 		Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteArmorFull);
-		Graphics()->RenderQuadContainer(m_HudQuadContainerIndex, m_ArmorOffset + QuadOffsetSixup, DisplayArmor);
+		Graphics()->RenderQuadContainerEx(m_HudQuadContainerIndex, m_ArmorOffset + QuadOffsetSixup, DisplayArmor, TX, TY, S, S);
 		Graphics()->TextureSet(GameClient()->m_GameSkin.m_SpriteArmorEmpty);
-		Graphics()->RenderQuadContainer(m_HudQuadContainerIndex, m_ArmorOffset + QuadOffsetSixup + DisplayArmor, 10 - DisplayArmor);
+		Graphics()->RenderQuadContainerEx(m_HudQuadContainerIndex, m_ArmorOffset + QuadOffsetSixup + DisplayArmor, 10 - DisplayArmor, TX, TY, S, S);
 	}
 }
 
@@ -1500,15 +1549,20 @@ void CHud::RenderSpectatorCount()
 	if(Client()->GameTick(g_Config.m_ClDummy) < m_LastSpectatorCountTick + Client()->GameTickSpeed())
 		return;
 
+	const SFeXHudElement &L = Layout(EFeXHudElement::SPECTATOR_COUNT);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
+
 	char aBuf[16];
 	str_format(aBuf, sizeof(aBuf), "%d", Count);
 
-	const float Fontsize = 6.0f;
-	const float BoxHeight = 14.f;
-	const float BoxWidth = 13.f + TextRender()->TextWidth(Fontsize, aBuf);
+	const float Fontsize = 6.0f * S;
+	const float BoxHeight = 14.f * S;
+	const float BoxWidth = (13.f + TextRender()->TextWidth(Fontsize, aBuf)) * S;
 
-	float StartX = m_Width - BoxWidth;
-	float StartY = 285.0f - BoxHeight - 4; // 4 units distance to the next display;
+	float StartX = m_Width - BoxWidth + L.m_OffsetX;
+	float StartY = 285.0f - BoxHeight - 4 + L.m_OffsetY; // 4 units distance to the next display;
 	if(g_Config.m_ClShowhudPlayerPosition || g_Config.m_ClShowhudPlayerSpeed || g_Config.m_ClShowhudPlayerAngle)
 	{
 		StartY -= 4;
@@ -1528,12 +1582,13 @@ void CHud::RenderSpectatorCount()
 	Graphics()->DrawRect(StartX, StartY, BoxWidth, BoxHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 5.0f);
 
 	float y = StartY + BoxHeight / 3;
-	float x = StartX + 2;
+	float x = StartX + 2 * S;
 
 	TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 	TextRender()->Text(x, y, Fontsize, FontIcon::EYE, -1.0f);
 	TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
-	TextRender()->Text(x + Fontsize + 3.f, y, Fontsize, aBuf, -1.0f);
+	TextRender()->Text(x + Fontsize + 3.f * S, y, Fontsize, aBuf, -1.0f);
+	PublishHudRect(EFeXHudElement::SPECTATOR_COUNT, StartX, StartY, BoxWidth, BoxHeight);
 }
 
 void CHud::RenderDummyActions()
@@ -1542,12 +1597,17 @@ void CHud::RenderDummyActions()
 	{
 		return;
 	}
-	// render small dummy actions hud
-	const float BoxHeight = 29.0f;
-	const float BoxWidth = 16.0f;
+	const SFeXHudElement &L = Layout(EFeXHudElement::DUMMY_ACTIONS);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
 
-	float StartX = m_Width - BoxWidth;
-	float StartY = 285.0f - BoxHeight - 4; // 4 units distance to the next display;
+	// render small dummy actions hud
+	const float BoxHeight = 29.0f * S;
+	const float BoxWidth = 16.0f * S;
+
+	float StartX = m_Width - BoxWidth + L.m_OffsetX;
+	float StartY = 285.0f - BoxHeight - 4 + L.m_OffsetY; // 4 units distance to the next display;
 	if(g_Config.m_ClShowhudPlayerPosition || g_Config.m_ClShowhudPlayerSpeed || g_Config.m_ClShowhudPlayerAngle)
 	{
 		StartY -= 4;
@@ -1561,16 +1621,17 @@ void CHud::RenderDummyActions()
 
 	Graphics()->DrawRect(StartX, StartY, BoxWidth, BoxHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 5.0f);
 
-	float y = StartY + 2;
-	float x = StartX + 2;
+	float y = StartY + 2 * S;
+	float x = StartX + 2 * S;
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.4f);
 	if(g_Config.m_ClDummyHammer)
 	{
 		Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 	}
 	Graphics()->TextureSet(GameClient()->m_HudSkin.m_SpriteHudDummyHammer);
-	Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_DummyHammerOffset, x, y);
-	y += 13;
+	Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_DummyHammerOffset, x, y, S, S);
+	y += 13 * S;
+	PublishHudRect(EFeXHudElement::DUMMY_ACTIONS, StartX, StartY, BoxWidth, BoxHeight);
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.4f);
 	if(g_Config.m_ClDummyCopyMoves)
 	{
@@ -1694,10 +1755,15 @@ void CHud::RenderMovementInformation()
 	{
 		return;
 	}
-	const float LineSpacer = 1.0f; // above and below each entry
-	const float Fontsize = 6.0f;
+	const SFeXHudElement &L = Layout(EFeXHudElement::MOVEMENT_INFO);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
+	const float LineHeight = MOVEMENT_INFORMATION_LINE_HEIGHT * S;
+	const float LineSpacer = 1.0f * S; // above and below each entry
+	const float Fontsize = 6.0f * S;
 
-	float BoxHeight = GetMovementInformationBoxHeight();
+	float BoxHeight = GetMovementInformationBoxHeight() * S;
 	bool HasDummyInfo = false;
 	CMovementInformation DummyInfo{};
 
@@ -1742,28 +1808,29 @@ void CHud::RenderMovementInformation()
 	const bool ShowDummyAngle = HasDummyInfo && !PosOnly && g_Config.m_ClShowhudPlayerAngle && g_Config.m_TcShowhudDummyAngle;
 
 	if(ShowDummyPos)
-		BoxHeight += 2.0f * MOVEMENT_INFORMATION_LINE_HEIGHT;
+		BoxHeight += 2.0f * LineHeight;
 	if(ShowDummySpeed)
-		BoxHeight += 2.0f * MOVEMENT_INFORMATION_LINE_HEIGHT;
+		BoxHeight += 2.0f * LineHeight;
 	if(ShowDummyAngle)
-		BoxHeight += 1.0f * MOVEMENT_INFORMATION_LINE_HEIGHT;
+		BoxHeight += 1.0f * LineHeight;
 
-	const float BoxWidth = 62.0f;
+	const float BoxWidth = 62.0f * S;
 
-	float StartX = m_Width - BoxWidth;
-	float StartY = 285.0f - BoxHeight - 4.0f; // 4 units distance to the next display;
+	float StartX = m_Width - BoxWidth + L.m_OffsetX;
+	float StartY = 285.0f - BoxHeight - 4.0f + L.m_OffsetY; // 4 units distance to the next display;
 	if(g_Config.m_ClShowhudScore)
 	{
 		StartY -= 56.0f;
 	}
 
-	Graphics()->DrawRect(StartX, StartY, BoxWidth, BoxHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 5.0f);
+	Graphics()->DrawRect(StartX, StartY, BoxWidth, BoxHeight, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_L, 5.0f * S);
+	PublishHudRect(EFeXHudElement::MOVEMENT_INFO, StartX, StartY, BoxWidth, BoxHeight);
 
 	const CMovementInformation Info = GetMovementInformation(ClientId, g_Config.m_ClDummy);
 
 	float y = StartY + LineSpacer * 2.0f;
-	const float LeftX = StartX + 2.0f;
-	const float RightX = m_Width - 2.0f;
+	const float LeftX = StartX + 2.0f * S;
+	const float RightX = StartX + BoxWidth - 2.0f * S;
 
 	if(g_Config.m_ClShowhudPlayerPosition)
 	{
@@ -1875,8 +1942,14 @@ void CHud::RenderSpectatorHud()
 
 	// TClient
 	float AdjustedHeight = m_Height - (g_Config.m_TcStatusBar ? g_Config.m_TcStatusBarHeight : 0.0f);
+	const SFeXHudElement &L = Layout(EFeXHudElement::SPECTATOR_BAR);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
+	const float BoxX = m_Width - 180.0f * S + L.m_OffsetX;
+	const float BoxY = AdjustedHeight - 15.0f * S + L.m_OffsetY;
 	// draw the box
-	Graphics()->DrawRect(m_Width - 180.0f, AdjustedHeight - 15.0f, 180.0f, 15.0f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_TL, 5.0f);
+	Graphics()->DrawRect(BoxX, BoxY, 180.0f * S, 15.0f * S, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_TL, 5.0f * S);
 
 	// draw the text
 	char aBuf[128];
@@ -1896,7 +1969,8 @@ void CHud::RenderSpectatorHud()
 	{
 		str_copy(aBuf, Localize("Free-View"));
 	}
-	TextRender()->Text(m_Width - 174.0f, AdjustedHeight - 15.0f + (15.f - 8.f) / 2.f, 8.0f, aBuf, -1.0f);
+	TextRender()->Text(BoxX + 6.0f * S, BoxY + (15.f - 8.f) / 2.f * S, 8.0f * S, aBuf, -1.0f);
+	PublishHudRect(EFeXHudElement::SPECTATOR_BAR, BoxX, BoxY, 180.0f * S, 15.0f * S);
 
 	// draw the camera info
 	if(Client()->State() != IClient::STATE_DEMOPLAYBACK && GameClient()->m_Camera.SpectatingPlayer() && GameClient()->m_Camera.CanUseAutoSpecCamera() && g_Config.m_ClSpecAutoSync)
@@ -1925,14 +1999,20 @@ void CHud::RenderLocalTime(float x)
 	if(!g_Config.m_ClShowLocalTimeAlways && !GameClient()->m_Scoreboard.IsActive())
 		return;
 
+	const SFeXHudElement &L = Layout(EFeXHudElement::LOCAL_TIME);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
 	const bool Seconds = g_Config.m_TcShowLocalTimeSeconds; // TClient
 
 	char aTimeStr[16];
 	str_timestamp_format(aTimeStr, sizeof(aTimeStr), Seconds ? "%H:%M.%S" : "%H:%M");
-	const float Width = std::round(TextRender()->TextBoundingBox(5.0f, aTimeStr).m_W);
+	const float Width = std::round(TextRender()->TextBoundingBox(5.0f * S, aTimeStr).m_W);
+	const float TimeX = x + L.m_OffsetX;
 
-	Graphics()->DrawRect(x - (Width + 15.0f), 0.0f, Width + 10.0f, 12.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 3.75f);
-	TextRender()->Text(x - (Width + 10.0f), (12.5f - 5.f) / 2.f, 5.0f, aTimeStr, -1.0f);
+	Graphics()->DrawRect(TimeX - (Width + 15.0f * S), L.m_OffsetY, Width + 10.0f * S, 12.5f * S, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 3.75f * S);
+	TextRender()->Text(TimeX - (Width + 10.0f * S), L.m_OffsetY + (12.5f - 5.f) / 2.f * S, 5.0f * S, aTimeStr, -1.0f);
+	PublishHudRect(EFeXHudElement::LOCAL_TIME, TimeX - (Width + 15.0f * S), L.m_OffsetY, Width + 10.0f * S, 12.5f * S);
 
 	// Graphics()->DrawRect(x - 30.0f, 0.0f, 25.0f, 12.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), IGraphics::CORNER_B, 3.75f);
 	// TextRender()->Text(x - 25.0f, (12.5f - 5.f) / 2.f, 5.0f, aTimeStr, -1.0f);
@@ -1995,6 +2075,7 @@ void CHud::OnRender()
 	m_Width = 300.0f * Graphics()->ScreenAspect();
 	m_Height = 300.0f;
 	Graphics()->MapScreenToSize(m_Width, m_Height);
+	GameClient()->m_HudEditor.SetHudWidth(m_Width);
 
 #if defined(CONF_VIDEORECORDER)
 	if((IVideo::Current() && g_Config.m_ClVideoShowhud) || (!IVideo::Current() && g_Config.m_ClShowhud))
@@ -2104,6 +2185,10 @@ void CHud::OnMessage(int MsgType, void *pRawMsg)
 
 void CHud::RenderDDRaceEffects()
 {
+	const SFeXHudElement &L = Layout(EFeXHudElement::DDRACE_EFFECTS);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
 	if(m_DDRaceTime)
 	{
 		char aBuf[64];
@@ -2123,8 +2208,9 @@ void CHud::RenderDDRaceEffects()
 
 			TextRender()->TextColor(1, 1, 1, Alpha);
 			CTextCursor Cursor;
-			Cursor.SetPosition(vec2(150 * Graphics()->ScreenAspect() - TextRender()->TextWidth(12, aBuf) / 2, 20));
-			Cursor.m_FontSize = 12.0f;
+			Cursor.SetPosition(vec2(150 * Graphics()->ScreenAspect() - TextRender()->TextWidth(12.0f * S, aBuf) / 2 + L.m_OffsetX, 20.0f + L.m_OffsetY));
+			Cursor.m_FontSize = 12.0f * S;
+			PublishHudRect(EFeXHudElement::DDRACE_EFFECTS, 150 * Graphics()->ScreenAspect() - TextRender()->TextWidth(12.0f * S, aBuf) / 2 + L.m_OffsetX, 20.0f + L.m_OffsetY, TextRender()->TextWidth(12.0f * S, aBuf), 26.0f * S);
 			TextRender()->RecreateTextContainer(m_DDRaceEffectsTextContainerIndex, &Cursor, aBuf);
 			if(m_FinishTimeDiff != 0.0f && m_DDRaceEffectsTextContainerIndex.Valid())
 			{
@@ -2141,8 +2227,8 @@ void CHud::RenderDDRaceEffects()
 					TextRender()->TextColor(1.0f, 0.5f, 0.5f, Alpha); // red
 				}
 				CTextCursor DiffCursor;
-				DiffCursor.SetPosition(vec2(150 * Graphics()->ScreenAspect() - TextRender()->TextWidth(10, aBuf) / 2, 34));
-				DiffCursor.m_FontSize = 10.0f;
+				DiffCursor.SetPosition(vec2(150 * Graphics()->ScreenAspect() - TextRender()->TextWidth(10.0f * S, aBuf) / 2 + L.m_OffsetX, 20.0f + L.m_OffsetY + 14.0f * S));
+				DiffCursor.m_FontSize = 10.0f * S;
 				TextRender()->AppendTextContainer(m_DDRaceEffectsTextContainerIndex, &DiffCursor, aBuf);
 			}
 			if(m_DDRaceEffectsTextContainerIndex.Valid())
@@ -2182,8 +2268,8 @@ void CHud::RenderDDRaceEffects()
 				TextRender()->TextColor(1, 1, 1, Alpha); // white
 
 			CTextCursor Cursor;
-			Cursor.SetPosition(vec2(150 * Graphics()->ScreenAspect() - TextRender()->TextWidth(10, aBuf) / 2, 20));
-			Cursor.m_FontSize = 10.0f;
+			Cursor.SetPosition(vec2(150 * Graphics()->ScreenAspect() - TextRender()->TextWidth(10.0f * S, aBuf) / 2 + L.m_OffsetX, 20.0f + L.m_OffsetY));
+			Cursor.m_FontSize = 10.0f * S;
 			TextRender()->RecreateTextContainer(m_DDRaceEffectsTextContainerIndex, &Cursor, aBuf);
 
 			if(m_DDRaceEffectsTextContainerIndex.Valid())
@@ -2199,15 +2285,20 @@ void CHud::RenderDDRaceEffects()
 
 void CHud::RenderRecord()
 {
+	const SFeXHudElement &L = Layout(EFeXHudElement::RECORD);
+	if(!L.m_Visible)
+		return;
+	const float S = L.m_Scale / 100.0f;
+	PublishHudRect(EFeXHudElement::RECORD, 5.0f + L.m_OffsetX, 75.0f + L.m_OffsetY, 100.0f * S, 15.0f * S);
 	if(GameClient()->m_MapBestTimeSeconds != FinishTime::UNSET && GameClient()->m_MapBestTimeSeconds != FinishTime::NOT_FINISHED_MILLIS)
 	{
 		char aBuf[64];
-		TextRender()->Text(5, 75, 6, Localize("Server best:"), -1.0f);
+		TextRender()->Text(5.0f + L.m_OffsetX, 75.0f + L.m_OffsetY, 6.0f * S, Localize("Server best:"), -1.0f);
 		char aTime[32];
 		int64_t TimeCentiseconds = static_cast<int64_t>(GameClient()->m_MapBestTimeSeconds) * 100 + static_cast<int64_t>(GameClient()->m_MapBestTimeMillis) / 10;
 		str_time(TimeCentiseconds, ETimeFormat::HOURS_CENTISECS, aTime, sizeof(aTime));
 		str_format(aBuf, sizeof(aBuf), "%s%s", GameClient()->m_MapBestTimeSeconds > 3600 ? "" : "   ", aTime);
-		TextRender()->Text(53, 75, 6, aBuf, -1.0f);
+		TextRender()->Text(5.0f + L.m_OffsetX + 48.0f * S, 75.0f + L.m_OffsetY, 6.0f * S, aBuf, -1.0f);
 	}
 
 	if(GameClient()->m_ReceivedDDNetPlayerFinishTimes)
@@ -2216,13 +2307,13 @@ void CHud::RenderRecord()
 		if(PlayerTimeSeconds != FinishTime::NOT_FINISHED_MILLIS)
 		{
 			char aBuf[64];
-			TextRender()->Text(5, 82, 6, Localize("Personal best:"), -1.0f);
+			TextRender()->Text(5.0f + L.m_OffsetX, 75.0f + L.m_OffsetY + 7.0f * S, 6.0f * S, Localize("Personal best:"), -1.0f);
 			char aTime[32];
 			const int PlayerTimeMillis = GameClient()->m_aClients[GameClient()->m_aLocalIds[g_Config.m_ClDummy]].m_FinishTimeMillis;
 			int64_t TimeCentiseconds = static_cast<int64_t>(PlayerTimeSeconds) * 100 + static_cast<int64_t>(PlayerTimeMillis) / 10;
 			str_time(TimeCentiseconds, ETimeFormat::HOURS_CENTISECS, aTime, sizeof(aTime));
 			str_format(aBuf, sizeof(aBuf), "%s%s", PlayerTimeSeconds > 3600 ? "" : "   ", aTime);
-			TextRender()->Text(53, 82, 6, aBuf, -1.0f);
+			TextRender()->Text(5.0f + L.m_OffsetX + 48.0f * S, 75.0f + L.m_OffsetY + 7.0f * S, 6.0f * S, aBuf, -1.0f);
 		}
 	}
 	else
@@ -2231,11 +2322,11 @@ void CHud::RenderRecord()
 		if(PlayerRecord > 0.0f)
 		{
 			char aBuf[64];
-			TextRender()->Text(5, 82, 6, Localize("Personal best:"), -1.0f);
+			TextRender()->Text(5.0f + L.m_OffsetX, 75.0f + L.m_OffsetY + 7.0f * S, 6.0f * S, Localize("Personal best:"), -1.0f);
 			char aTime[32];
 			str_time_float(PlayerRecord, ETimeFormat::HOURS_CENTISECS, aTime, sizeof(aTime));
 			str_format(aBuf, sizeof(aBuf), "%s%s", PlayerRecord > 3600 ? "" : "   ", aTime);
-			TextRender()->Text(53, 82, 6, aBuf, -1.0f);
+			TextRender()->Text(5.0f + L.m_OffsetX + 48.0f * S, 75.0f + L.m_OffsetY + 7.0f * S, 6.0f * S, aBuf, -1.0f);
 		}
 	}
 }

@@ -115,6 +115,29 @@ namespace
 
 void CMenus::RenderSettingsFeX(CUIRect MainView)
 {
+	// The two FeX editors are full-width pages of their own, so a row in this
+	// page opens one and the header row is replaced by a back button.
+	static int s_Editor = 0;
+	if(s_Editor != 0)
+	{
+		CUIRect Back;
+		MainView.HSplitTop(22.0f, &Back, &MainView);
+		MainView.HSplitTop(6.0f, nullptr, &MainView);
+		static CButtonContainer s_aBackButtons[2];
+		CButtonContainer &BackButton = s_aBackButtons[s_Editor - 1];
+		Back.w = 90.0f;
+		Back.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Ui()->HotItem() == &BackButton ? 0.12f : 0.06f), IGraphics::CORNER_ALL, 5.0f);
+		Ui()->DoLabel(&Back, Localize("< Back"), 9.0f, TEXTALIGN_MC);
+		if(Ui()->DoButtonLogic(&BackButton, 0, &Back, BUTTONFLAG_LEFT))
+			s_Editor = 0;
+
+		if(s_Editor == 1)
+			RenderSettingsTClientPasswords(MainView);
+		else
+			RenderSettingsTClientQuickActions(MainView);
+		return;
+	}
+
 	const SUiThemeStyle Theme = CUiTheme::Style();
 
 	static CScrollRegion s_ScrollRegion;
@@ -154,6 +177,24 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 				else
 					Client()->ViewLink("https://faffa81.github.io/FeXSite/changelog");
 			}
+		}
+	}
+
+	// Dedicated FeX editors for the two components that used to sit in the
+	// TClient settings only.
+	{
+		CUIRect Row;
+		Content.HSplitTop(24.0f, &Row, &Content);
+		Content.HSplitTop(8.0f, nullptr, &Content);
+		static CButtonContainer s_aEditorButtons[2];
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			CUIRect Logins, Actions;
+			Row.VSplitMid(&Logins, &Actions, 6.0f);
+			if(Ui()->DoFeXButton(&s_aEditorButtons[0], Logins, FontIcon::KEY, Localize("Saved logins"), false, false, true, 8.5f))
+				s_Editor = 1;
+			if(Ui()->DoFeXButton(&s_aEditorButtons[1], Actions, FontIcon::LIST_UL, Localize("Quick actions"), false, false, true, 8.5f))
+				s_Editor = 2;
 		}
 	}
 

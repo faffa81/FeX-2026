@@ -57,8 +57,9 @@ Every FeX-created file, at the time of writing:
 | 1v1 panel | `src/game/client/components/fex/duel.h`, `src/game/client/components/fex/duel.cpp` |
 | Fast input | `src/game/client/components/fex/fastinput/fex_fastinput.h`, `src/game/client/components/fex/fastinput/fex_fastinput.cpp` |
 | FeX settings page | `src/game/client/components/fex/settings/settings_fex.cpp` |
-| Quick actions | `src/game/client/components/tclient/quickactions.h`, `src/game/client/components/tclient/quickactions.cpp`, `src/game/client/components/tclient/quickactions_plan.h` |
-| Saved logins | `src/game/client/components/tclient/passwords.h`, `src/game/client/components/tclient/passwords.cpp` |
+| Quick actions | `src/game/client/components/fex/quickactions.h`, `src/game/client/components/fex/quickactions.cpp`, `src/game/client/components/fex/quickactions_plan.h` |
+| Saved logins | `src/game/client/components/fex/passwords.h`, `src/game/client/components/fex/passwords.cpp` |
+| HUD editor | `src/game/client/components/fex/hud/hud_editor.h`, `src/game/client/components/fex/hud/hud_editor.cpp` |
 | FeX UI layer | `src/game/client/components/fex/ui/fex_ui.h`, `src/game/client/components/fex/ui/fex_ui.cpp` |
 | Glass theme | `src/game/client/ui_theme.h`, `src/game/client/ui_theme.cpp` |
 | Widgets | `src/game/client/ui_widgets.h`, `src/game/client/ui_widgets.cpp` |

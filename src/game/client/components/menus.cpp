@@ -2481,6 +2481,8 @@ void CMenus::OnRender()
 	const bool ClickGuiOpen = m_ClickGui.IsOpen();
 	if(ClickGuiOpen && GameClient()->m_Duel.IsPanelOpen())
 		GameClient()->m_Duel.ClosePanel();
+	if(ClickGuiOpen && GameClient()->m_HudEditor.IsPanelOpen())
+		GameClient()->m_HudEditor.ClosePanel();
 
 	// FeX 1v1: the duel panel is the second in-game overlay and owns its own
 	// events, so opening the menu closes it instead of drawing both at once.
@@ -2498,7 +2500,8 @@ void CMenus::OnRender()
 
 	// Keep drawing the overlay until its close animation has settled, even
 	// though it is no longer open for input.
-	const bool ClickGuiVisible = ClickGuiOpen || m_ClickGui.IsAnimating();
+	const bool HudEditorOpen = GameClient()->m_HudEditor.IsPanelOpen();
+	const bool ClickGuiVisible = ClickGuiOpen || m_ClickGui.IsAnimating() || HudEditorOpen;
 
 	const bool WasActive = IsActive();
 
@@ -2534,10 +2537,18 @@ void CMenus::OnRender()
 		Render();
 
 	if(ClickGuiVisible)
-		m_ClickGui.Render(Ui(), SFeXRect(*Ui()->Screen()), Client());
+		m_ClickGui.Render(Ui(), SFeXRect(*Ui()->Screen()), Client(), GameClient());
 
 	if(DuelOpen)
 		GameClient()->m_Duel.RenderPanel(Ui());
+
+	if(m_ClickGui.ConsumeOpenHudEditorRequest())
+	{
+		m_ClickGui.Close();
+		GameClient()->m_HudEditor.OpenPanel();
+	}
+	if(GameClient()->m_HudEditor.IsPanelOpen())
+		GameClient()->m_HudEditor.RenderPanel(Ui());
 
 	if(m_ClickGui.ConsumeOpenSettingsRequest())
 	{
@@ -2553,7 +2564,7 @@ void CMenus::OnRender()
 		GameClient()->m_Duel.OpenPanel();
 	}
 
-	if(IsActive() || ClickGuiOpen || DuelOpen)
+	if(IsActive() || ClickGuiOpen || DuelOpen || GameClient()->m_HudEditor.IsPanelOpen())
 	{
 		if(IsActive() && !ClickGuiOpen)
 			Ui()->RenderBackButton();

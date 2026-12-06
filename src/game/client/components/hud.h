@@ -9,6 +9,7 @@
 #include <generated/protocol.h>
 
 #include <game/client/component.h>
+#include <game/client/components/fex/hud/hud_editor.h>
 
 struct SScoreInfo
 {
@@ -117,6 +118,11 @@ public:
 	void OnRender() override;
 	void OnInit() override;
 	void OnNewSnapshot() override;
+
+	/** The FeX HUD layout entry for an element. */
+	const SFeXHudElement &Layout(EFeXHudElement Element) const;
+	/** Publishes the drawn rectangle so the HUD editor can preview it. */
+	void PublishHudRect(EFeXHudElement Element, float x, float y, float w, float h) const;
 
 	// DDRace
 

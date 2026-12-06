@@ -10,6 +10,7 @@
 #include "fex_modules.h"
 
 class IClient;
+class CGameClient;
 
 /**
  * FeX ClickGUI.
@@ -36,6 +37,8 @@ public:
 	bool ConsumeOpenSettingsRequest();
 	/** True once, after the 1v1 module asked for its panel. */
 	bool ConsumeOpenDuelRequest();
+	/** True once, after the HUD editor module asked for its panel. */
+	bool ConsumeOpenHudEditorRequest();
 	/** Adopts an external `fex_clickgui` change. */
 	void SyncConfig();
 	void Open();
@@ -43,18 +46,23 @@ public:
 	void Close();
 
 	/** Renders the overlay. Call after the menu content has been drawn. */
-	void Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient);
+	void Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CGameClient *pGameClient);
 
 private:
 	bool DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetting &Setting, int UniqueIndex);
 	void DoModule(CFeXUi &Ui, SFeXRect &Content, const SFeXModule &Module, int ModuleIndex, float Alpha);
 	void DoCategoryRail(CFeXUi &Ui, const SFeXRect &Rail, float Alpha);
+	/** The password manager page, drawn over the module list. */
+	void RenderPasswords(CUi *pUi, CGameClient *pGameClient);
 
 	bool m_Open = false;
 	bool m_Initialised = false;
 	bool m_MenuOpen = false;
 	bool m_OpenSettingsRequested = false;
 	bool m_OpenDuelRequested = false;
+	bool m_OpenHudEditorRequested = false;
+	bool m_ShowPasswords = false;
+	int m_PasswordSelected = 0;
 	int m_SelectedCategory = (int)EFeXCategory::GAMEPLAY;
 	int m_LastCategory = -1;
 	bool m_aCategoryOpen[(int)EFeXCategory::NUM] = {true, true, true};
@@ -75,6 +83,9 @@ private:
 	CButtonContainer m_MenuButton;
 	CButtonContainer m_aMenuButtons[5];
 	CButtonContainer m_MenuBackdrop;
+	CButtonContainer m_PasswordCloseButton;
+	CButtonContainer m_aPasswordRows[64];
+	CButtonContainer m_aPasswordActions[4];
 };
 
 #endif
