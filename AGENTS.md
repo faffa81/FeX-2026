@@ -31,10 +31,16 @@ to `../website/CHANGELOG.md` if behaviour changes (its own commit inside the
 website repository), and commit the result. If the update is a release, bump
 `VERSION` in the same commit.
 
-### 2. Commit after every feature
+### 2. Commit after every feature, push only on request
 
 After each new feature — and each fix or refactor — is implemented and checked,
 commit it before starting the next one. Never leave completed work uncommitted.
+
+**Never push on your own.** Committing is the end of ordinary work here;
+whether the commits reach GitHub is the maintainer's decision. Push `origin
+master` only when they say so ("push", "push it", "get it on GitHub").
+Fetching and pulling are fine, but never force-push, never push another branch
+and never push as a side effect of finishing a task.
 
 ### 3. Make smart commits
 
