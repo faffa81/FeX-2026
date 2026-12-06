@@ -1685,6 +1685,7 @@ set(EXPECTED_DATA
   emoticons.png
   extras.png
   fex/languages/german.txt
+  fex_logo.png
   fonts/DejaVuSans.ttf
   fonts/Font_Awesome_6_Free-Solid-900.otf
   fonts/GlowSansJ-Compressed-Book.otf
