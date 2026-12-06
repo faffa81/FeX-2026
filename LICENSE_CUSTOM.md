@@ -53,6 +53,8 @@ That is, at the time of writing:
 | 1v1 panel | `src/game/client/components/fex/duel.h`, `duel.cpp` |
 | Fast input | `src/game/client/components/fex/fastinput/fex_fastinput.h`, `fex_fastinput.cpp` |
 | FeX settings page | `src/game/client/components/fex/settings/settings_fex.cpp` |
+| Quick actions | `src/game/client/components/tclient/quickactions.h`, `quickactions.cpp`, `quickactions_plan.h` |
+| Saved logins | `src/game/client/components/tclient/passwords.h`, `passwords.cpp` |
 | FeX UI layer | `src/game/client/components/fex/ui/fex_ui.h`, `fex_ui.cpp` |
 | Glass theme | `src/game/client/ui_theme.h`, `ui_theme.cpp` |
 | Widgets | `src/game/client/ui_widgets.h`, `ui_widgets.cpp` |
@@ -61,7 +63,8 @@ That is, at the time of writing:
 | Discord presence | `src/engine/client/discord_presence.cpp` |
 | FeX config variables | `src/engine/shared/config_variables_fex.h` |
 | Versioning | `cmake/FeXVersion.cmake` |
-| Tests | `src/test/fex_fastinput_test.cpp`, `src/test/ui_anim_test.cpp` |
+| Tests | `src/test/fex_fastinput_test.cpp`, `src/test/ui_anim_test.cpp`, `src/test/quickactions_test.cpp` |
+| FeX translations | `data/fex/languages/german.txt` (CC-BY-SA 3.0, like the other language files) |
 
 FeX also **modifies** existing upstream files (the menus, the shared UI, the scroll region, the
 game client, the build files, and so on). A modified file keeps its original copyright header

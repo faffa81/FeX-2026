@@ -1,3 +1,5 @@
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
+
 #include <gtest/gtest.h>
 
 #include <game/client/components/tclient/quickactions_plan.h>
