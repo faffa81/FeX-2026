@@ -386,11 +386,11 @@ void CGameClient::OnInit()
 
 	if(GIT_SHORTREV_HASH)
 	{
-		str_format(m_aDDNetVersionStr, sizeof(m_aDDNetVersionStr), "%s %s (%s)", CLIENT_NAME, CLIENT_RELEASE_VERSION, GIT_SHORTREV_HASH);
+		str_format(m_aDDNetVersionStr, sizeof(m_aDDNetVersionStr), "%s %s (%s)", CLIENT_NAME, FEX_VERSION_FULL, GIT_SHORTREV_HASH);
 	}
 	else
 	{
-		str_format(m_aDDNetVersionStr, sizeof(m_aDDNetVersionStr), "%s %s", CLIENT_NAME, CLIENT_RELEASE_VERSION);
+		str_format(m_aDDNetVersionStr, sizeof(m_aDDNetVersionStr), "%s %s", CLIENT_NAME, FEX_VERSION_FULL);
 	}
 
 	// TODO: this should be different
@@ -907,6 +907,20 @@ void CGameClient::OnRender()
 	// render all systems
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnRender();
+
+	// Build watermark. Drawn after every component, including the menus and the
+	// console, so the running client version is visible wherever the player is.
+	if(g_Config.m_FexVersionWatermark)
+	{
+		Graphics()->MapScreenToSize(300.0f * Graphics()->ScreenAspect(), 300.0f);
+		char aVersion[96];
+		str_format(aVersion, sizeof(aVersion), "%s %s", CLIENT_NAME, FEX_VERSION_FULL);
+		constexpr float FontSize = 4.2f;
+		const float Width = TextRender()->TextWidth(FontSize, aVersion, -1, -1.0f);
+		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.38f);
+		TextRender()->Text(300.0f * Graphics()->ScreenAspect() - Width - 6.0f, 292.0f, FontSize, aVersion, -1.0f);
+		TextRender()->TextColor(TextRender()->DefaultTextColor());
+	}
 
 	// clear all events/input for this frame
 	Input()->Clear();

@@ -129,7 +129,7 @@ namespace
 		if(pGraphics == nullptr || Reveal <= 0.001f)
 			return;
 
-		const bool Dynamics = g_Config.m_FexClickGuiDynamics != 0 && !CAnimations::ReducedMotion() && !CAnimations::Off();
+		const bool Dynamics = g_Config.m_FexClickGuiDynamics != 0 && CAnimations::Enabled() && !CAnimations::ReducedMotion() && !CAnimations::Off();
 		const float Radius = std::clamp(Rounding, 0.0f, std::min(Panel.w, Panel.h) * 0.5f);
 
 		SFeXRect Lower = Panel;
@@ -853,12 +853,39 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 	const float Value01 = std::clamp((*Setting.m_pValue - Setting.m_Min) / Range, 0.0f, 1.0f);
 
 	SFeXRect FillRect = Track;
-	FillRect.w = Track.w * Value01;
+	// The fill and knob ease to a new value, but stay under the pointer while it
+	// is being dragged so the slider never feels laggy.
+	CAnimator &SliderAnimator = CAnimations::Animator(pId);
+	SliderAnimator.Reveal(Value01);
+	const bool Dragging = m_Open && Ui.MouseHovered(Track) && Ui.MouseButton(0);
+	const bool InstantSlider = !CAnimations::Enabled() || CAnimations::ReducedMotion() || CAnimations::Off() || Dragging;
+	const float Shown01 = InstantSlider ? Value01 : std::clamp(SliderAnimator.RevealValue(), 0.0f, 1.0f);
+	FillRect.w = Track.w * Shown01;
 	if(FillRect.w > 0.5f)
 		Ui.Fill(FillRect, ColorRGBA(Red().r, Red().g, Red().b, 0.92f), 2.0f);
 
-	const SFeXRect Knob(Track.x + (Track.w - 9.0f) * Value01, Track.y + (Track.h - 9.0f) * 0.5f, 9.0f, 9.0f);
+	const SFeXRect Knob(Track.x + (Track.w - 9.0f) * Shown01, Track.y + (Track.h - 9.0f) * 0.5f, 9.0f, 9.0f);
 	Ui.Fill(Knob, ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f), 4.5f);
+
+	// Mouse-wheel support on the track itself: scrolling a value is the natural
+	// gesture in a list of settings, and consuming the hotkey stops the list from
+	// scrolling behind it at the same time.
+	if(m_Open && Ui.MouseHovered(Track))
+	{
+		const bool WheelUp = Ui.Base()->Input()->KeyPress(KEY_MOUSE_WHEEL_UP);
+		const bool WheelDown = Ui.Base()->Input()->KeyPress(KEY_MOUSE_WHEEL_DOWN);
+		if(WheelUp || WheelDown)
+		{
+			const int Step = Setting.m_Type == EFeXSettingType::TICKS ? 5 : std::max(1, (Setting.m_Max - Setting.m_Min) / 35);
+			const int NewValue = std::clamp(*Setting.m_pValue + (WheelUp ? Step : -Step), Setting.m_Min, Setting.m_Max);
+			if(NewValue != *Setting.m_pValue)
+			{
+				*Setting.m_pValue = NewValue;
+				Changed = true;
+			}
+			Ui.Base()->ConsumeHotkey(WheelUp ? CUi::HOTKEY_SCROLL_UP : CUi::HOTKEY_SCROLL_DOWN);
+		}
+	}
 
 	// MouseHovered also respects the scroll clip, so a track scrolled under the
 	// footer cannot be dragged through it.

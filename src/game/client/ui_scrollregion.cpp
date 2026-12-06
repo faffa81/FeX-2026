@@ -412,12 +412,16 @@ void CScrollRegion::DoFeXSlider()
 		const bool WheelDown = Input()->KeyPress(KEY_MOUSE_WHEEL_DOWN);
 		if(WheelUp || WheelDown)
 		{
-			Ui()->ConsumeHotkey(WheelUp ? CUi::HOTKEY_SCROLL_UP : CUi::HOTKEY_SCROLL_DOWN);
-			const float Step = std::max(m_Params.m_ScrollUnit, 1.0f);
-			m_AnimTargetScrollPos = std::clamp((m_AnimTime > 0.0f ? m_AnimTargetScrollPos : m_ScrollPos) + (WheelUp ? -Step : Step), 0.0f, Max);
-			m_AnimInitScrollPos = m_ScrollPos;
-			m_AnimTimeMax = g_Config.m_UiSmoothScrollTime / 1000.0f;
-			m_AnimTime = m_AnimTimeMax;
+			// A widget under the pointer may have taken the wheel first (a slider,
+			// for example). In that case the list must not scroll as well.
+			if(Ui()->ConsumeHotkey(WheelUp ? CUi::HOTKEY_SCROLL_UP : CUi::HOTKEY_SCROLL_DOWN))
+			{
+				const float Step = std::max(m_Params.m_ScrollUnit, 1.0f);
+				m_AnimTargetScrollPos = std::clamp((m_AnimTime > 0.0f ? m_AnimTargetScrollPos : m_ScrollPos) + (WheelUp ? -Step : Step), 0.0f, Max);
+				m_AnimInitScrollPos = m_ScrollPos;
+				m_AnimTimeMax = g_Config.m_UiSmoothScrollTime / 1000.0f;
+				m_AnimTime = m_AnimTimeMax;
+			}
 		}
 	}
 

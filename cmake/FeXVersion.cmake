@@ -13,9 +13,14 @@
 #   cmake -P cmake/FeXVersion.cmake
 
 set(FEX_VERSION_FILE "${CMAKE_CURRENT_LIST_DIR}/../VERSION")
+set(FEX_BUILD_FILE "${CMAKE_CURRENT_LIST_DIR}/../FEX_BUILD_NUMBER")
 
 if(NOT EXISTS "${FEX_VERSION_FILE}")
   message(FATAL_ERROR "FeX version file not found: ${FEX_VERSION_FILE}")
+endif()
+
+if(NOT EXISTS "${FEX_BUILD_FILE}")
+  message(FATAL_ERROR "FeX build number file not found: ${FEX_BUILD_FILE}")
 endif()
 
 file(STRINGS "${FEX_VERSION_FILE}" FEX_VERSION LIMIT_COUNT 1)
@@ -34,4 +39,12 @@ if(FEX_VERSION_PATCH STREQUAL "")
   set(FEX_VERSION_PATCH "0")
 endif()
 
-message(STATUS "FeX version: ${FEX_VERSION} (project version ${FEX_VERSION_MAJOR}.${FEX_VERSION_MINOR}.${FEX_VERSION_PATCH})")
+# The build number is independent of the release version: every shipped build
+# of the same VERSION increments it by one. It is never bumped automatically.
+file(STRINGS "${FEX_BUILD_FILE}" FEX_BUILD_NUMBER LIMIT_COUNT 1)
+string(STRIP "${FEX_BUILD_NUMBER}" FEX_BUILD_NUMBER)
+if(NOT FEX_BUILD_NUMBER MATCHES "^[0-9]+$")
+  message(FATAL_ERROR "Invalid FeX build number '${FEX_BUILD_NUMBER}' in ${FEX_BUILD_FILE}. Expected a positive integer.")
+endif()
+
+message(STATUS "FeX version: ${FEX_VERSION} build ${FEX_BUILD_NUMBER} (project version ${FEX_VERSION_MAJOR}.${FEX_VERSION_MINOR}.${FEX_VERSION_PATCH})")

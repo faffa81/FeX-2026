@@ -1432,6 +1432,18 @@ float CUi::DoScrollbarV(const void *pId, const CUIRect *pRect, float Current)
 		const float Cur = MouseY() - m_ActiveScrollbarOffset;
 		ReturnValue = std::clamp((Cur - Min) / Max, 0.0f, 1.0f);
 	}
+	else if(InsideRail)
+	{
+		// The wheel moves a hovered slider even without a modifier. Consuming the
+		// hotkey keeps the surrounding settings page from scrolling as well.
+		const bool WheelUp = Input()->KeyPress(KEY_MOUSE_WHEEL_UP);
+		const bool WheelDown = Input()->KeyPress(KEY_MOUSE_WHEEL_DOWN);
+		if(WheelUp || WheelDown)
+		{
+			ReturnValue = std::clamp(ReturnValue + (WheelUp ? -1.0f : 1.0f) / 32.0f, 0.0f, 1.0f);
+			ConsumeHotkey(WheelUp ? HOTKEY_SCROLL_UP : HOTKEY_SCROLL_DOWN);
+		}
+	}
 
 	// render. The handle follows the value with the shared FeX ease curve, so a
 	// drag glides into place instead of stepping one pixel per frame.
@@ -1530,6 +1542,16 @@ float CUi::DoScrollbarH(const void *pId, const CUIRect *pRect, float Current, co
 		const float Cur = MouseX() - m_ActiveScrollbarOffset;
 		ReturnValue = std::clamp((Cur - Min) / Max, 0.0f, 1.0f);
 	}
+	else if(InsideRail)
+	{
+		const bool WheelUp = Input()->KeyPress(KEY_MOUSE_WHEEL_UP);
+		const bool WheelDown = Input()->KeyPress(KEY_MOUSE_WHEEL_DOWN);
+		if(WheelUp || WheelDown)
+		{
+			ReturnValue = std::clamp(ReturnValue + (WheelUp ? -1.0f : 1.0f) / 32.0f, 0.0f, 1.0f);
+			ConsumeHotkey(WheelUp ? HOTKEY_SCROLL_UP : HOTKEY_SCROLL_DOWN);
+		}
+	}
 
 	// render. The handle eases towards the value it was just given, which makes
 	// a drag read as one smooth motion rather than a line of jumps.
@@ -1571,19 +1593,6 @@ bool CUi::DoScrollbarOption(const void *pId, int *pOption, const CUIRect *pRect,
 		Max += 1;
 		if(Value == 0)
 			Value = Max;
-	}
-
-	// Allow adjustment of slider options when ctrl is pressed (to avoid scrolling, or accidentally adjusting the value)
-	int Increment = std::max(1, (Max - Min) / 35);
-	if(Input()->ModifierIsPressed() && Input()->KeyPress(KEY_MOUSE_WHEEL_UP) && MouseInside(pRect))
-	{
-		Value += Increment;
-		Value = std::clamp(Value, Min, Max);
-	}
-	if(Input()->ModifierIsPressed() && Input()->KeyPress(KEY_MOUSE_WHEEL_DOWN) && MouseInside(pRect))
-	{
-		Value -= Increment;
-		Value = std::clamp(Value, Min, Max);
 	}
 
 	char aBuf[256];

@@ -75,6 +75,13 @@ through `cmake/FeXVersion.cmake` and passes it to C++ as `FEX_VERSION`;
 `src/game/version.h` has no fallback, so the two cannot drift. Bump `VERSION` and
 add a changelog entry in the same commit.
 
+The build number lives in [`FEX_BUILD_NUMBER`](FEX_BUILD_NUMBER), starts at `1` and is
+part of every displayed and network-reported version as `build N`. **Never bump
+`FEX_BUILD_NUMBER` on your own** — not for a feature, a fix, a rebuild, a release
+preparation or a "clean" build. Only the maintainer decides when a new build
+number is published; change it only when they explicitly say so ("bump the
+build number", "new build"). Leave it at `1` until that instruction arrives.
+
 Check the version without configuring the whole project:
 
 ```sh

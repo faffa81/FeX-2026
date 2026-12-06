@@ -8,6 +8,8 @@
 
 #include <engine/shared/config.h>
 
+#include <game/client/ui_anim.h>
+
 #include "fex_color.h"
 
 #include <algorithm>
@@ -274,7 +276,9 @@ void FeXDrawCursor(CUi *pUi)
 	IGraphics *pGraphics = pUi->Graphics();
 	const vec2 Pos = pUi->MousePos();
 	const float Size = std::clamp((float)g_Config.m_FexCursorSize, 8.0f, 64.0f);
-	const float Time = (float)((double)time_get() / (double)time_freq());
+	// A frozen clock stops the rainbow cycle when the player turns motion off.
+	const bool Motion = CAnimations::Enabled() && !CAnimations::Off() && !CAnimations::ReducedMotion();
+	const float Time = Motion ? (float)((double)time_get() / (double)time_freq()) : 0.0f;
 
 	if(g_Config.m_FexCursor == 1)
 	{

@@ -118,6 +118,12 @@ namespace
 		return (double)time_get() / (double)time_freq();
 	}
 
+	/** FeX motion is only on when the kit, the profile and the speed allow it. */
+	bool MotionEnabled()
+	{
+		return CAnimations::Enabled() && !CAnimations::Off() && !CAnimations::ReducedMotion();
+	}
+
 	const char *BackgroundName(int Mode)
 	{
 		switch(Mode)
@@ -223,7 +229,7 @@ void CHudEditor::OnReset()
 void CHudEditor::OnUpdate()
 {
 	const float Dt = std::clamp(Client()->FrameTimeAverage(), 0.001f, 0.1f);
-	const bool Instant = CAnimations::Off();
+	const bool Instant = !MotionEnabled();
 	const float Speed = CAnimations::SpeedScale();
 
 	CAnimations::SetSpring(m_OpenAnim, m_PanelOpen ? 1.0f : 0.0f, UiAnim::ESpringPreset::SMOOTH);
@@ -251,6 +257,20 @@ void CHudEditor::OnUpdate()
 	}
 	m_GridPulse.Update(Dt, Speed);
 	m_LocateAnim.Update(Dt, Speed);
+	if(Instant)
+	{
+		// Turning motion off must stop every editor animation, including the ones
+		// that are retargeted directly instead of through SetSpring.
+		for(int i = 0; i < Count(); i++)
+		{
+			m_aHover[i].Snap(m_PanelOpen && i == m_Selected && m_HoverAny ? 1.0f : 0.0f);
+			m_aSelect[i].Snap(i == m_Selected ? 1.0f : 0.0f);
+			m_aGrab[i].Snap(m_DragMode != 0 && i == m_Selected ? 1.0f : 0.0f);
+			m_aRock[i].Snap(0.0f);
+		}
+		m_GridPulse.Snap(0.0f);
+		m_LocateAnim.Snap(0.0f);
+	}
 }
 
 bool CHudEditor::OnInput(const IInput::CEvent &Event)
@@ -672,7 +692,7 @@ void CHudEditor::LinkOpposite(int Index, int *pOther, bool *pVertical) const
 
 float CHudEditor::RockAngle(int Index) const
 {
-	if(!m_PanelOpen || m_DragMode == 0 || Index != m_Selected)
+	if(!MotionEnabled() || !m_PanelOpen || m_DragMode == 0 || Index != m_Selected)
 		return 0.0f;
 	return m_aRock[Index].Value();
 }
@@ -823,7 +843,7 @@ void CHudEditor::DrawGrid(CUi *pUi, const CUIRect &Screen, float Alpha)
 		return;
 	const float Scale = HudToUi(Screen);
 	const float Step = std::max(6.0f, g_Config.m_FeXHudEditorGrid * Scale);
-	const float Pulse = 0.75f + 0.25f * m_GridPulse.Value();
+	const float Pulse = MotionEnabled() ? 0.75f + 0.25f * m_GridPulse.Value() : 1.0f;
 	const ColorRGBA Line = ColorRGBA(1.0f, 0.28f, 0.34f, 0.30f * Pulse);
 	constexpr int Segments = 9;
 
@@ -1046,14 +1066,20 @@ void CHudEditor::DrawLiveOverlay(CUi *pUi, const CUIRect &Screen, const CUIRect 
 		if(!Held)
 		{
 			m_DragMode = 0;
-			m_aRock[m_Selected].SetTarget(0.0f);
+			if(MotionEnabled())
+				m_aRock[m_Selected].SetTarget(0.0f);
+			else
+				m_aRock[m_Selected].Snap(0.0f);
 			Save();
 		}
 	}
 	else if(m_DragMode != 0)
 	{
 		m_DragMode = 0;
-		m_aRock[m_Selected].SetTarget(0.0f);
+		if(MotionEnabled())
+			m_aRock[m_Selected].SetTarget(0.0f);
+		else
+			m_aRock[m_Selected].Snap(0.0f);
 	}
 }
 
@@ -1068,8 +1094,9 @@ void CHudEditor::DrawLocator(CUi *pUi, const CUIRect &Screen, float Alpha)
 		m_LocateElement = -1;
 		return;
 	}
-	const float Fade = 1.0f - std::clamp((Age - Duration * 0.6f) / (Duration * 0.4f), 0.0f, 1.0f);
-	const float Pulse = 0.5f + 0.5f * std::sin(Age * 11.0f);
+	const bool Motion = MotionEnabled();
+	const float Fade = Motion ? 1.0f - std::clamp((Age - Duration * 0.6f) / (Duration * 0.4f), 0.0f, 1.0f) : 1.0f;
+	const float Pulse = Motion ? 0.5f + 0.5f * std::sin(Age * 11.0f) : 0.65f;
 	const float Scale = HudToUi(Screen);
 	const int Element = m_LocateElement;
 
@@ -1218,9 +1245,19 @@ void CHudEditor::DrawContextOverlay(CUi *pUi, const CUIRect &Screen, float Alpha
 			if(i < 7)
 				Row.VSplitLeft(Gap, nullptr, &Row);
 			const bool Active = Element.m_BackgroundColor == s_aBackgroundSwatches[i];
+			const ColorHSLA SwatchColor(s_aBackgroundSwatches[i], true);
+			Swatch.Draw(color_cast<ColorRGBA>(SwatchColor), IGraphics::CORNER_ALL, 3.0f);
 			if(Active)
-				Outline(Swatch, ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f * Reveal), 1.0f);
-			Swatch.Draw(color_cast<ColorRGBA>(ColorHSLA(s_aBackgroundSwatches[i], true)), IGraphics::CORNER_ALL, 3.0f);
+			{
+				// A rounded ring plus a centre dot marks the choice without leaving
+				// white square corners around a rounded swatch.
+				const ColorRGBA Marker = SwatchColor.l > 0.55f ? ColorRGBA(0.0f, 0.0f, 0.0f, 0.92f * Reveal) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Reveal);
+				float aRadii[4];
+				RoundedCorners(3.0f, aRadii);
+				FeXHudStyle::RoundedOutline(pUi->Graphics(), Swatch, aRadii, Marker, 1.4f);
+				CUIRect Dot = {Swatch.Center().x - 2.0f, Swatch.Center().y - 2.0f, 4.0f, 4.0f};
+				Dot.Draw(Marker, IGraphics::CORNER_ALL, 2.0f);
+			}
 			if(pUi->DoButtonLogic(&m_aBackgroundSwatches[i], 0, &Swatch, BUTTONFLAG_LEFT))
 			{
 				Element.m_BackgroundColor = s_aBackgroundSwatches[i];
@@ -1240,9 +1277,17 @@ void CHudEditor::DrawContextOverlay(CUi *pUi, const CUIRect &Screen, float Alpha
 			if(i < 7)
 				Row.VSplitLeft(Gap, nullptr, &Row);
 			const bool Active = Element.m_TextColor == s_aTextSwatches[i];
+			const ColorHSLA SwatchColor(s_aTextSwatches[i], true);
+			Swatch.Draw(color_cast<ColorRGBA>(SwatchColor), IGraphics::CORNER_ALL, 3.0f);
 			if(Active)
-				Outline(Swatch, ColorRGBA(1.0f, 1.0f, 1.0f, 0.85f * Reveal), 1.0f);
-			Swatch.Draw(color_cast<ColorRGBA>(ColorHSLA(s_aTextSwatches[i], true)), IGraphics::CORNER_ALL, 3.0f);
+			{
+				const ColorRGBA Marker = SwatchColor.l > 0.55f ? ColorRGBA(0.0f, 0.0f, 0.0f, 0.92f * Reveal) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * Reveal);
+				float aRadii[4];
+				RoundedCorners(3.0f, aRadii);
+				FeXHudStyle::RoundedOutline(pUi->Graphics(), Swatch, aRadii, Marker, 1.4f);
+				CUIRect Dot = {Swatch.Center().x - 2.0f, Swatch.Center().y - 2.0f, 4.0f, 4.0f};
+				Dot.Draw(Marker, IGraphics::CORNER_ALL, 2.0f);
+			}
 			if(pUi->DoButtonLogic(&m_aTextSwatches[i], 0, &Swatch, BUTTONFLAG_LEFT))
 			{
 				Element.m_TextColor = s_aTextSwatches[i];

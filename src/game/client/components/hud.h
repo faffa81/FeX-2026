@@ -101,6 +101,10 @@ class CHud : public CComponent
 
 	void RenderScoreHud();
 	int m_LastLocalClientId = -1;
+	/** Layout the score cards were last built for, so moving or scaling them redraws. */
+	int m_LastScoreScale = -1;
+	float m_LastScoreOffsetX = 0.0f;
+	float m_LastScoreOffsetY = 0.0f;
 
 	void RenderSpectatorHud();
 	void RenderWarmupTimer();

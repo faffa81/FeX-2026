@@ -160,20 +160,22 @@ void CHud::RenderGameTimer()
 
 		str_time((int64_t)Time * 100, ETimeFormat::DAYS, aBuf, sizeof(aBuf));
 		float FontSize = 10.0f * S;
-		static float s_TextWidthM = TextRender()->TextWidth(FontSize, "00:00", -1, -1.0f);
-		static float s_TextWidthH = TextRender()->TextWidth(FontSize, "00:00:00", -1, -1.0f);
-		static float s_TextWidth0D = TextRender()->TextWidth(FontSize, "0d 00:00:00", -1, -1.0f);
-		static float s_TextWidth00D = TextRender()->TextWidth(FontSize, "00d 00:00:00", -1, -1.0f);
-		static float s_TextWidth000D = TextRender()->TextWidth(FontSize, "000d 00:00:00", -1, -1.0f);
-		float w = Time >= 3600 * 24 * 100 ? s_TextWidth000D : (Time >= 3600 * 24 * 10 ? s_TextWidth00D : (Time >= 3600 * 24 ? s_TextWidth0D : (Time >= 3600 ? s_TextWidthH : s_TextWidthM)));
+		// Measure at the base size and scale the result, so changing the element's
+		// size cannot leave a stale width cached from another scale.
+		static const float s_TextWidthM = TextRender()->TextWidth(10.0f, "00:00", -1, -1.0f);
+		static const float s_TextWidthH = TextRender()->TextWidth(10.0f, "00:00:00", -1, -1.0f);
+		static const float s_TextWidth0D = TextRender()->TextWidth(10.0f, "0d 00:00:00", -1, -1.0f);
+		static const float s_TextWidth00D = TextRender()->TextWidth(10.0f, "00d 00:00:00", -1, -1.0f);
+		static const float s_TextWidth000D = TextRender()->TextWidth(10.0f, "000d 00:00:00", -1, -1.0f);
+		float w = (Time >= 3600 * 24 * 100 ? s_TextWidth000D : (Time >= 3600 * 24 * 10 ? s_TextWidth00D : (Time >= 3600 * 24 ? s_TextWidth0D : (Time >= 3600 ? s_TextWidthH : s_TextWidthM)))) * S;
 		// last 60 sec red, last 10 sec blink
 		if(GameClient()->m_Snap.m_pGameInfoObj->m_TimeLimit && Time <= 60 && (GameClient()->m_Snap.m_pGameInfoObj->m_WarmupTimer <= 0))
 		{
 			float Alpha = Time <= 10 && (2 * time() / time_freq()) % 2 ? 0.5f : 1.0f;
 			TextRender()->TextColor(1.0f, 0.25f, 0.25f, Alpha);
 		}
-		TextRender()->Text(Half - w * S / 2, 2 + L.m_OffsetY, FontSize, aBuf, -1.0f);
-		PublishHudRect(EFeXHudElement::GAME_TIMER, Half - w * S / 2, 2 + L.m_OffsetY, w * S, 14.0f * S);
+		TextRender()->Text(Half - w / 2, 2 + L.m_OffsetY, FontSize, aBuf, -1.0f);
+		PublishHudRect(EFeXHudElement::GAME_TIMER, Half - w / 2, 2 + L.m_OffsetY, w, 14.0f * S);
 		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 	}
 }
@@ -220,17 +222,26 @@ void CHud::RenderScoreHud()
 	const SFeXHudElement &L = Layout(EFeXHudElement::SCORE_HUD);
 	if(!L.m_Visible)
 		return;
+	const float S = L.m_Scale / 100.0f;
 	const float DX = L.m_OffsetX;
-	GameClient()->m_HudEditor.ApplyTextColor(EFeXHudElement::SCORE_HUD);
-	PublishHudRect(EFeXHudElement::SCORE_HUD, m_Width - 60.0f + DX, 229.0f + L.m_OffsetY, 60.0f, 56.0f);
+	const float Right = m_Width + DX;
+	const float Top = 229.0f + L.m_OffsetY;
+	const ColorRGBA TextColor = GameClient()->m_HudEditor.TextColor(EFeXHudElement::SCORE_HUD);
+	// The cards bake their positions and text containers, so moving or scaling
+	// the element has to rebuild them just like a changed score does.
+	const bool LayoutChanged = m_LastScoreScale != L.m_Scale || m_LastScoreOffsetX != L.m_OffsetX || m_LastScoreOffsetY != L.m_OffsetY;
+	m_LastScoreScale = L.m_Scale;
+	m_LastScoreOffsetX = L.m_OffsetX;
+	m_LastScoreOffsetY = L.m_OffsetY;
+	float PublishWidth = 60.0f * S;
 	// render small score hud
 	if(!(GameClient()->m_Snap.m_pGameInfoObj->m_GameStateFlags & GAMESTATEFLAG_GAMEOVER))
 	{
-		float StartY = 229.0f + L.m_OffsetY; // the height of this display is 56, so EndY is 285
+		float StartY = Top; // the height of this display is 56, so EndY is 285
 
-		const float ScoreSingleBoxHeight = 18.0f;
+		const float ScoreSingleBoxHeight = 18.0f * S;
 
-		bool ForceScoreInfoInit = !m_aScoreInfo[0].m_Initialized || !m_aScoreInfo[1].m_Initialized;
+		bool ForceScoreInfoInit = !m_aScoreInfo[0].m_Initialized || !m_aScoreInfo[1].m_Initialized || LayoutChanged;
 		m_aScoreInfo[0].m_Initialized = m_aScoreInfo[1].m_Initialized = true;
 
 		if(GameClient()->IsTeamPlay() && GameClient()->m_Snap.m_pGameDataObj)
@@ -248,18 +259,19 @@ void CHud::RenderScoreHud()
 			bool RecreateRect = ForceScoreInfoInit;
 			for(int t = 0; t < 2; t++)
 			{
-				if(aRecreateTeamScore[t])
+				if(aRecreateTeamScore[t] || LayoutChanged)
 				{
-					m_aScoreInfo[t].m_ScoreTextWidth = TextRender()->TextWidth(14.0f, aScoreTeam[t == 0 ? TEAM_RED : TEAM_BLUE], -1, -1.0f);
+					m_aScoreInfo[t].m_ScoreTextWidth = TextRender()->TextWidth(14.0f * S, aScoreTeam[t == 0 ? TEAM_RED : TEAM_BLUE], -1, -1.0f);
 					str_copy(m_aScoreInfo[t].m_aScoreText, aScoreTeam[t == 0 ? TEAM_RED : TEAM_BLUE]);
 					RecreateRect = true;
 				}
 			}
 
-			static float s_TextWidth100 = TextRender()->TextWidth(14.0f, "100", -1, -1.0f);
-			float ScoreWidthMax = std::max({m_aScoreInfo[0].m_ScoreTextWidth, m_aScoreInfo[1].m_ScoreTextWidth, s_TextWidth100});
-			float Split = 3.0f;
-			float ImageSize = (GameClient()->m_Snap.m_pGameInfoObj->m_GameFlags & GAMEFLAG_FLAGS) ? 16.0f : Split;
+			const float TextWidth100 = TextRender()->TextWidth(14.0f * S, "100", -1, -1.0f);
+			float ScoreWidthMax = std::max({m_aScoreInfo[0].m_ScoreTextWidth, m_aScoreInfo[1].m_ScoreTextWidth, TextWidth100});
+			float Split = 3.0f * S;
+			float ImageSize = (GameClient()->m_Snap.m_pGameInfoObj->m_GameFlags & GAMEFLAG_FLAGS) ? 16.0f * S : Split;
+			PublishWidth = ScoreWidthMax + ImageSize + 2 * Split;
 			for(int t = 0; t < 2; t++)
 			{
 				// draw box
@@ -271,7 +283,7 @@ void CHud::RenderScoreHud()
 						Graphics()->SetColor(0.975f, 0.17f, 0.17f, 0.3f);
 					else
 						Graphics()->SetColor(0.17f, 0.46f, 0.975f, 0.3f);
-					m_aScoreInfo[t].m_RoundRectQuadContainerIndex = Graphics()->CreateRectQuadContainer(m_Width + DX - ScoreWidthMax - ImageSize - 2 * Split, StartY + t * 20, ScoreWidthMax + ImageSize + 2 * Split, ScoreSingleBoxHeight, 5.0f, IGraphics::CORNER_L);
+					m_aScoreInfo[t].m_RoundRectQuadContainerIndex = Graphics()->CreateRectQuadContainer(Right - ScoreWidthMax - ImageSize - 2 * Split, StartY + t * 20.0f * S, ScoreWidthMax + ImageSize + 2 * Split, ScoreSingleBoxHeight, 5.0f * S, IGraphics::CORNER_L);
 				}
 				Graphics()->TextureClear();
 				Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -279,16 +291,16 @@ void CHud::RenderScoreHud()
 					Graphics()->RenderQuadContainer(m_aScoreInfo[t].m_RoundRectQuadContainerIndex, -1);
 
 				// draw score
-				if(aRecreateTeamScore[t])
+				if(aRecreateTeamScore[t] || LayoutChanged)
 				{
 					CTextCursor Cursor;
-					Cursor.SetPosition(vec2(m_Width + DX - ScoreWidthMax + (ScoreWidthMax - m_aScoreInfo[t].m_ScoreTextWidth) / 2 - Split, StartY + t * 20 + (18.f - 14.f) / 2.f));
-					Cursor.m_FontSize = 14.0f;
+					Cursor.SetPosition(vec2(Right - ScoreWidthMax + (ScoreWidthMax - m_aScoreInfo[t].m_ScoreTextWidth) / 2 - Split, StartY + t * 20.0f * S + (18.f - 14.f) / 2.f * S));
+					Cursor.m_FontSize = 14.0f * S;
 					TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_TextScoreContainerIndex, &Cursor, aScoreTeam[t]);
 				}
 				if(m_aScoreInfo[t].m_TextScoreContainerIndex.Valid())
 				{
-					ColorRGBA TColor(1.f, 1.f, 1.f, 1.f);
+					ColorRGBA TColor = TextColor;
 					ColorRGBA TOutlineColor(0.f, 0.f, 0.f, 0.3f);
 					TextRender()->RenderTextContainer(m_aScoreInfo[t].m_TextScoreContainerIndex, TColor, TOutlineColor);
 				}
@@ -304,7 +316,7 @@ void CHud::RenderScoreHud()
 						// draw flag
 						Graphics()->TextureSet(t == 0 ? GameClient()->m_GameSkin.m_SpriteFlagRed : GameClient()->m_GameSkin.m_SpriteFlagBlue);
 						Graphics()->SetColor(1.f, 1.f, 1.f, 1.f);
-						Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_FlagOffset, m_Width + DX - ScoreWidthMax - ImageSize, StartY + 1.0f + t * 20);
+						Graphics()->RenderQuadContainerAsSprite(m_HudQuadContainerIndex, m_FlagOffset, Right - ScoreWidthMax - ImageSize, StartY + (1.0f + t * 20.0f) * S);
 					}
 					else if(aFlagCarrier[t] >= 0)
 					{
@@ -315,17 +327,17 @@ void CHud::RenderScoreHud()
 						{
 							str_copy(m_aScoreInfo[t].m_aPlayerNameText, pName);
 
-							float w = TextRender()->TextWidth(8.0f, pName, -1, -1.0f);
+							float w = TextRender()->TextWidth(8.0f * S, pName, -1, -1.0f);
 
 							CTextCursor Cursor;
-							Cursor.SetPosition(vec2(std::min(m_Width + DX - w - 1.0f, m_Width + DX - ScoreWidthMax - ImageSize - 2 * Split), StartY + (t + 1) * 20.0f - 2.0f));
-							Cursor.m_FontSize = 8.0f;
+							Cursor.SetPosition(vec2(std::min(Right - w - 1.0f, Right - ScoreWidthMax - ImageSize - 2 * Split), StartY + (t + 1) * 20.0f * S - 2.0f * S));
+							Cursor.m_FontSize = 8.0f * S;
 							TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_OptionalNameTextContainerIndex, &Cursor, pName);
 						}
 
 						if(m_aScoreInfo[t].m_OptionalNameTextContainerIndex.Valid())
 						{
-							ColorRGBA TColor(1.f, 1.f, 1.f, 1.f);
+							ColorRGBA TColor = TextColor;
 							ColorRGBA TOutlineColor(0.f, 0.f, 0.f, 0.3f);
 							TextRender()->RenderTextContainer(m_aScoreInfo[t].m_OptionalNameTextContainerIndex, TColor, TOutlineColor);
 						}
@@ -337,12 +349,12 @@ void CHud::RenderScoreHud()
 						const CAnimState *pIdleState = CAnimState::GetIdle();
 						vec2 OffsetToMid;
 						CRenderTools::GetRenderTeeOffsetToRenderedTee(pIdleState, &TeeInfo, OffsetToMid);
-						vec2 TeeRenderPos(m_Width + DX - ScoreWidthMax - TeeInfo.m_Size / 2 - Split, StartY + (t * 20) + ScoreSingleBoxHeight / 2.0f + OffsetToMid.y);
+						vec2 TeeRenderPos(Right - ScoreWidthMax - TeeInfo.m_Size / 2 - Split, StartY + t * 20.0f * S + ScoreSingleBoxHeight / 2.0f + OffsetToMid.y * S);
 
 						RenderTools()->RenderTee(pIdleState, &TeeInfo, EMOTE_NORMAL, vec2(1.0f, 0.0f), TeeRenderPos);
 					}
 				}
-				StartY += 8.0f;
+				StartY += 8.0f * S;
 			}
 		}
 		else
@@ -413,7 +425,7 @@ void CHud::RenderScoreHud()
 				}
 			}
 
-			bool RecreateScores = str_comp(aScore[0], m_aScoreInfo[0].m_aScoreText) != 0 || str_comp(aScore[1], m_aScoreInfo[1].m_aScoreText) != 0 || m_LastLocalClientId != GameClient()->m_Snap.m_LocalClientId;
+			bool RecreateScores = str_comp(aScore[0], m_aScoreInfo[0].m_aScoreText) != 0 || str_comp(aScore[1], m_aScoreInfo[1].m_aScoreText) != 0 || m_LastLocalClientId != GameClient()->m_Snap.m_LocalClientId || LayoutChanged;
 			m_LastLocalClientId = GameClient()->m_Snap.m_LocalClientId;
 
 			bool RecreateRect = ForceScoreInfoInit;
@@ -421,7 +433,7 @@ void CHud::RenderScoreHud()
 			{
 				if(RecreateScores)
 				{
-					m_aScoreInfo[t].m_ScoreTextWidth = TextRender()->TextWidth(14.0f, aScore[t], -1, -1.0f);
+					m_aScoreInfo[t].m_ScoreTextWidth = TextRender()->TextWidth(14.0f * S, aScore[t], -1, -1.0f);
 					str_copy(m_aScoreInfo[t].m_aScoreText, aScore[t]);
 					RecreateRect = true;
 				}
@@ -448,9 +460,10 @@ void CHud::RenderScoreHud()
 					RecreateRect = true;
 			}
 
-			static float s_TextWidth10 = TextRender()->TextWidth(14.0f, "10", -1, -1.0f);
-			float ScoreWidthMax = std::max({m_aScoreInfo[0].m_ScoreTextWidth, m_aScoreInfo[1].m_ScoreTextWidth, s_TextWidth10});
-			float Split = 3.0f, ImageSize = 16.0f, PosSize = 16.0f;
+			const float TextWidth10 = TextRender()->TextWidth(14.0f * S, "10", -1, -1.0f);
+			float ScoreWidthMax = std::max({m_aScoreInfo[0].m_ScoreTextWidth, m_aScoreInfo[1].m_ScoreTextWidth, TextWidth10});
+			float Split = 3.0f * S, ImageSize = 16.0f * S, PosSize = 16.0f * S;
+			PublishWidth = ScoreWidthMax + ImageSize + 2 * Split + PosSize;
 
 			for(int t = 0; t < 2; t++)
 			{
@@ -463,7 +476,7 @@ void CHud::RenderScoreHud()
 						Graphics()->SetColor(1.0f, 1.0f, 1.0f, 0.25f);
 					else
 						Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.25f);
-					m_aScoreInfo[t].m_RoundRectQuadContainerIndex = Graphics()->CreateRectQuadContainer(m_Width + DX - ScoreWidthMax - ImageSize - 2 * Split - PosSize, StartY + t * 20, ScoreWidthMax + ImageSize + 2 * Split + PosSize, ScoreSingleBoxHeight, 5.0f, IGraphics::CORNER_L);
+					m_aScoreInfo[t].m_RoundRectQuadContainerIndex = Graphics()->CreateRectQuadContainer(Right - ScoreWidthMax - ImageSize - 2 * Split - PosSize, StartY + t * 20.0f * S, ScoreWidthMax + ImageSize + 2 * Split + PosSize, ScoreSingleBoxHeight, 5.0f * S, IGraphics::CORNER_L);
 				}
 				Graphics()->TextureClear();
 				Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -473,14 +486,14 @@ void CHud::RenderScoreHud()
 				if(RecreateScores)
 				{
 					CTextCursor Cursor;
-					Cursor.SetPosition(vec2(m_Width + DX - ScoreWidthMax + (ScoreWidthMax - m_aScoreInfo[t].m_ScoreTextWidth) - Split, StartY + t * 20 + (18.f - 14.f) / 2.f));
-					Cursor.m_FontSize = 14.0f;
+					Cursor.SetPosition(vec2(Right - ScoreWidthMax + (ScoreWidthMax - m_aScoreInfo[t].m_ScoreTextWidth) - Split, StartY + t * 20.0f * S + (18.f - 14.f) / 2.f * S));
+					Cursor.m_FontSize = 14.0f * S;
 					TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_TextScoreContainerIndex, &Cursor, aScore[t]);
 				}
 				// draw score
 				if(m_aScoreInfo[t].m_TextScoreContainerIndex.Valid())
 				{
-					ColorRGBA TColor(1.f, 1.f, 1.f, 1.f);
+					ColorRGBA TColor = TextColor;
 					ColorRGBA TOutlineColor(0.f, 0.f, 0.f, 0.3f);
 					TextRender()->RenderTextContainer(m_aScoreInfo[t].m_TextScoreContainerIndex, TColor, TOutlineColor);
 				}
@@ -497,14 +510,14 @@ void CHud::RenderScoreHud()
 							str_copy(m_aScoreInfo[t].m_aPlayerNameText, pName);
 
 							CTextCursor Cursor;
-							Cursor.SetPosition(vec2(std::min(m_Width + DX - TextRender()->TextWidth(8.0f, pName) - 1.0f, m_Width + DX - ScoreWidthMax - ImageSize - 2 * Split - PosSize), StartY + (t + 1) * 20.0f - 2.0f));
-							Cursor.m_FontSize = 8.0f;
+							Cursor.SetPosition(vec2(std::min(Right - TextRender()->TextWidth(8.0f * S, pName) - 1.0f, Right - ScoreWidthMax - ImageSize - 2 * Split - PosSize), StartY + (t + 1) * 20.0f * S - 2.0f * S));
+							Cursor.m_FontSize = 8.0f * S;
 							TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_OptionalNameTextContainerIndex, &Cursor, pName);
 						}
 
 						if(m_aScoreInfo[t].m_OptionalNameTextContainerIndex.Valid())
 						{
-							ColorRGBA TColor(1.f, 1.f, 1.f, 1.f);
+							ColorRGBA TColor = TextColor;
 							ColorRGBA TOutlineColor(0.f, 0.f, 0.f, 0.3f);
 							TextRender()->RenderTextContainer(m_aScoreInfo[t].m_OptionalNameTextContainerIndex, TColor, TOutlineColor);
 						}
@@ -516,7 +529,7 @@ void CHud::RenderScoreHud()
 						const CAnimState *pIdleState = CAnimState::GetIdle();
 						vec2 OffsetToMid;
 						CRenderTools::GetRenderTeeOffsetToRenderedTee(pIdleState, &TeeInfo, OffsetToMid);
-						vec2 TeeRenderPos(m_Width + DX - ScoreWidthMax - TeeInfo.m_Size / 2 - Split, StartY + (t * 20) + ScoreSingleBoxHeight / 2.0f + OffsetToMid.y);
+						vec2 TeeRenderPos(Right - ScoreWidthMax - TeeInfo.m_Size / 2 - Split, StartY + t * 20.0f * S + ScoreSingleBoxHeight / 2.0f + OffsetToMid.y * S);
 
 						RenderTools()->RenderTee(pIdleState, &TeeInfo, EMOTE_NORMAL, vec2(1.0f, 0.0f), TeeRenderPos);
 					}
@@ -534,21 +547,22 @@ void CHud::RenderScoreHud()
 					str_copy(m_aScoreInfo[t].m_aRankText, aBuf);
 
 					CTextCursor Cursor;
-					Cursor.SetPosition(vec2(m_Width - ScoreWidthMax - ImageSize - Split - PosSize, StartY + t * 20 + (18.f - 10.f) / 2.f));
-					Cursor.m_FontSize = 10.0f;
+					Cursor.SetPosition(vec2(Right - ScoreWidthMax - ImageSize - Split - PosSize, StartY + t * 20.0f * S + (18.f - 10.f) / 2.f * S));
+					Cursor.m_FontSize = 10.0f * S;
 					TextRender()->RecreateTextContainer(m_aScoreInfo[t].m_TextRankContainerIndex, &Cursor, aBuf);
 				}
 				if(m_aScoreInfo[t].m_TextRankContainerIndex.Valid())
 				{
-					ColorRGBA TColor(1.f, 1.f, 1.f, 1.f);
+					ColorRGBA TColor = TextColor;
 					ColorRGBA TOutlineColor(0.f, 0.f, 0.f, 0.3f);
 					TextRender()->RenderTextContainer(m_aScoreInfo[t].m_TextRankContainerIndex, TColor, TOutlineColor);
 				}
 
-				StartY += 8.0f;
+				StartY += 8.0f * S;
 			}
 		}
 	}
+	PublishHudRect(EFeXHudElement::SCORE_HUD, Right - PublishWidth, Top, PublishWidth, 56.0f * S);
 }
 
 void CHud::RenderWarmupTimer()
@@ -1002,7 +1016,14 @@ void CHud::RenderAmmoHealthAndArmor(const CNetObj_Character *pCharacter)
 	// whole cluster scales about that origin and then moves by the offset.
 	const float TX = (5.0f + L.m_OffsetX) / S - 5.0f;
 	const float TY = (5.0f + L.m_OffsetY) / S - 5.0f;
-	PublishHudRect(EFeXHudElement::HEALTH_ARMOR_AMMO, 5.0f + L.m_OffsetX, 5.0f + L.m_OffsetY, 124.0f * S, 24.0f * S);
+	// The cluster is ten 12-unit cells wide. Its height depends on which rows
+	// are enabled: health and armor share the first 24 units, ammo sits below.
+	const bool HealthArmor = GameClient()->m_GameInfo.m_HudHealthArmor;
+	const bool Ammo = GameClient()->m_GameInfo.m_HudAmmo;
+	float ClusterHeight = HealthArmor ? 24.0f : 0.0f;
+	if(Ammo)
+		ClusterHeight = (HealthArmor ? 36.0f : 12.0f);
+	PublishHudRect(EFeXHudElement::HEALTH_ARMOR_AMMO, 5.0f + L.m_OffsetX, 5.0f + L.m_OffsetY, 120.0f * S, std::max(12.0f, ClusterHeight) * S);
 
 	bool IsSixupGameSkin = GameClient()->m_GameSkin.IsSixup();
 	int QuadOffsetSixup = (IsSixupGameSkin ? 10 : 0);

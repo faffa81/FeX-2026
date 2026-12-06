@@ -20,6 +20,11 @@ MACRO_CONFIG_INT(FexRpcShowTime, fex_rpc_show_time, 1, 0, 1, CFGFLAG_CLIENT | CF
 // and only offers an update when they differ.
 MACRO_CONFIG_STR(FexUpdaterRepo, fex_updater_repo, 64, "faffa81/FeX-2026", CFGFLAG_CLIENT | CFGFLAG_SAVE, "GitHub repository (owner/name) the updater reads releases from")
 
+// Build watermark. The release version and build number are baked in at compile
+// time, so this only decides whether the small bottom-of-screen label is shown.
+// It is not tied to the HUD editor: it stays visible in menus and on any server.
+MACRO_CONFIG_INT(FexVersionWatermark, fex_version_watermark, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the FeX version and build number at the bottom of the screen")
+
 // ClickGUI. The panel itself is not saved open: it always starts closed so a
 // crash inside the overlay can never lock the player out of the game.
 MACRO_CONFIG_INT(FexClickGui, fex_clickgui, 0, 0, 1, CFGFLAG_CLIENT, "Show the FeX ClickGUI overlay (right shift)")

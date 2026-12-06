@@ -240,7 +240,9 @@ int CClient::SendMsgActive(CMsgPacker *pMsg, int Flags)
 void CClient::SendTClientInfo(int Conn)
 {
 	CMsgPacker Msg(NETMSG_IAMTATER, true);
-	Msg.AddString(FEX_VERSION " built on " __DATE__ ", " __TIME__);
+	// The version string the server sees now carries the build number too, so a
+	// specific FeX binary can be told apart from every other build of a release.
+	Msg.AddString(FEX_VERSION_FULL " built on " __DATE__ ", " __TIME__);
 	SendMsg(Conn, &Msg, MSGFLAG_VITAL);
 }
 

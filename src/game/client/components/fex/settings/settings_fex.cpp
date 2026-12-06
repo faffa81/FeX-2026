@@ -390,6 +390,18 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 		}
 	}
 
+	{
+		CUIRect Row;
+		Right.HSplitTop(22.0f, &Row, &Right);
+		Right.HSplitTop(3.0f, nullptr, &Right);
+		static CButtonContainer s_VersionWatermarkToggle;
+		if(s_ScrollRegion.AddRect(Row))
+		{
+			if(DoFeXToggle(Ui(), &s_VersionWatermarkToggle, Row, Localize("Show version and build"), &g_Config.m_FexVersionWatermark))
+				g_Config.m_FexVersionWatermark = g_Config.m_FexVersionWatermark ? 0 : 1;
+		}
+	}
+
 	Right.HSplitTop(8.0f, nullptr, &Right);
 	FeXSection(Ui(), &Right, Theme, Localize("SHORTCUTS"), s_ScrollRegion);
 
@@ -813,7 +825,7 @@ void CMenus::RenderSettingsFeXInfo(CUIRect MainView)
 	FeXSection(Ui(), &Left, Theme, Localize("ABOUT FEX"), s_ScrollRegion);
 
 	char aVersion[96];
-	str_format(aVersion, sizeof(aVersion), "%s %s", CLIENT_NAME, CLIENT_RELEASE_VERSION);
+	str_format(aVersion, sizeof(aVersion), "%s %s", CLIENT_NAME, FEX_VERSION_FULL);
 	{
 		CUIRect Title;
 		Left.HSplitTop(34.0f, &Title, &Left);
@@ -995,6 +1007,7 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 	static CScrollRegion s_Scroll;
 	static int s_Selected = 0;
 	static int s_EditIndex = -1;
+	static char s_aError[192] = "";
 	static CButtonContainer s_aRows[CPasswords::MAX_ENTRIES];
 	static CButtonContainer s_aLogin, s_aRegister, s_aLoginOnly, s_aRemove, s_aCopy, s_aGenerate, s_aAdd;
 
@@ -1039,7 +1052,12 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 			CUIRect Label = Row;
 			Label.x += 6.0f;
 			Label.w -= 10.0f;
-			Ui()->DoLabel(&Label, vEntries[i].m_aLabel, 8.5f, TEXTALIGN_ML, Props);
+			char aRowLabel[CPasswords::MAX_SERVER + 16];
+			if(vEntries[i].m_aLabel[0])
+				str_copy(aRowLabel, vEntries[i].m_aLabel);
+			else
+				str_format(aRowLabel, sizeof(aRowLabel), Localize("%s (auto)"), vEntries[i].m_aServer);
+			Ui()->DoLabel(&Label, aRowLabel, 8.5f, TEXTALIGN_ML, Props);
 			if(Ui()->DoButtonLogic(&s_aRows[i], 0, &Row, BUTTONFLAG_LEFT))
 			{
 				s_Selected = i;
@@ -1078,15 +1096,18 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 			Detail.HSplitTop(6.0f, nullptr, &Detail);
 			Detail.HSplitTop(22.0f, &Row2, &Detail);
 
-			char aBuf[CPasswords::MAX_NAME + CPasswords::MAX_PASSWORD + 48];
-			str_format(aBuf, sizeof(aBuf), "%s  (%s)", Entry.m_aName, Entry.m_aLabel);
+			char aBuf[CPasswords::MAX_NAME + CPasswords::MAX_PASSWORD + CPasswords::MAX_SERVER + 48];
+			if(Entry.m_aLabel[0])
+				str_format(aBuf, sizeof(aBuf), "%s  (%s)", Entry.m_aName, Entry.m_aLabel);
+			else
+				str_format(aBuf, sizeof(aBuf), "%s  (%s)", Entry.m_aName, Entry.m_aServer);
 			SLabelProperties Props;
 			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
 			Props.m_MaxWidth = Name.w;
 			Props.m_EnableWidthCheck = false;
 			Props.m_EllipsisAtEnd = true;
 			Ui()->DoLabel(&Name, aBuf, 10.0f, TEXTALIGN_ML, Props);
-			Ui()->DoLabel(&Label, Localize("The password is only sent when you press one of the buttons."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f), Label.w));
+			Ui()->DoLabel(&Label, Entry.m_aLabel[0] ? Localize("Saved for this account. Pick a button to send it.") : Localize("Auto-login entry for this server: it signs in when you join again."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f), Label.w));
 			str_format(aBuf, sizeof(aBuf), Localize("password: %s"), Entry.m_aPassword);
 			Ui()->DoLabel(&Pass, aBuf, 8.5f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.68f), Pass.w));
 
@@ -1144,7 +1165,7 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 			Ui()->DoLabel(&Caption, pCaption, 6.5f, TEXTALIGN_ML, Props);
 			Ui()->DoEditBox(pInput, &Edit, 8.0f);
 		};
-		Column(LabelCol, Localize("LABEL (SERVER)"), &s_Label);
+		Column(LabelCol, Localize("LABEL (OPTIONAL)"), &s_Label);
 		Column(NameCol, Localize("PLAYER NAME"), &s_Name);
 		Column(PassCol, Localize("PASSWORD"), &s_Password);
 
@@ -1158,15 +1179,19 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 		const bool Saving = s_EditIndex >= 0 && s_EditIndex < (int)GameClient()->m_Passwords.Entries().size();
 		if(FeXEditorButton(Ui(), &s_aAdd, Add, Saving ? Localize("Save changes") : Localize("Add login"), true))
 		{
-			const bool Saved = Saving ? GameClient()->m_Passwords.Update(s_EditIndex, s_Label.GetString(), s_Name.GetString(), s_Password.GetString()) : GameClient()->m_Passwords.Add(s_Label.GetString(), s_Name.GetString(), s_Password.GetString());
+			const char *pServer = Saving && s_EditIndex < (int)GameClient()->m_Passwords.Entries().size() ? GameClient()->m_Passwords.Entries()[s_EditIndex].m_aServer : nullptr;
+			const bool Saved = Saving ? GameClient()->m_Passwords.Update(s_EditIndex, s_Label.GetString(), s_Name.GetString(), s_Password.GetString(), pServer) : GameClient()->m_Passwords.Add(s_Label.GetString(), s_Name.GetString(), s_Password.GetString());
 			if(Saved)
 			{
+				s_aError[0] = '\0';
 				s_Selected = Saving ? s_EditIndex : (int)GameClient()->m_Passwords.Entries().size() - 1;
 				s_EditIndex = -1;
 				s_Label.Clear();
 				s_Name.Clear();
 				s_Password.Clear();
 			}
+			else
+				str_copy(s_aError, Localize("Could not save: fill in the name and password, use a unique label, and join the server first if the label is empty."));
 		}
 		if(FeXEditorButton(Ui(), &s_aGenerate, Generate, Localize("Generate"), false))
 		{
@@ -1174,14 +1199,16 @@ void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
 			CPasswords::SuggestPassword(aSuggested, sizeof(aSuggested));
 			s_Password.Set(aSuggested);
 		}
-		if(Saving)
+		if(s_aError[0])
+			Ui()->DoLabel(&Note, s_aError, 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 0.65f, 0.65f, 0.85f), Note.w));
+		else if(Saving)
 		{
-			char aNote[128];
-			str_format(aNote, sizeof(aNote), Localize("Editing %s. Pick another row or save below."), s_Label.GetString());
+			char aNote[192];
+			str_format(aNote, sizeof(aNote), Localize("Editing %s. Pick another row or save below."), s_Label.GetString()[0] ? s_Label.GetString() : Localize("an auto-login entry"));
 			Ui()->DoLabel(&Note, aNote, 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f), Note.w));
 		}
 		else
-			Ui()->DoLabel(&Note, Localize("Click a row to edit it. Empty, duplicate and over-long entries are rejected."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
+			Ui()->DoLabel(&Note, Localize("Leave the label empty to remember this server and log in automatically next time."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
 	}
 }
 

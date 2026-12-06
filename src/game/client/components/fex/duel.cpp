@@ -192,7 +192,7 @@ void CDuel::OnUpdate()
 	// connection dropped still plays its animation out.
 	m_OpenAnim.SetTarget(m_PanelOpen ? 1.0f : 0.0f);
 	m_OpenAnim.Update(std::clamp(Client()->FrameTimeAverage(), 0.001f, 0.1f));
-	if(CAnimations::Off())
+	if(!CAnimations::Enabled() || CAnimations::Off() || CAnimations::ReducedMotion())
 		m_OpenAnim.Snap(m_PanelOpen ? 1.0f : 0.0f);
 
 	if(Client()->State() != IClient::STATE_ONLINE)

@@ -28,8 +28,17 @@ extern const char *GIT_SHORTREV_HASH;
 #error "FEX_VERSION is not defined; configure with CMake so cmake/FeXVersion.cmake supplies it"
 #endif
 
+// The build number is bumped only when the maintainer asks for a new build, so
+// every shipped binary of the same release has a distinct, traceable number.
+#ifndef FEX_BUILD_NUMBER
+#error "FEX_BUILD_NUMBER is not defined; configure with CMake so cmake/FeXVersion.cmake supplies it"
+#endif
+#define FEX_BUILD_NUMBER_STR STRINGIFY(FEX_BUILD_NUMBER)
+#define FEX_VERSION_FULL FEX_VERSION " build " FEX_BUILD_NUMBER_STR
+
 // custom
 #define CLIENT_NAME "FeX"
 #define CLIENT_RELEASE_VERSION FEX_VERSION
+#define CLIENT_BUILD_NUMBER FEX_BUILD_NUMBER
 
 #endif

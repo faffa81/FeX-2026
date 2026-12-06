@@ -49,12 +49,13 @@ project(FeX VERSION ${FEX_VERSION_MAJOR}.${FEX_VERSION_MINOR}.${FEX_VERSION_PATC
 # version.h keeps a fallback for builds that do not use CMake. CMake always
 # compiles the version from the VERSION file, so it stays the single source of truth.
 add_compile_definitions(FEX_VERSION="${FEX_VERSION}")
+add_compile_definitions(FEX_BUILD_NUMBER=${FEX_BUILD_NUMBER})
 
 set(DATA_VERSION_FILE "${CMAKE_BINARY_DIR}/data/data_version.txt")
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/data")
 
 file(WRITE "${DATA_VERSION_FILE}" "DDNet ${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}\n")
-file(APPEND "${DATA_VERSION_FILE}" "FeX ${FEX_VERSION}\n")
+file(APPEND "${DATA_VERSION_FILE}" "FeX ${FEX_VERSION} build ${FEX_BUILD_NUMBER}\n")
 
 # </FeX>
 
