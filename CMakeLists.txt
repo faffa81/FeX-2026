@@ -2789,6 +2789,7 @@ if(CLIENT)
     components/fex/clickgui/fex_clickgui.h
     components/fex/clickgui/fex_modules.cpp
     components/fex/clickgui/fex_modules.h
+    components/fex/ui/fex_color.h
     components/fex/ui/fex_ui.cpp
     components/fex/ui/fex_ui.h
     components/fex/fastinput/fex_fastinput.cpp
@@ -2886,6 +2887,7 @@ if(CLIENT)
     components/fex/passwords.h
     components/fex/quickactions.cpp
     components/fex/quickactions.h
+    components/fex/quickactions_plan.h
     components/tclient/custom_communities.cpp
     components/tclient/custom_communities.h
     components/tclient/data_version.h
