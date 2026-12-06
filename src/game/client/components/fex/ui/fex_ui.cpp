@@ -200,8 +200,8 @@ SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
 	Params.m_SliderMinSize = 9.0f;
 	Params.m_ScrollbarBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
 	Params.m_RailBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
-	// The FeX track is a hairline that goes from an unlit top to a glowing red
-	// bottom, with a white dot as the handle.
+	// The FeX track is a hairline with a white dot as the handle, and it reads
+	// the wheel and the pointer itself instead of the scroll hotkey hand-off.
 	Params.m_DirectInput = true;
 	// Lit at the top and fading down to the handle; the part below the handle is
 	// drawn unlit.
