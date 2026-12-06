@@ -237,19 +237,8 @@ int CClient::SendMsgActive(CMsgPacker *pMsg, int Flags)
 	return SendMsg(g_Config.m_ClDummy, pMsg, Flags);
 }
 
-void CClient::SendTClientInfo(int Conn)
-{
-	CMsgPacker Msg(NETMSG_IAMTATER, true);
-	// The version string the server sees now carries the build number too, so a
-	// specific FeX binary can be told apart from every other build of a release.
-	Msg.AddString(FEX_VERSION_FULL " built on " __DATE__ ", " __TIME__);
-	SendMsg(Conn, &Msg, MSGFLAG_VITAL);
-}
-
 void CClient::SendInfo(int Conn)
 {
-	SendTClientInfo(Conn);
-
 	CMsgPacker MsgVer(NETMSG_CLIENTVER, true);
 	MsgVer.AddRaw(&m_ConnectionId, sizeof(m_ConnectionId));
 	MsgVer.AddInt(GameClient()->DDNetVersion());
