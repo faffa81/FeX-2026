@@ -377,8 +377,9 @@ void CScrollRegion::DoSlider()
 		}
 	}
 
+	// The offset itself is derived in Begin() from the position, so the index
+	// page and the FeX bar share one writer for it.
 	m_ScrollPos = std::clamp(m_ScrollPos, 0.0f, MaxScroll());
-	m_ContentScrollOffset = -m_ScrollPos;
 
 	const float Rounding = m_Params.m_ScrollHorizontal ? Slider.h / 2.0f : Slider.w / 2.0f;
 	ColorRGBA SliderColor = m_Params.SliderColor(Ui()->CheckActiveItem(pId), Ui()->HotItem() == pId);
@@ -428,7 +429,7 @@ void CScrollRegion::DoFeXSlider()
 	{
 		m_Dragging = false;
 	}
-	else if(Overflows && Travel > 0.0f && (m_Dragging || OverBar))
+	else if(Overflows && Travel > 0.0f && (m_Dragging || (OverBar && Ui()->MouseButtonClicked(0))))
 	{
 		const float Mouse = Horizontal ? Ui()->MouseX() : Ui()->MouseY();
 		const float Fraction = std::clamp((Mouse - RailStart - DotSize * 0.5f) / Travel, 0.0f, 1.0f);

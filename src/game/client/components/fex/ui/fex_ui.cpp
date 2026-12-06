@@ -185,7 +185,7 @@ SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
 	// one after another, so a cursor clamped to the visible height would squash
 	// every row that does not fit: the list would report no overflow, the rail
 	// could never move and every card after the first would be cut off.
-	constexpr float CONTENT_LAYOUT_HEIGHT = 10000.0f;
+	constexpr float CONTENT_LAYOUT_HEIGHT = 2000.0f;
 
 	CUIRect Native = Area;
 	CScrollRegionParams Params;
