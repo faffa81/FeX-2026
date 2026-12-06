@@ -40,24 +40,15 @@ static void NormalizeVersion(const char *pTag, char *pBuf, int BufSize)
  * hands the tag to the updater. The tag is what tells us whether this build is
  * behind, and which release folder the files live in.
  */
-class CUpdaterVersionTask : public IHttpRequest::IProgressCallback
+class CUpdaterVersionTask
 {
 	CUpdater *m_pUpdater;
 	std::shared_ptr<IHttpRequest> m_pHttpRequest;
-
-protected:
-	void OnProgress() override {}
-	void OnCompletion(EHttpState State) override;
 
 public:
 	CUpdaterVersionTask(CUpdater *pUpdater);
 	std::shared_ptr<IHttpRequest> HttpRequest() { return m_pHttpRequest; }
 };
-
-void CUpdaterVersionTask::OnCompletion(EHttpState State)
-{
-	m_pUpdater->OnVersionResponse(State);
-}
 
 CUpdaterVersionTask::CUpdaterVersionTask(CUpdater *pUpdater) :
 	m_pUpdater(pUpdater)
@@ -71,7 +62,6 @@ CUpdaterVersionTask::CUpdaterVersionTask(CUpdater *pUpdater) :
 	// transport failure. Keep the status code so it can be handled quietly.
 	m_pHttpRequest->FailOnErrorStatus(false);
 	m_pHttpRequest->Timeout(CTimeout{4000, 0, 500, 5});
-	m_pHttpRequest->SetProgressCallback(this);
 }
 
 class CUpdaterFetchTask : public IHttpRequest::IProgressCallback
@@ -296,6 +286,12 @@ bool CUpdater::MoveFile(const char *pFile)
 
 void CUpdater::Update()
 {
+	// The HTTP result is only readable once the request has marked itself done,
+	// so the version response is handled here on the main thread instead of from
+	// the HTTP completion callback.
+	if(m_pVersionTask && m_pVersionTask->HttpRequest()->Done())
+		OnVersionResponse(m_pVersionTask->HttpRequest()->State());
+
 	switch(GetCurrentState())
 	{
 	case IUpdater::GOT_MANIFEST:
