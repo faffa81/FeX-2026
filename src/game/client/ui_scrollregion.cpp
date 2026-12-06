@@ -563,4 +563,5 @@ void CScrollRegion::DrawRail(const CUIRect &Rail, float Split)
 		}
 	}
 
+	pGraphics->QuadsEnd();
 }
