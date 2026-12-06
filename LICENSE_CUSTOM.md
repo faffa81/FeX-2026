@@ -44,22 +44,26 @@ New files created for FeX carry this line at the top of the file:
 // Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
 ```
 
-Every file with that line is FeX-original and licensed under the zlib/libpng license above.
-That is, at the time of writing:
+Files that carry the line are FeX code: either created for FeX, or an upstream file that FeX
+changed. `src/game/client/ui_scrollregion.h` and `src/game/client/ui_scrollregion.cpp` are upstream
+files that carry it only as a modification mark, so their copyright stays with their authors and
+they are not listed below.
+
+Every FeX-created file, at the time of writing:
 
 | Area | Files |
 | --- | --- |
-| ClickGUI | `src/game/client/components/fex/clickgui/fex_clickgui.h`, `fex_clickgui.cpp`, `fex_modules.h`, `fex_modules.cpp` |
-| 1v1 panel | `src/game/client/components/fex/duel.h`, `duel.cpp` |
-| Fast input | `src/game/client/components/fex/fastinput/fex_fastinput.h`, `fex_fastinput.cpp` |
+| ClickGUI | `src/game/client/components/fex/clickgui/fex_clickgui.h`, `src/game/client/components/fex/clickgui/fex_clickgui.cpp`, `src/game/client/components/fex/clickgui/fex_modules.h`, `src/game/client/components/fex/clickgui/fex_modules.cpp` |
+| 1v1 panel | `src/game/client/components/fex/duel.h`, `src/game/client/components/fex/duel.cpp` |
+| Fast input | `src/game/client/components/fex/fastinput/fex_fastinput.h`, `src/game/client/components/fex/fastinput/fex_fastinput.cpp` |
 | FeX settings page | `src/game/client/components/fex/settings/settings_fex.cpp` |
-| Quick actions | `src/game/client/components/tclient/quickactions.h`, `quickactions.cpp`, `quickactions_plan.h` |
-| Saved logins | `src/game/client/components/tclient/passwords.h`, `passwords.cpp` |
-| FeX UI layer | `src/game/client/components/fex/ui/fex_ui.h`, `fex_ui.cpp` |
-| Glass theme | `src/game/client/ui_theme.h`, `ui_theme.cpp` |
-| Widgets | `src/game/client/ui_widgets.h`, `ui_widgets.cpp` |
-| Motion kit | `src/game/client/ui_anim.h`, `ui_anim.cpp`, `ui_anim_draw.h`, `ui_anim_draw.cpp`, `ui_anim_tokens.h` |
-| Toasts | `src/game/client/ui_toast.h`, `ui_toast.cpp` |
+| Quick actions | `src/game/client/components/tclient/quickactions.h`, `src/game/client/components/tclient/quickactions.cpp`, `src/game/client/components/tclient/quickactions_plan.h` |
+| Saved logins | `src/game/client/components/tclient/passwords.h`, `src/game/client/components/tclient/passwords.cpp` |
+| FeX UI layer | `src/game/client/components/fex/ui/fex_ui.h`, `src/game/client/components/fex/ui/fex_ui.cpp` |
+| Glass theme | `src/game/client/ui_theme.h`, `src/game/client/ui_theme.cpp` |
+| Widgets | `src/game/client/ui_widgets.h`, `src/game/client/ui_widgets.cpp` |
+| Motion kit | `src/game/client/ui_anim.h`, `src/game/client/ui_anim.cpp`, `src/game/client/ui_anim_draw.h`, `src/game/client/ui_anim_draw.cpp`, `src/game/client/ui_anim_tokens.h` |
+| Toasts | `src/game/client/ui_toast.h`, `src/game/client/ui_toast.cpp` |
 | Discord presence | `src/engine/client/discord_presence.cpp` |
 | FeX config variables | `src/engine/shared/config_variables_fex.h` |
 | Versioning | `cmake/FeXVersion.cmake` |
