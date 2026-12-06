@@ -3911,6 +3911,7 @@ set(CPACK_SOURCE_FILES
   # tidy-alphabetical-start
   AGENTS.md
   CMakeLists.txt
+  LICENSE_CUSTOM.md
   README.md
   ROADMAP.md
   VERSION
@@ -3981,7 +3982,10 @@ else()
 endif()
 list(APPEND CPACK_DIRS ${COPY_DIRS})
 set(CPACK_FILES
+  # Every license the release needs, next to the binaries.
   license.txt
+  LICENSE_CUSTOM.md
+  README.md
   steam_appid.txt
   ${COPY_FILES}
 )
