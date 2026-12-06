@@ -24,12 +24,10 @@ struct CScrollRegionParams
 	// a list that does not scroll yet does not jump sideways once it does.
 	bool m_ReserveScrollbarSpace;
 	// FeX track: a hairline that fades from its dark top to a lit red bottom,
-	// with a dot marking the scroll position instead of a proportional grip.
-	bool m_GradientRail;
-	bool m_DotSlider;
-	// FeX bars read the wheel and the mouse directly instead of relying on the
-	// scroll hotkey hand-off, which an overlay that draws after the menu never
-	// reliably receives.
+	// with a dot marking the scroll position instead of a proportional grip. The
+	// bar reads the wheel and the mouse directly instead of relying on the scroll
+	// hotkey hand-off, which an overlay that draws after the menu never reliably
+	// receives.
 	bool m_DirectInput;
 	ColorRGBA m_RailColorTop;
 	ColorRGBA m_RailColorBottom;
@@ -50,8 +48,6 @@ struct CScrollRegionParams
 		m_SliderColorGrabbed = ColorRGBA(0.9f, 0.9f, 0.9f, 1.0f);
 		m_ForceShowScrollbar = false;
 		m_ReserveScrollbarSpace = false;
-		m_GradientRail = false;
-		m_DotSlider = false;
 		m_DirectInput = false;
 		m_RailColorTop = ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f);
 		m_RailColorBottom = ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f);

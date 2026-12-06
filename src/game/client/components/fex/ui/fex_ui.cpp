@@ -202,8 +202,6 @@ SFeXRect CFeXUi::BeginScroll(const SFeXRect &Area, float ScrollUnit)
 	Params.m_RailBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
 	// The FeX track is a hairline that goes from an unlit top to a glowing red
 	// bottom, with a white dot as the handle.
-	Params.m_GradientRail = true;
-	Params.m_DotSlider = true;
 	Params.m_DirectInput = true;
 	// Lit at the top and fading down to the handle; the part below the handle is
 	// drawn unlit.
