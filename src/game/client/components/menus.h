@@ -1,5 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
 #ifndef GAME_CLIENT_COMPONENTS_MENUS_H
 #define GAME_CLIENT_COMPONENTS_MENUS_H
 
@@ -917,6 +918,8 @@ private:
 	void RenderSettingsFeX(CUIRect MainView);
 	void RenderSettingsFeXTheme(CUIRect MainView);
 	void RenderSettingsFeXInfo(CUIRect MainView);
+	void RenderSettingsFeXPasswords(CUIRect MainView);
+	void RenderSettingsFeXQuickActions(CUIRect MainView);
 	void RenderTeeCute(const CAnimState *pAnim, const CTeeRenderInfo *pInfo, int Emote, vec2 Dir, vec2 Pos, bool CuteEyes, float Alpha = 1.0f);
 
 	// TClient

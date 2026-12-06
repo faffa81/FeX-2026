@@ -11,6 +11,7 @@
 #include <engine/shared/config.h>
 
 #include <game/client/gameclient.h>
+#include <game/client/ui_anim.h>
 #include <game/localization.h>
 
 #include <algorithm>
@@ -187,6 +188,13 @@ void CDuel::Resolve()
 
 void CDuel::OnUpdate()
 {
+	// The open/close spring runs in every state so a panel closed while the
+	// connection dropped still plays its animation out.
+	m_OpenAnim.SetTarget(m_PanelOpen ? 1.0f : 0.0f);
+	m_OpenAnim.Update(std::clamp(Client()->FrameTimeAverage(), 0.001f, 0.1f));
+	if(CAnimations::Off())
+		m_OpenAnim.Snap(m_PanelOpen ? 1.0f : 0.0f);
+
 	if(Client()->State() != IClient::STATE_ONLINE)
 		return;
 
@@ -308,6 +316,12 @@ void CDuel::ClosePanel()
 	// would swallow chat and console input, so release it here.
 	CloseNameInput();
 	m_PanelOpen = false;
+	m_OpenAnim.SetTarget(0.0f);
+}
+
+bool CDuel::IsPanelAnimating() const
+{
+	return !m_PanelOpen && m_OpenAnim.Value() > 0.002f;
 }
 
 bool CDuel::OnInput(const IInput::CEvent &Event)
@@ -427,21 +441,21 @@ bool CDuel::DoButton(CUi *pUi, const void *pId, const CUIRect &Rect, const char 
 	if(Hovered)
 		Fill = ColorRGBA(std::min(1.0f, Fill.r + 0.10f), std::min(1.0f, Fill.g + 0.10f), std::min(1.0f, Fill.b + 0.10f), std::min(1.0f, Fill.a + 0.06f));
 
-	Rect.Draw(Fill, IGraphics::CORNER_ALL, 5.0f);
-	DrawText(pUi, Rect, pLabel, 8.0f, TEXTALIGN_MC, Accent_ || Danger ? 0.98f : 0.80f);
+	Rect.Draw(Fill.WithMultipliedAlpha(m_PanelAlpha), IGraphics::CORNER_ALL, 5.0f);
+	DrawText(pUi, Rect, pLabel, 8.0f, TEXTALIGN_MC, (Accent_ || Danger ? 0.98f : 0.80f) * m_PanelAlpha);
 	return pUi->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
 }
 
 bool CDuel::DoToggle(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pLabel, bool Value)
 {
 	const bool Hovered = pUi->HotItem() == pId;
-	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, Hovered ? 0.09f : 0.05f), IGraphics::CORNER_ALL, 5.0f);
+	Rect.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, (Hovered ? 0.09f : 0.05f) * m_PanelAlpha), IGraphics::CORNER_ALL, 5.0f);
 
 	CUIRect Label = Rect, Track;
 	Label.VSplitRight(34.0f, &Label, &Track);
 	CenterRect(Track, 30.0f, 14.0f);
-	pUi->RenderFeXToggle(Track, Value ? 1.0f : 0.0f, Hovered ? 1.0f : 0.0f, 1.0f);
-	DrawText(pUi, Label, pLabel, 7.5f, TEXTALIGN_ML, 0.72f);
+	pUi->RenderFeXToggle(Track, Value ? 1.0f : 0.0f, Hovered ? 1.0f : 0.0f, m_PanelAlpha);
+	DrawText(pUi, Label, pLabel, 7.5f, TEXTALIGN_ML, 0.72f * m_PanelAlpha);
 	return pUi->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
 }
 
@@ -467,38 +481,43 @@ int CDuel::DoStepper(CUi *pUi, const void *pMinusId, const void *pPlusId, const 
 
 void CDuel::RenderPanel(CUi *pUi)
 {
-	if(!m_PanelOpen)
+	const float Open = m_OpenAnim.Value();
+	if(Open <= 0.002f)
 		return;
+	m_PanelAlpha = Open;
 
 	// The panel is drawn after the menu, which may have left another screen
 	// mapping behind. Map explicitly so it is always centred and sized in the
 	// same 600-high space as the ClickGUI.
 	pUi->MapScreen();
 	const CUIRect Screen = *pUi->Screen();
-	const float Width = 470.0f, Height = 262.0f;
-	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f, Width, Height};
+	// Scaling the panel scales every inner frame with it, because the whole
+	// layout is derived from this rect.
+	const float WidgetScale = 0.94f + 0.06f * Open;
+	const float Width = 470.0f * WidgetScale, Height = 300.0f * WidgetScale;
+	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f + (1.0f - Open) * 10.0f, Width, Height};
 
 	CUIRect Shadow = Panel;
 	Shadow.x -= 2.0f;
 	Shadow.y += 3.0f;
 	Shadow.w += 4.0f;
 	Shadow.h += 4.0f;
-	Shadow.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.35f), IGraphics::CORNER_ALL, 16.0f);
+	Shadow.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.35f * Open), IGraphics::CORNER_ALL, 16.0f);
 
-	pUi->RenderFeXGlass(Panel, 14.0f, EUiGlassSurface::PANEL);
+	pUi->RenderFeXGlass(Panel, 14.0f, EUiGlassSurface::PANEL, false, -1, Open);
 
 	// Same red gradient recipe as the ClickGUI: a lit red top half, a deep red
 	// bottom half and one hairline, so both overlays read as one family.
 	CUIRect Upper = Panel, Lower;
 	Upper.HSplitTop(Panel.h * 0.55f, &Upper, &Lower);
-	Upper.Draw(ColorRGBA(Accent().r, Accent().g, Accent().b, 0.15f), IGraphics::CORNER_T, 14.0f);
-	Lower.Draw(ColorRGBA(AccentDeep().r, AccentDeep().g, AccentDeep().b, 0.12f), IGraphics::CORNER_B, 14.0f);
+	Upper.Draw(ColorRGBA(Accent().r, Accent().g, Accent().b, 0.15f * Open), IGraphics::CORNER_T, 14.0f);
+	Lower.Draw(ColorRGBA(AccentDeep().r, AccentDeep().g, AccentDeep().b, 0.12f * Open), IGraphics::CORNER_B, 14.0f);
 
 	CUIRect Hairline = Panel;
 	Hairline.x += 14.0f;
 	Hairline.w -= 28.0f;
 	Hairline.h = 1.0f;
-	Hairline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.22f), IGraphics::CORNER_NONE, 0.0f);
+	Hairline.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.22f * Open), IGraphics::CORNER_NONE, 0.0f);
 
 	CUIRect Content = Panel;
 	Content.Margin(12.0f, &Content);
@@ -539,17 +558,19 @@ void CDuel::RenderPanel(CUi *pUi)
 		for(int Member = 0; Member < NUM_SLOTS; Member++)
 		{
 			CUIRect Row;
-			Left.HSplitTop(22.0f, &Row, &Left);
+			Left.HSplitTop(24.0f, &Row, &Left);
 			Left.HSplitTop(3.0f, nullptr, &Left);
-			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f), IGraphics::CORNER_ALL, 5.0f);
+			Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f * m_PanelAlpha), IGraphics::CORNER_ALL, 5.0f);
 
 			CUIRect RowInner = Row;
-			RowInner.HMargin(6.0f, &RowInner);
+			RowInner.HMargin(5.0f, &RowInner);
 			CUIRect Label, Edit, Pick;
 			RowInner.VSplitLeft(72.0f, &Label, &RowInner);
-			RowInner.VSplitRight(34.0f, &Edit, &Pick);
-			Edit.w -= 4.0f;
-			Pick.Margin(2.0f, &Pick);
+			// A fixed gap keeps the pick button clear of the name field at every
+			// window size; the old width left the two pills touching.
+			RowInner.VSplitRight(44.0f, &Edit, &Pick);
+			Edit.w -= 6.0f;
+			Pick.HMargin(1.0f, &Pick);
 
 			DrawText(pUi, Label, MemberLabel(Member), 7.0f, TEXTALIGN_ML, 0.58f);
 			m_aNameInputs[Member].SetBuffer(MemberName(Member), MemberNameSize(Member));
@@ -565,19 +586,45 @@ void CDuel::RenderPanel(CUi *pUi)
 		DrawText(pUi, Hint, Localize("Pick a player for the selected name"), 7.0f, TEXTALIGN_ML, 0.40f);
 		Left.HSplitTop(2.0f, nullptr, &Left);
 
-		int Rows = 0;
-		char aBuf[160];
-		for(int ClientId = 0; ClientId < MAX_CLIENTS && Rows < 4; ClientId++)
+		// The picker is its own scroll area. Every player on the server is listed,
+		// not just the first four, and the rows can never spill over the panel.
+		CUIRect Area = Left;
+		Area.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.16f * m_PanelAlpha), IGraphics::CORNER_ALL, 5.0f);
+		Area.Margin(3.0f, &Area);
+
+		int aPlayers[MAX_CLIENTS];
+		int NumPlayers = 0;
+		for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
 		{
 			const CGameClient::CClientData &Client = GameClient()->m_aClients[ClientId];
-			if(!Client.m_Active || Client.m_Spec || Client.m_aName[0] == '\0')
-				continue;
+			if(Client.m_Active && !Client.m_Spec && Client.m_aName[0] != '\0')
+				aPlayers[NumPlayers++] = ClientId;
+		}
 
+		CScrollRegionParams Params;
+		Params.m_ScrollUnit = 44.0f;
+		Params.m_DirectInput = true;
+		Params.m_RailBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+		Params.m_RailColorTop = ColorRGBA(Accent().r, Accent().g, Accent().b, 0.90f);
+		Params.m_RailColorBottom = ColorRGBA(AccentDeep().r, AccentDeep().g, AccentDeep().b, 0.55f);
+		Params.m_SliderColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.90f);
+		Params.m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+		Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+		m_PlayerScroll.Begin(&Area, &Params);
+		Area.h = std::max(Area.h, NumPlayers * 20.0f);
+
+		char aBuf[160];
+		for(int RowIndex = 0; RowIndex < NumPlayers; RowIndex++)
+		{
+			const int ClientId = aPlayers[RowIndex];
+			const CGameClient::CClientData &Client = GameClient()->m_aClients[ClientId];
 			CUIRect Row;
-			Left.HSplitTop(16.0f, &Row, &Left);
-			Left.HSplitTop(2.0f, nullptr, &Left);
+			Area.HSplitTop(18.0f, &Row, &Area);
+			Area.HSplitTop(2.0f, nullptr, &Area);
+			if(!m_PlayerScroll.AddRect(Row))
+				continue;
 			str_format(aBuf, sizeof(aBuf), "%s   (team %d)", Client.m_aName, GameClient()->m_Teams.Team(ClientId));
-			if(DoButton(pUi, &m_aPlayerButtons[Rows], Row, aBuf, str_comp(MemberName(m_SelectedMember), Client.m_aName) == 0))
+			if(DoButton(pUi, &m_aPlayerButtons[ClientId], Row, aBuf, str_comp(MemberName(m_SelectedMember), Client.m_aName) == 0))
 			{
 				char *pTarget = MemberName(m_SelectedMember);
 				if(str_comp(pTarget, Client.m_aName) == 0)
@@ -587,14 +634,14 @@ void CDuel::RenderPanel(CUi *pUi)
 				m_Armed = false;
 				m_DownSince = -1.0;
 			}
-			Rows++;
 		}
-		if(Rows == 0)
+		if(NumPlayers == 0)
 		{
 			CUIRect Row;
-			Left.HSplitTop(16.0f, &Row, &Left);
+			Area.HSplitTop(16.0f, &Row, &Area);
 			DrawText(pUi, Row, Localize("No players on this server"), 7.0f, TEXTALIGN_ML, 0.35f);
 		}
+		m_PlayerScroll.End();
 	}
 
 	// ---------------------------------------------------------------- match

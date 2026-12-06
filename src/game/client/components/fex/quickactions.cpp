@@ -313,6 +313,23 @@ void CQuickActions::ConEnd(IConsole::IResult *pResult, void *pUserData)
 	pThis->m_vActions.push_back(pThis->m_BuildAction);
 }
 
+bool CQuickActions::AddAction(const char *pLabel, const char *pLine)
+{
+	if(pLabel[0] == '\0' || pLine[0] == '\0')
+		return false;
+	if(FindAction(pLabel) >= 0 || (int)m_vActions.size() >= MAX_ACTIONS)
+		return false;
+	SAction Action;
+	str_copy(Action.m_aLabel, pLabel);
+	str_copy(Action.m_aColor, "00C8FF");
+	Action.m_CooldownMs = g_Config.m_FexQaCooldownMs;
+	SStep Step;
+	str_copy(Step.m_aLine, pLine);
+	Action.m_vSteps.push_back(Step);
+	m_vActions.push_back(Action);
+	return true;
+}
+
 void CQuickActions::ConOneLiner(IConsole::IResult *pResult, void *pUserData)
 {
 	auto *pThis = static_cast<CQuickActions *>(pUserData);

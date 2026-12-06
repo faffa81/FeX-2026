@@ -9,6 +9,8 @@
 #include <game/client/component.h>
 #include <game/client/lineinput.h>
 #include <game/client/ui.h>
+#include <game/client/ui_anim.h>
+#include <game/client/ui_scrollregion.h>
 
 /**
  * FeX 1v1.
@@ -51,6 +53,8 @@ public:
 	bool OnInput(const IInput::CEvent &Event) override;
 
 	bool IsPanelOpen() const { return m_PanelOpen; }
+	/** Still drawing the close animation after the panel was dismissed. */
+	bool IsPanelAnimating() const;
 	bool IsRunning() const;
 	void OpenPanel();
 	void TogglePanel();
@@ -102,8 +106,14 @@ private:
 
 	CLineInput m_aNameInputs[NUM_SLOTS];
 
+	/** Grows the panel from 94% and shrinks it again on close. */
+	CSpring m_OpenAnim;
+	CScrollRegion m_PlayerScroll;
+	/** Multiplier for the button chrome while the panel animates. */
+	float m_PanelAlpha = 1.0f;
+
 	CButtonContainer m_aMemberButtons[NUM_SLOTS];
-	CButtonContainer m_aPlayerButtons[8];
+	CButtonContainer m_aPlayerButtons[MAX_CLIENTS];
 	CButtonContainer m_MinusButton;
 	CButtonContainer m_PlusButton;
 	CButtonContainer m_DelayMinusButton;

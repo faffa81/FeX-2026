@@ -1,5 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
 #include "hud.h"
 
 #include "binds.h"
@@ -2066,6 +2067,10 @@ void CHud::OnNewSnapshot()
 
 void CHud::OnRender()
 {
+	// Every registered rectangle belongs to one frame: the editor only outlines
+	// elements that were actually drawn in this one, never a stale position.
+	GameClient()->m_HudEditor.BeginFrame();
+
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
 

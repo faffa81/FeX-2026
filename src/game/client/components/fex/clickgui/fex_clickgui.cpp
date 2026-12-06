@@ -280,13 +280,18 @@ bool CFeXClickGui::ConsumeOpenHudEditorRequest()
 	return Requested;
 }
 
-void CFeXClickGui::RenderPasswords(CUi *pUi, CGameClient *pGameClient)
+void CFeXClickGui::RenderPasswords(CUi *pUi, CGameClient *pGameClient, float Reveal)
 {
+	if(Reveal <= 0.001f)
+		return;
 	CGameClient *const pGame = pGameClient;
 	pUi->MapScreen();
 	const CUIRect Screen = *pUi->Screen();
-	const float Width = 470.0f, Height = 330.0f;
-	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f, Width, Height};
+	// Same scale-from-centre as the panel behind it, so the page grows out of
+	// the ClickGUI instead of being pasted on at full size.
+	const float WidgetScale = 0.94f + 0.06f * Reveal;
+	const float Width = 500.0f * WidgetScale, Height = 412.0f * WidgetScale;
+	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f + (1.0f - Reveal) * 10.0f, Width, Height};
 
 	// Scrim: eats clicks and dims the module list behind the manager.
 	CUIRect Scrim = Screen;
@@ -319,15 +324,37 @@ void CFeXClickGui::RenderPasswords(CUi *pUi, CGameClient *pGameClient)
 	const std::vector<CPasswords::SEntry> &vEntries = pGame->m_Passwords.Entries();
 	m_PasswordSelected = std::clamp(m_PasswordSelected, 0, std::max(0, (int)vEntries.size() - 1));
 
+	// The form for a new entry sits under the list, so adding a login never
+	// means leaving the game or typing the console syntax by hand.
+	CUIRect Form = Body;
+	Body.h = std::max(40.0f, Body.h - 88.0f);
+	Form.y = Body.y + Body.h + 8.0f;
+	Form.h = 80.0f;
+
 	CUIRect List, Detail;
-	Body.VSplitLeft(200.0f, &List, &Detail);
-	Detail.VSplitLeft(8.0f, nullptr, &Detail);
+	Body.VSplitLeft(206.0f, &List, &Detail);
+	Detail.VSplitLeft(10.0f, nullptr, &Detail);
+
+	CUIRect ListView = List;
+	ListView.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 6.0f);
+	ListView.Margin(4.0f, &ListView);
+	CScrollRegionParams ListParams;
+	ListParams.m_ScrollUnit = 44.0f;
+	ListParams.m_DirectInput = true;
+	ListParams.m_RailBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+	ListParams.m_RailColorTop = ColorRGBA(Red().r, Red().g, Red().b, 0.90f);
+	ListParams.m_RailColorBottom = ColorRGBA(RedDeep().r, RedDeep().g, RedDeep().b, 0.55f);
+	ListParams.m_SliderColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.90f);
+	m_PasswordScroll.Begin(&ListView, &ListParams);
+	ListView.h = std::max(ListView.h, (float)vEntries.size() * 21.0f);
 
 	for(int i = 0; i < (int)vEntries.size() && i < CPasswords::MAX_ENTRIES; i++)
 	{
 		CUIRect Row;
-		List.HSplitTop(19.0f, &Row, &List);
-		List.HSplitTop(2.0f, nullptr, &List);
+		ListView.HSplitTop(19.0f, &Row, &ListView);
+		ListView.HSplitTop(2.0f, nullptr, &ListView);
+		if(!m_PasswordScroll.AddRect(Row))
+			continue;
 		if(i == m_PasswordSelected)
 			Row.Draw(ColorRGBA(Red().r, Red().g, Red().b, 0.28f), IGraphics::CORNER_ALL, 4.0f);
 		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, i == m_PasswordSelected ? 1.0f : 0.70f));
@@ -338,10 +365,11 @@ void CFeXClickGui::RenderPasswords(CUi *pUi, CGameClient *pGameClient)
 	if(vEntries.empty())
 	{
 		CUIRect Empty;
-		List.HSplitTop(40.0f, &Empty, &List);
+		ListView.HSplitTop(40.0f, &Empty, &ListView);
 		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f));
-		pUi->DoLabel(&Empty, Localize("No saved logins yet. Add one on the FeX settings page."), 8.0f, TEXTALIGN_TL, Props);
+		pUi->DoLabel(&Empty, Localize("No saved logins yet. Add one below."), 8.0f, TEXTALIGN_TL, Props);
 	}
+	m_PasswordScroll.End();
 
 	if(!vEntries.empty())
 	{
@@ -395,10 +423,80 @@ void CFeXClickGui::RenderPasswords(CUi *pUi, CGameClient *pGameClient)
 			pGame->m_Passwords.Remove(m_PasswordSelected);
 	}
 
-	CUIRect Hint;
-	Panel.HSplitTop(Panel.h - 18.0f, nullptr, &Hint);
-	Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f));
-	pUi->DoLabel(&Hint, Localize("Stored on this computer only. /password_add adds entries."), 7.0f, TEXTALIGN_MC, Props);
+	// ------------------------------------------------------------ new entry
+	{
+		static const CFeXInputColorFunction s_InputColor;
+		CUIRect Title, Fields, Actions;
+		Form.HSplitTop(11.0f, &Title, &Form);
+		Form.HSplitTop(3.0f, nullptr, &Form);
+		Form.HSplitTop(20.0f, &Fields, &Form);
+		Form.HSplitTop(5.0f, nullptr, &Form);
+		Form.HSplitTop(20.0f, &Actions, &Form);
+
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.48f));
+		pUi->DoLabel(&Title, Localize("New entry"), 7.0f, TEXTALIGN_ML, Props);
+
+		const float FieldWidth = (Fields.w - 12.0f) / 3.0f;
+		CUIRect LabelField, NameField, PasswordField;
+		Fields.VSplitLeft(FieldWidth, &LabelField, &Fields);
+		Fields.VSplitLeft(6.0f, nullptr, &Fields);
+		Fields.VSplitLeft(FieldWidth, &NameField, &Fields);
+		Fields.VSplitLeft(6.0f, nullptr, &Fields);
+		Fields.VSplitLeft(FieldWidth, &PasswordField, &Fields);
+
+		// Placeholders are drawn under the edit boxes so an empty field still
+		// says what it is for.
+		auto Field = [&](CUIRect &Rect, CLineInput *pInput, const char *pPlaceholder) {
+			pUi->DoEditBox(pInput, &Rect, 8.0f, IGraphics::CORNER_ALL, {}, &s_InputColor);
+			if(pInput->GetString()[0] == '\0')
+			{
+				CUIRect Copy = Rect;
+				Copy.x += 5.0f;
+				Copy.w -= 10.0f;
+				SLabelProperties PlaceholderProps;
+				PlaceholderProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.28f));
+				PlaceholderProps.m_EnableWidthCheck = false;
+				pUi->DoLabel(&Copy, pPlaceholder, 8.0f, TEXTALIGN_ML, PlaceholderProps);
+			}
+		};
+		Field(LabelField, &m_NewLabel, Localize("Label, e.g. ddnet.org"));
+		Field(NameField, &m_NewName, Localize("Player name"));
+		Field(PasswordField, &m_NewPassword, Localize("Password"));
+
+		CUIRect Add, Suggest;
+		Actions.VSplitLeft(70.0f, &Add, &Actions);
+		Actions.VSplitLeft(6.0f, nullptr, &Actions);
+		Actions.VSplitLeft(70.0f, &Suggest, &Actions);
+
+		Add.Draw(ColorRGBA(Red().r, Red().g, Red().b, pUi->HotItem() == &m_NewAddButton ? 0.84f : 0.66f), IGraphics::CORNER_ALL, 4.0f);
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.96f));
+		pUi->DoLabel(&Add, Localize("Add"), 8.0f, TEXTALIGN_MC, Props);
+		if(pUi->DoButtonLogic(&m_NewAddButton, 0, &Add, BUTTONFLAG_LEFT))
+		{
+			if(pGame->m_Passwords.Add(m_NewLabel.GetString(), m_NewName.GetString(), m_NewPassword.GetString()))
+			{
+				m_PasswordSelected = (int)pGame->m_Passwords.Entries().size() - 1;
+				m_NewLabel.Clear();
+				m_NewName.Clear();
+				m_NewPassword.Clear();
+			}
+		}
+
+		Suggest.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, pUi->HotItem() == &m_NewSuggestButton ? 0.14f : 0.07f), IGraphics::CORNER_ALL, 4.0f);
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f));
+		pUi->DoLabel(&Suggest, Localize("Generate"), 8.0f, TEXTALIGN_MC, Props);
+		if(pUi->DoButtonLogic(&m_NewSuggestButton, 0, &Suggest, BUTTONFLAG_LEFT))
+		{
+			char aSuggested[CPasswords::MAX_PASSWORD];
+			CPasswords::SuggestPassword(aSuggested, sizeof(aSuggested));
+			m_NewPassword.Set(aSuggested);
+		}
+
+		CUIRect Hint;
+		Panel.HSplitTop(Panel.h - 18.0f, nullptr, &Hint);
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f));
+		pUi->DoLabel(&Hint, Localize("Stored on this computer only. /password_add also works."), 7.0f, TEXTALIGN_MC, Props);
+	}
 }
 
 void CFeXClickGui::DoCategoryRail(CFeXUi &Ui, const SFeXRect &Rail, float Alpha)
@@ -488,11 +586,15 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 		return Changed;
 	}
 
-	if(Setting.m_Type == EFeXSettingType::ACTION)
+			if(Setting.m_Type == EFeXSettingType::ACTION)
 	{
 		const bool Hovered = Ui.HotItem() == pId;
-		Ui.Fill(Row, ColorRGBA(Red().r, Red().g, Red().b, (Hovered ? 0.62f : 0.42f)), 6.0f);
-		Ui.Text(Row, Localize(Setting.m_pLabel), TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f), 9.0f, TEXTALIGN_MC, Row.w, true));
+		// The secret entry stays visible once found, but it only does anything
+		// inside a match: in the main menu it is a labelled dead button.
+		const bool Locked = Setting.m_Action == EFeXAction::CELEBRATE && !m_CelebrateAvailable;
+		const char *pLabel = Locked ? Localize("In game only") : Localize(Setting.m_pLabel);
+		Ui.Fill(Row, ColorRGBA(Red().r, Red().g, Red().b, (Hovered ? 0.62f : 0.42f) * (Locked ? 0.35f : 1.0f)), 6.0f);
+		Ui.Text(Row, pLabel, TextStyle(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f * (Locked ? 0.45f : 1.0f)), 9.0f, TEXTALIGN_MC, Row.w, true));
 		if(m_Open && Ui.Button(pId, Row))
 		{
 			if(Setting.m_Action == EFeXAction::OPEN_DUEL)
@@ -501,7 +603,7 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 				m_OpenHudEditorRequested = true;
 			else if(Setting.m_Action == EFeXAction::OPEN_PASSWORDS)
 				m_ShowPasswords = !m_ShowPasswords;
-			else if(Setting.m_Action == EFeXAction::CELEBRATE)
+			else if(Setting.m_Action == EFeXAction::CELEBRATE && m_CelebrateAvailable)
 				m_CelebrateRequested = true;
 			Changed = true;
 		}
@@ -659,6 +761,8 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 	if(Reveal <= 0.001f)
 		return;
 
+	m_CelebrateAvailable = pGameClient != nullptr && pGameClient->Client()->State() == IClient::STATE_ONLINE;
+
 	if(!m_Initialised)
 	{
 		for(int i = 0; i < FeXModules::Count(); i++)
@@ -681,6 +785,12 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 	float PanelHeight = std::clamp(Screen.h * PANEL_HEIGHT_RATIO, PANEL_MIN_HEIGHT, PANEL_MAX_HEIGHT);
 	PanelWidth = std::min(PanelWidth, Screen.w - 2.0f * PANEL_MARGIN);
 	PanelHeight = std::min(PanelHeight, Screen.h - 2.0f * PANEL_MARGIN);
+	// The frame grows into place: every inner rect is computed from the panel,
+	// so the header, rail and cards open together instead of appearing at full
+	// size behind a fading backdrop.
+	const float PanelScale = 0.94f + 0.06f * Reveal;
+	PanelWidth *= PanelScale;
+	PanelHeight *= PanelScale;
 	const SFeXRect Panel(
 		Screen.x + (Screen.w - PanelWidth) * 0.5f,
 		Screen.y + (Screen.h - PanelHeight) * 0.5f + (1.0f - Reveal) * 8.0f,
@@ -750,9 +860,10 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 	SFeXRect Menu(0.0f, 0.0f, 0.0f, 0.0f);
 	if(MenuReveal > 0.001f)
 	{
-		const float MenuX = std::clamp(MenuBox.x + MenuBox.w - MENU_WIDTH, Panel.x + 10.0f, Panel.x + Panel.w - MENU_WIDTH - 10.0f);
+		const float MenuWidth = MENU_WIDTH * (0.90f + 0.10f * MenuReveal);
+		const float MenuX = std::clamp(MenuBox.x + MenuBox.w - MenuWidth, Panel.x + 10.0f, Panel.x + Panel.w - MenuWidth - 10.0f);
 		const float MenuY = std::min(MenuBox.y + MenuBox.h + 6.0f, Panel.y + Panel.h - MenuFullHeight - 10.0f);
-		Menu = SFeXRect(MenuX, MenuY, MENU_WIDTH, MenuFullHeight);
+		Menu = SFeXRect(MenuX, MenuY, MenuWidth, MenuFullHeight);
 	}
 
 	// Hit-tested before the content so a row wins a click against the card under
@@ -912,6 +1023,7 @@ void CFeXClickGui::Render(CUi *pUi, const SFeXRect &Screen, IClient *pClient, CG
 		Close();
 	}
 
-	if(m_ShowPasswords)
-		RenderPasswords(pUi, pGameClient);
+	const float PasswordReveal = OpenAmount(&m_PasswordCloseButton, m_ShowPasswords);
+	if(m_ShowPasswords || PasswordReveal > 0.001f)
+		RenderPasswords(pUi, pGameClient, PasswordReveal);
 }

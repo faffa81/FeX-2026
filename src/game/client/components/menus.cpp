@@ -1,5 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
 
 #include "menus.h"
 
@@ -190,17 +191,24 @@ int CMenus::DoButton_MenuTab(CButtonContainer *pButtonContainer, const char *pTe
 	}
 
 	// Thin tab language: no filled rectangles in the top bar. The icon or label
-	// carries the state and a short, growing underline anchors the active page.
-	if(Checked || HoverValue > 0.01f)
+	// carries the state and a short underline anchors the active page. Both the
+	// hover growth and the selection growth are eased, so pressing a tab no
+	// longer snaps the line to its full width in one frame.
+	CAnimator &TabAnimator = CAnimations::Animator(pButtonContainer);
+	TabAnimator.Select(Checked);
+	const bool Instant = CAnimations::ReducedMotion() || CAnimations::Off();
+	const float SelectedValue = Instant ? (Checked ? 1.0f : 0.0f) : TabAnimator.SelectValue();
+	const float Strength = std::max(HoverValue, SelectedValue);
+	if(Strength > 0.005f)
 	{
 		CUIRect Line;
 		Line.h = 2.0f;
-		Line.w = Rect.w * (Checked ? 0.72f : 0.22f + 0.30f * HoverValue);
+		Line.w = Rect.w * (0.22f + 0.50f * Strength);
 		Line.x = Rect.x + (Rect.w - Line.w) * 0.5f;
 		Line.y = Rect.y + Rect.h - Line.h;
 		ColorRGBA Accent = pActiveColor != nullptr ? *pActiveColor : CUiTheme::Accent();
 		Accent.a = 1.0f;
-		Line.Draw(Accent.WithAlpha(Checked ? 0.92f : 0.22f + 0.25f * HoverValue), IGraphics::CORNER_ALL, 1.0f);
+		Line.Draw(Accent.WithAlpha(0.22f + 0.70f * Strength), IGraphics::CORNER_ALL, 1.0f);
 	}
 
 	Ui()->RenderFeXButtonShine(Rect, 6.0f, pButtonContainer, MouseInside);
@@ -2381,7 +2389,7 @@ bool CMenus::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
 {
 	// While the ClickGUI or a FeX panel is open in game it needs the mouse
 	// movement for its own cursor and hit-testing, not for aiming.
-	if(!m_MenuActive && !IsClickGuiOpen() && !GameClient()->m_Duel.IsPanelOpen())
+	if(!m_MenuActive && !IsClickGuiOpen() && !GameClient()->m_Duel.IsPanelOpen() && !GameClient()->m_HudEditor.IsPanelOpen())
 		return false;
 
 	Ui()->ConvertMouseMove(&x, &y, CursorType);
@@ -2400,7 +2408,7 @@ bool CMenus::OnInput(const IInput::CEvent &Event)
 	// Escape key is always handled to activate/deactivate menu. While the FeX
 	// ClickGUI is open it owns every event, so a click on a module cannot also
 	// fire a weapon or start a movement bind behind the panel.
-	if((Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE) || IsActive() || IsClickGuiOpen() || GameClient()->m_Duel.IsPanelOpen())
+	if((Event.m_Flags & IInput::FLAG_PRESS && Event.m_Key == KEY_ESCAPE) || IsActive() || IsClickGuiOpen() || GameClient()->m_Duel.IsPanelOpen() || GameClient()->m_HudEditor.IsPanelOpen())
 	{
 		Ui()->OnInput(Event);
 		return true;
@@ -2489,6 +2497,7 @@ void CMenus::OnRender()
 	if(GameClient()->m_Duel.IsPanelOpen() && IsActive())
 		GameClient()->m_Duel.ClosePanel();
 	const bool DuelOpen = GameClient()->m_Duel.IsPanelOpen();
+	const bool DuelVisible = DuelOpen || GameClient()->m_Duel.IsPanelAnimating();
 
 	// Opening the panel in game takes the mouse away from the aim, where it has
 	// no visible position. Start it in the middle so the cursor is always seen.
@@ -2500,12 +2509,15 @@ void CMenus::OnRender()
 
 	// Keep drawing the overlay until its close animation has settled, even
 	// though it is no longer open for input.
+	// The editor's close animation still draws over the game, so it counts as
+	// visible until its spring settles even though it no longer takes input.
 	const bool HudEditorOpen = GameClient()->m_HudEditor.IsPanelOpen();
-	const bool ClickGuiVisible = ClickGuiOpen || m_ClickGui.IsAnimating() || HudEditorOpen;
+	const bool HudEditorVisible = HudEditorOpen || GameClient()->m_HudEditor.IsPanelAnimating();
+	const bool ClickGuiVisible = ClickGuiOpen || m_ClickGui.IsAnimating() || HudEditorVisible;
 
 	const bool WasActive = IsActive();
 
-	if(!WasActive && !ClickGuiVisible && !DuelOpen)
+	if(!WasActive && !ClickGuiVisible && !DuelVisible)
 	{
 		// The hotkey is consumed here, so the close branch below cannot see the
 		// same press and close the menu again in the frame it opened. Only the
@@ -2539,7 +2551,7 @@ void CMenus::OnRender()
 	if(ClickGuiVisible)
 		m_ClickGui.Render(Ui(), SFeXRect(*Ui()->Screen()), Client(), GameClient());
 
-	if(DuelOpen)
+	if(DuelVisible)
 		GameClient()->m_Duel.RenderPanel(Ui());
 
 	if(m_ClickGui.ConsumeOpenHudEditorRequest())
@@ -2547,7 +2559,7 @@ void CMenus::OnRender()
 		m_ClickGui.Close();
 		GameClient()->m_HudEditor.OpenPanel();
 	}
-	if(GameClient()->m_HudEditor.IsPanelOpen())
+	if(HudEditorVisible)
 		GameClient()->m_HudEditor.RenderPanel(Ui());
 
 	if(m_ClickGui.ConsumeOpenSettingsRequest())
@@ -2568,7 +2580,7 @@ void CMenus::OnRender()
 	{
 		if(IsActive() && !ClickGuiOpen)
 			Ui()->RenderBackButton();
-		if((ClickGuiOpen || DuelOpen) && g_Config.m_FexCursor != 0)
+		if((ClickGuiOpen || DuelOpen || HudEditorOpen) && g_Config.m_FexCursor != 0)
 			FeXDrawCursor(Ui());
 		else
 			RenderTools()->RenderCursor(Ui()->MousePos(), 24.0f);

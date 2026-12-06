@@ -53,7 +53,7 @@ private:
 	void DoModule(CFeXUi &Ui, SFeXRect &Content, const SFeXModule &Module, int ModuleIndex, float Alpha);
 	void DoCategoryRail(CFeXUi &Ui, const SFeXRect &Rail, float Alpha);
 	/** The password manager page, drawn over the module list. */
-	void RenderPasswords(CUi *pUi, CGameClient *pGameClient);
+	void RenderPasswords(CUi *pUi, CGameClient *pGameClient, float Reveal);
 
 	bool m_Open = false;
 	bool m_Initialised = false;
@@ -63,6 +63,8 @@ private:
 	bool m_OpenHudEditorRequested = false;
 	bool m_ShowPasswords = false;
 	bool m_CelebrateRequested = false;
+	/** The secret module only reacts while connected to a server. */
+	bool m_CelebrateAvailable = false;
 	int m_PasswordSelected = 0;
 	int m_SelectedCategory = (int)EFeXCategory::GAMEPLAY;
 	int m_LastCategory = -1;
@@ -71,6 +73,12 @@ private:
 
 	CLineInputBuffered<48> m_Search;
 	CFeXUi m_Ui;
+
+	// The "new entry" form of the password manager.
+	CLineInputBuffered<64> m_NewLabel;
+	CLineInputBuffered<64> m_NewName;
+	CLineInputBuffered<128> m_NewPassword;
+	CScrollRegion m_PasswordScroll;
 
 	// Stable ids. CButtonContainer only needs a unique address, so these arrays
 	// give every category, module header and setting row an identity that
@@ -87,6 +95,8 @@ private:
 	CButtonContainer m_PasswordCloseButton;
 	CButtonContainer m_aPasswordRows[64];
 	CButtonContainer m_aPasswordActions[4];
+	CButtonContainer m_NewAddButton;
+	CButtonContainer m_NewSuggestButton;
 };
 
 #endif

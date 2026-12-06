@@ -38,6 +38,7 @@ namespace
 		"Vote",
 		"Game paused",
 		"Sudden death",
+		"Chat",
 	};
 	static_assert(std::size(s_apElementNames) == (int)EFeXHudElement::NUM, "one name per HUD element");
 
@@ -75,6 +76,12 @@ namespace
 		Bottom.Draw(Color, IGraphics::CORNER_NONE, 0.0f);
 		Left.Draw(Color, IGraphics::CORNER_NONE, 0.0f);
 		Right.Draw(Color, IGraphics::CORNER_NONE, 0.0f);
+	}
+
+	/** UI units per HUD unit: the HUD is 300 units high, the UI is Screen.h. */
+	float HudToUi(const CUIRect &Screen)
+	{
+		return Screen.h / 300.0f;
 	}
 } // namespace
 
@@ -171,6 +178,7 @@ void CHudEditor::ClosePanel()
 {
 	m_PanelOpen = false;
 	m_DragMode = 0;
+	m_OpenAnim.SetTarget(0.0f);
 }
 
 void CHudEditor::TogglePanel()
@@ -179,6 +187,11 @@ void CHudEditor::TogglePanel()
 		ClosePanel();
 	else
 		OpenPanel();
+}
+
+void CHudEditor::BeginFrame()
+{
+	m_Frame++;
 }
 
 void CHudEditor::ConLayout(IConsole::IResult *pResult, void *pUserData)
@@ -360,6 +373,7 @@ void CHudEditor::RegisterRect(EFeXHudElement Element, float x, float y, float w,
 		return;
 	m_aRects[Index] = CUIRect{x, y, w, h};
 	m_aHasRect[Index] = true;
+	m_aRectFrame[Index] = m_Frame;
 }
 
 CUIRect CHudEditor::Rect(EFeXHudElement Element) const
@@ -407,168 +421,97 @@ void CHudEditor::DoStepper(CUi *pUi, const void *pMinusId, const void *pPlusId, 
 		*pValue = Max;
 }
 
-void CHudEditor::RenderPanel(CUi *pUi)
+void CHudEditor::DrawLiveOverlay(CUi *pUi, const CUIRect &Screen, const CUIRect &Panel, float Alpha)
 {
-	const float Open = m_OpenAnim.Value();
-	if(Open <= 0.001f || !m_PanelOpen)
-		return;
-
-	pUi->MapScreen();
-	const CUIRect Screen = *pUi->Screen();
-	const float Width = 780.0f, Height = 470.0f;
-	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f + (1.0f - Open) * 18.0f, Width, Height};
-
-	CUIRect Shadow = Panel;
-	Shadow.x -= 2.0f;
-	Shadow.y += 3.0f;
-	Shadow.w += 4.0f;
-	Shadow.h += 4.0f;
-	Shadow.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.35f), IGraphics::CORNER_ALL, 16.0f);
-
-	pUi->RenderFeXGlass(Panel, 14.0f, EUiGlassSurface::PANEL);
-
-	CUIRect Upper = Panel, Lower;
-	Upper.HSplitTop(Panel.h * 0.55f, &Upper, &Lower);
-	Upper.Draw(ColorRGBA(0.95f, 0.17f, 0.20f, 0.13f), IGraphics::CORNER_T, 14.0f);
-	Lower.Draw(ColorRGBA(0.45f, 0.04f, 0.08f, 0.10f), IGraphics::CORNER_B, 14.0f);
-
-	CUIRect Content = Panel;
-	Content.Margin(12.0f, &Content);
-
-	CUIRect Header, Body;
-	Content.HSplitTop(24.0f, &Header, &Body);
-	Body.HSplitTop(6.0f, nullptr, &Body);
-
-	{
-		CUIRect Mark, Title, Hint, Close;
-		Header.VSplitLeft(20.0f, &Mark, &Header);
-		Header.VSplitLeft(7.0f, nullptr, &Header);
-		Header.VSplitRight(20.0f, &Title, &Close);
-		Header.VSplitRight(230.0f, &Title, &Hint);
-		CenterIn(Mark, 20.0f, 20.0f);
-		Mark.Draw(ColorRGBA(0.95f, 0.17f, 0.20f, 0.92f), IGraphics::CORNER_ALL, 6.0f);
-		PanelText(pUi, Mark, "H", 11.0f, TEXTALIGN_MC, 1.0f);
-		PanelText(pUi, Title, Localize("HUD editor"), 11.0f, TEXTALIGN_ML, 0.95f);
-		PanelText(pUi, Hint, Localize("Drag to move, corner to resize"), 7.0f, TEXTALIGN_MR, 0.45f);
-
-		CenterIn(Close, 18.0f, 18.0f);
-		const bool CloseHot = pUi->HotItem() == &m_CloseButton;
-		Close.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, CloseHot ? 0.14f : 0.06f), IGraphics::CORNER_ALL, 5.0f);
-		pUi->RenderFeXFontIcon(Close, FontIcon::XMARK, 8.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f));
-		if(pUi->DoButtonLogic(&m_CloseButton, 0, &Close, BUTTONFLAG_LEFT))
-			ClosePanel();
-	}
-
-	CUIRect Preview, Side;
-	Body.VSplitLeft(Body.w - 214.0f, &Preview, &Side);
-	Preview.VSplitRight(10.0f, &Preview, nullptr);
-	Preview.HSplitTop(Preview.w * 300.0f / std::max(100.0f, m_HudWidth), &Preview, nullptr);
-	if(Preview.h > Body.h - 34.0f)
-	{
-		Preview.h = Body.h - 34.0f;
-		Preview.w = Preview.h * m_HudWidth / 300.0f;
-	}
-
-	const float MapX = Preview.w / std::max(100.0f, m_HudWidth);
-	const float MapY = Preview.h / 300.0f;
-
-	// The canvas: a dark screen with a subtle top lit gradient and the grid.
-	Preview.Draw(ColorRGBA(0.03f, 0.035f, 0.045f, 0.86f), IGraphics::CORNER_ALL, 6.0f);
-	{
-		CUIRect Lit = Preview;
-		Lit.HSplitTop(Preview.h * 0.5f, &Lit, nullptr);
-		Lit.Draw(ColorRGBA(0.30f, 0.34f, 0.42f, 0.14f), IGraphics::CORNER_T, 6.0f);
-	}
-	if(g_Config.m_FeXHudEditorSnap)
-	{
-		const float Grid = std::max(1, g_Config.m_FeXHudEditorGrid);
-		const float Pulse = 0.10f + 0.12f * m_GridPulse.Value();
-		const ColorRGBA LineColor(1.0f, 1.0f, 1.0f, Pulse);
-		for(float x = 0.0f; x <= m_HudWidth + 0.01f; x += Grid)
-		{
-			CUIRect Line = {Preview.x + x * MapX, Preview.y, 1.0f, Preview.h};
-			Line.Draw(LineColor, IGraphics::CORNER_NONE, 0.0f);
-		}
-		for(float y = 0.0f; y <= 300.0f + 0.01f; y += Grid)
-		{
-			CUIRect Line = {Preview.x, Preview.y + y * MapY, Preview.w, 1.0f};
-			Line.Draw(LineColor, IGraphics::CORNER_NONE, 0.0f);
-		}
-	}
-	Outline(Preview, ColorRGBA(1.0f, 1.0f, 1.0f, 0.10f));
-
+	const float Scale = HudToUi(Screen);
 	const vec2 Mouse = pUi->MousePos();
 	const bool Pressed = pUi->MouseButtonClicked(0);
 	const bool Held = pUi->MouseButton(0) != 0;
+	const bool InPanel = Contains(Panel, Mouse);
 	m_HoverAny = false;
 
-	// The selected element's box is what a drag starts on; every other box is a
-	// click target that selects it.
+	auto BoxOf = [&](int Index) {
+		const CUIRect &Hud = m_aRects[Index];
+		return CUIRect{Screen.x + Hud.x * Scale, Screen.y + Hud.y * Scale, std::max(6.0f, Hud.w * Scale), std::max(6.0f, Hud.h * Scale)};
+	};
+
+	int Drawn = 0;
 	for(int i = 0; i < Count(); i++)
 	{
-		if(!m_aHasRect[i] || !m_aElements[i].m_Visible)
+		if(m_aRectFrame[i] != m_Frame || !m_aElements[i].m_Visible)
 			continue;
-		const CUIRect &HudRect = m_aRects[i];
-		CUIRect Box = {Preview.x + HudRect.x * MapX, Preview.y + HudRect.y * MapY, HudRect.w * MapX, HudRect.h * MapY};
-		Box.w = std::max(Box.w, 3.0f);
-		Box.h = std::max(Box.h, 3.0f);
+		Drawn++;
 
+		CUIRect Box = BoxOf(i);
 		const bool Selected = i == m_Selected;
-		const bool Hovered = Contains(Box, Mouse);
-		if(Hovered && Contains(Preview, Mouse))
+		const bool Hovered = !InPanel && Contains(Box, Mouse);
+		if(Hovered)
 			m_HoverAny = true;
 
 		const float Hover = m_aHover[i].Value();
 		const float Grab = m_aGrab[i].Value();
 		if(Selected || Hovered)
-		{
-			CUIRect Fill = Box;
-			Fill.Draw(ColorRGBA(0.95f, 0.17f, 0.20f, 0.08f + 0.12f * Hover + 0.06f * Grab), IGraphics::CORNER_ALL, 3.0f);
-		}
-		const float OutlineAlpha = Selected ? 0.85f : (Hovered ? 0.55f : 0.22f);
-		Outline(Box, ColorRGBA(0.98f, 0.35f, 0.38f, OutlineAlpha), Selected ? 1.5f : 1.0f);
+			Box.Draw(ColorRGBA(0.95f, 0.17f, 0.20f, (0.06f + 0.10f * Hover + 0.05f * Grab) * Alpha), IGraphics::CORNER_ALL, 4.0f);
+		Outline(Box, ColorRGBA(0.98f, 0.35f, 0.38f, (Selected ? 0.92f : Hovered ? 0.62f : 0.18f) * Alpha), Selected ? 1.5f : 1.0f);
 
 		if(Selected)
 		{
-			// Corner handle, gently pulsing while grabbed.
-			const float Size = 6.0f + 2.0f * Grab;
-			CUIRect Handle = {Box.x + Box.w - Size * 0.5f, Box.y + Box.h - Size * 0.5f, Size, Size};
-			Handle.Draw(ColorRGBA(1.0f, 0.55f, 0.55f, 0.95f), IGraphics::CORNER_ALL, 2.0f);
+			// Corner handle: the only place that resizes, so dragging the box
+			// itself always moves it.
+			const float HandleSize = 7.0f + 2.0f * Grab;
+			CUIRect Handle = {Box.x + Box.w - HandleSize * 0.5f, Box.y + Box.h - HandleSize * 0.5f, HandleSize, HandleSize};
+			Handle.Draw(ColorRGBA(1.0f, 0.66f, 0.66f, 0.98f * Alpha), IGraphics::CORNER_ALL, 2.0f);
 
-			if(Pressed && Held && Contains(Preview, Mouse))
+			if(Pressed && !InPanel)
 			{
-				const bool OnHandle = Mouse.x > Box.x + Box.w - 10.0f && Mouse.y > Box.y + Box.h - 10.0f;
-				m_DragMode = OnHandle ? 2 : 1;
-				m_DragStartMouse = Mouse;
-				m_DragStartOffsetX = m_aElements[i].m_OffsetX;
-				m_DragStartOffsetY = m_aElements[i].m_OffsetY;
-				m_DragStartScale = m_aElements[i].m_Scale;
+				const bool OnHandle = Mouse.x > Box.x + Box.w - 12.0f && Mouse.y > Box.y + Box.h - 12.0f;
+				if(Contains(Box, Mouse) || OnHandle)
+				{
+					m_DragMode = OnHandle ? 2 : 1;
+					m_DragStartMouse = Mouse;
+					m_DragStartOffsetX = m_aElements[i].m_OffsetX;
+					m_DragStartOffsetY = m_aElements[i].m_OffsetY;
+					m_DragStartScale = m_aElements[i].m_Scale;
+				}
 			}
 		}
-		else if(Pressed && Hovered && Contains(Preview, Mouse))
+		else if(Pressed && Hovered)
 		{
 			m_Selected = i;
 		}
+
+		if(Selected || Hovered)
+		{
+			char aLabel[96];
+			str_format(aLabel, sizeof(aLabel), "%s  %d%%", s_apElementNames[i], m_aElements[i].m_Scale);
+			CUIRect Label = {Box.x, Box.y > Screen.y + 12.0f ? Box.y - 11.0f : Box.y + 1.0f, std::max(100.0f, Box.w), 10.0f};
+			// A dark pill keeps the name readable over any map.
+			CUIRect Backing = Label;
+			Backing.w = std::min(Backing.w, 90.0f);
+			Backing.Draw(ColorRGBA(0.03f, 0.01f, 0.02f, 0.72f * Alpha), IGraphics::CORNER_ALL, 3.0f);
+			PanelText(pUi, Label, aLabel, 6.5f, TEXTALIGN_ML, 0.92f * Alpha);
+		}
 	}
 
-	// A press in the canvas that hits nothing clears the selection.
-	if(Pressed && Contains(Preview, Mouse) && !m_HoverAny)
+	if(Drawn == 0 && Alpha > 0.5f)
 	{
-		m_DragMode = 0;
+		CUIRect Hint = {Screen.x + 20.0f, Screen.y + 60.0f, Screen.w - 40.0f, 20.0f};
+		PanelText(pUi, Hint, Localize("Join a server to drag the live HUD. Visibility and size still work offline."), 8.0f, TEXTALIGN_MC, 0.45f);
 	}
 
-	if(m_DragMode != 0 && m_aHasRect[m_Selected])
+	if(m_DragMode != 0 && m_aRectFrame[m_Selected] == m_Frame)
 	{
 		const vec2 Delta = Mouse - m_DragStartMouse;
 		if(m_DragMode == 1)
 		{
-			m_aElements[m_Selected].m_OffsetX = std::clamp(SnapValue(m_DragStartOffsetX + Delta.x / MapX), -2000.0f, 2000.0f);
-			m_aElements[m_Selected].m_OffsetY = std::clamp(SnapValue(m_DragStartOffsetY + Delta.y / MapY), -2000.0f, 2000.0f);
+			m_aElements[m_Selected].m_OffsetX = std::clamp(SnapValue(m_DragStartOffsetX + Delta.x / Scale), -2000.0f, 2000.0f);
+			m_aElements[m_Selected].m_OffsetY = std::clamp(SnapValue(m_DragStartOffsetY + Delta.y / Scale), -2000.0f, 2000.0f);
 		}
 		else
 		{
-			const float StartWidth = std::max(4.0f, m_aRects[m_Selected].w * MapX);
-			const float Factor = std::clamp((Mouse.x - Preview.x - m_aRects[m_Selected].x * MapX) / StartWidth, 0.5f, 2.5f);
+			const CUIRect &Hud = m_aRects[m_Selected];
+			const float StartWidth = std::max(4.0f, Hud.w);
+			const float Factor = std::clamp(((Mouse.x - Screen.x) / Scale - Hud.x) / StartWidth, 0.5f, 2.5f);
 			m_aElements[m_Selected].m_Scale = std::clamp((int)std::lround(m_DragStartScale * Factor / 5.0f) * 5, 50, 250);
 		}
 		if(!Held)
@@ -582,25 +525,102 @@ void CHudEditor::RenderPanel(CUi *pUi)
 		m_DragMode = 0;
 		Save();
 	}
+}
 
-	// ------------------------------------------------------------ side list
+void CHudEditor::RenderPanel(CUi *pUi)
+{
+	const float Open = m_OpenAnim.Value();
+	if(Open <= 0.001f)
+		return;
+
+	pUi->MapScreen();
+	const CUIRect Screen = *pUi->Screen();
+	const float WidgetScale = 0.94f + 0.06f * Open;
+	const float Width = 470.0f * WidgetScale, Height = 400.0f * WidgetScale;
+	CUIRect Panel = {Screen.Center().x - Width / 2.0f, Screen.Center().y - Height / 2.0f + (1.0f - Open) * 12.0f, Width, Height};
+
+	// The real HUD first: the panel floats over it, and dragging happens on the
+	// elements themselves, so the editor shows the game and not a mock-up.
+	DrawLiveOverlay(pUi, Screen, Panel, Open);
+
+	CUIRect Shadow = Panel;
+	Shadow.x -= 2.0f;
+	Shadow.y += 3.0f;
+	Shadow.w += 4.0f;
+	Shadow.h += 4.0f;
+	Shadow.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.35f * Open), IGraphics::CORNER_ALL, 16.0f);
+
+	pUi->RenderFeXGlass(Panel, 14.0f, EUiGlassSurface::PANEL, false, -1, Open);
+
+	CUIRect Upper = Panel, Lower;
+	Upper.HSplitTop(Panel.h * 0.55f, &Upper, &Lower);
+	Upper.Draw(ColorRGBA(0.95f, 0.17f, 0.20f, 0.13f * Open), IGraphics::CORNER_T, 14.0f);
+	Lower.Draw(ColorRGBA(0.45f, 0.04f, 0.08f, 0.10f * Open), IGraphics::CORNER_B, 14.0f);
+
+	CUIRect Content = Panel;
+	Content.Margin(12.0f, &Content);
+
+	CUIRect Header, Body;
+	Content.HSplitTop(24.0f, &Header, &Body);
+	Body.HSplitTop(6.0f, nullptr, &Body);
+
 	{
-		CUIRect List = Side;
+		CUIRect Mark, Title, Hint, Close;
+		Header.VSplitLeft(20.0f, &Mark, &Header);
+		Header.VSplitLeft(7.0f, nullptr, &Header);
+		Header.VSplitRight(20.0f, &Title, &Close);
+		Header.VSplitRight(210.0f, &Title, &Hint);
+		CenterIn(Mark, 20.0f, 20.0f);
+		Mark.Draw(ColorRGBA(0.95f, 0.17f, 0.20f, 0.92f), IGraphics::CORNER_ALL, 6.0f);
+		PanelText(pUi, Mark, "H", 11.0f, TEXTALIGN_MC, 1.0f);
+		PanelText(pUi, Title, Localize("HUD editor"), 11.0f, TEXTALIGN_ML, 0.95f);
+		PanelText(pUi, Hint, Localize("Drag the real elements, corner to resize"), 6.5f, TEXTALIGN_MR, 0.45f);
+
+		CenterIn(Close, 18.0f, 18.0f);
+		const bool CloseHot = pUi->HotItem() == &m_CloseButton;
+		Close.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, CloseHot ? 0.14f : 0.06f), IGraphics::CORNER_ALL, 5.0f);
+		pUi->RenderFeXFontIcon(Close, FontIcon::XMARK, 8.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f));
+		if(pUi->DoButtonLogic(&m_CloseButton, 0, &Close, BUTTONFLAG_LEFT))
+			ClosePanel();
+	}
+
+	CUIRect List, Side;
+	Body.VSplitLeft(262.0f, &List, &Side);
+	Side.VSplitLeft(12.0f, nullptr, &Side);
+
+	// ------------------------------------------------------------- element list
+	{
 		CUIRect ListHeader;
 		List.HSplitTop(12.0f, &ListHeader, &List);
 		PanelText(pUi, ListHeader, Localize("ELEMENTS"), 6.5f, TEXTALIGN_ML, 0.42f);
+		List.HSplitTop(3.0f, nullptr, &List);
 
-		const float RowHeight = 17.0f;
+		CUIRect ListArea = List;
+		ListArea.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.20f), IGraphics::CORNER_ALL, 6.0f);
+		ListArea.Margin(4.0f, &ListArea);
+
+		CScrollRegionParams Params;
+		Params.m_ScrollUnit = 44.0f;
+		Params.m_DirectInput = true;
+		Params.m_RailBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+		Params.m_RailColorTop = ColorRGBA(0.95f, 0.16f, 0.22f, 0.90f);
+		Params.m_RailColorBottom = ColorRGBA(0.55f, 0.06f, 0.12f, 0.55f);
+		Params.m_SliderColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.90f);
+		m_ListScroll.Begin(&ListArea, &Params);
+		ListArea.h = std::max(ListArea.h, Count() * 21.0f);
+
+		const float RowHeight = 19.0f;
 		for(int i = 0; i < Count(); i++)
 		{
 			CUIRect Row;
-			List.HSplitTop(RowHeight, &Row, &List);
-			if(Row.y + Row.h > Side.y + Side.h - 78.0f)
-				break;
+			ListArea.HSplitTop(RowHeight, &Row, &ListArea);
+			ListArea.HSplitTop(2.0f, nullptr, &ListArea);
+			if(!m_ListScroll.AddRect(Row))
+				continue;
 			const bool Selected = i == m_Selected;
 			const bool Hovered = pUi->HotItem() == &m_aSelectButtons[i];
 			if(Selected)
-				Row.Draw(ColorRGBA(0.95f, 0.17f, 0.20f, 0.18f), IGraphics::CORNER_ALL, 3.0f);
+				Row.Draw(ColorRGBA(0.95f, 0.17f, 0.20f, 0.20f), IGraphics::CORNER_ALL, 3.0f);
 			else if(Hovered)
 				Row.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.05f), IGraphics::CORNER_ALL, 3.0f);
 
@@ -622,36 +642,46 @@ void CHudEditor::RenderPanel(CUi *pUi)
 			if(pUi->DoButtonLogic(&m_aSelectButtons[i], 0, &Name, BUTTONFLAG_LEFT))
 				m_Selected = i;
 		}
+		m_ListScroll.End();
+	}
 
-		// Controls pinned under the list.
-		CUIRect Controls = {Side.x, Side.y + Side.h - 74.0f, Side.w, 74.0f};
-		CUIRect ScaleRow, ResetRow, SnapRow;
-		Controls.HSplitTop(18.0f, &ScaleRow, &Controls);
-		Controls.HSplitTop(4.0f, nullptr, &Controls);
-		Controls.HSplitTop(18.0f, &ResetRow, &Controls);
-		Controls.HSplitTop(4.0f, nullptr, &Controls);
-		Controls.HSplitTop(18.0f, &SnapRow, &Controls);
+	// ------------------------------------------------------------------ controls
+	{
+		CUIRect Selected, Meta;
+		Side.HSplitTop(44.0f, &Selected, &Side);
+		Side.HSplitTop(6.0f, nullptr, &Side);
+		Selected.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.24f), IGraphics::CORNER_ALL, 6.0f);
+		Selected.Margin(7.0f, &Selected);
+		Selected.HSplitTop(14.0f, &Meta, &Selected);
+		PanelText(pUi, Meta, s_apElementNames[m_Selected], 8.5f, TEXTALIGN_ML, 0.92f);
+		char aMeta[96];
+		str_format(aMeta, sizeof(aMeta), Localize("x %.0f   y %.0f   %d%%"), m_aElements[m_Selected].m_OffsetX, m_aElements[m_Selected].m_OffsetY, m_aElements[m_Selected].m_Scale);
+		PanelText(pUi, Selected, aMeta, 7.0f, TEXTALIGN_ML, 0.48f);
 
+		CUIRect ScaleRow;
+		Side.HSplitTop(18.0f, &ScaleRow, &Side);
+		Side.HSplitTop(5.0f, nullptr, &Side);
 		DoStepper(pUi, &m_aScaleMinus[m_Selected], &m_aScalePlus[m_Selected], ScaleRow, Localize("Size"), &m_aElements[m_Selected].m_Scale, 50, 250);
 
 		CUIRect ResetOne, ResetEverything;
-		ResetRow.VSplitLeft(ResetRow.w * 0.5f - 2.0f, &ResetOne, &ResetEverything);
-		ResetEverything.x += 4.0f;
-		ResetEverything.w -= 4.0f;
-		if(DoSmallButton(pUi, &m_ResetButton, ResetOne, FontIcon::ARROW_ROTATE_LEFT, Localize("Reset")))
+		Side.HSplitTop(18.0f, &ResetOne, &Side);
+		Side.HSplitTop(4.0f, nullptr, &Side);
+		Side.HSplitTop(18.0f, &ResetEverything, &Side);
+		if(DoSmallButton(pUi, &m_ResetButton, ResetOne, FontIcon::ARROW_ROTATE_LEFT, Localize("Reset this element")))
 		{
 			ResetElement((EFeXHudElement)m_Selected);
 			m_GridPulse.Snap(1.0f);
 			m_GridPulse.SetTarget(0.0f);
 		}
-		if(DoSmallButton(pUi, &m_ResetAllButton, ResetEverything, FontIcon::TRASH, Localize("Reset all")))
+		if(DoSmallButton(pUi, &m_ResetAllButton, ResetEverything, FontIcon::TRASH, Localize("Reset everything")))
 			ResetAll();
 
+		Side.HSplitTop(6.0f, nullptr, &Side);
 		CUIRect Snap, Grid;
-		SnapRow.VSplitLeft(SnapRow.w * 0.55f - 2.0f, &Snap, &Grid);
-		Grid.x += 4.0f;
-		Grid.w -= 4.0f;
-		char aSnap[32], aGrid[24];
+		Side.HSplitTop(18.0f, &Snap, &Side);
+		Side.HSplitTop(4.0f, nullptr, &Side);
+		Side.HSplitTop(18.0f, &Grid, &Side);
+		char aSnap[40], aGrid[24];
 		str_format(aSnap, sizeof(aSnap), Localize("Snap: %s"), g_Config.m_FeXHudEditorSnap ? Localize("on") : Localize("off"));
 		str_format(aGrid, sizeof(aGrid), Localize("Grid: %d"), g_Config.m_FeXHudEditorGrid);
 		if(DoSmallButton(pUi, &m_SnapButton, Snap, nullptr, aSnap, g_Config.m_FeXHudEditorSnap != 0))
@@ -662,11 +692,15 @@ void CHudEditor::RenderPanel(CUi *pUi)
 		}
 		if(DoSmallButton(pUi, &m_GridButton, Grid, nullptr, aGrid))
 			CycleGrid();
+
+		Side.HSplitTop(8.0f, nullptr, &Side);
+		CUIRect Note;
+		Side.HSplitTop(38.0f, &Note, &Side);
+		PanelText(pUi, Note, Localize("Scale is applied live to most elements. Chat moves with its input line."), 6.5f, TEXTALIGN_ML, 0.38f);
 	}
 
-	// Bottom hint, only meaningful while the game HUD is running.
 	{
 		CUIRect Hint = {Panel.x + 14.0f, Panel.y + Panel.h - 16.0f, Panel.w - 28.0f, 10.0f};
-		PanelText(pUi, Hint, Localize("F2 or Escape closes · changes are saved immediately · /fex_hud_reset restores the defaults"), 6.5f, TEXTALIGN_ML, 0.35f);
+		PanelText(pUi, Hint, Localize("F2 or Escape closes · drag an outlined element to move it · changes save immediately"), 6.5f, TEXTALIGN_ML, 0.35f);
 	}
 }

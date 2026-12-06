@@ -163,6 +163,8 @@ public:
 	/** Runs one action. With Simulate only the resolved lines are collected. */
 	bool RunAction(int Index, bool Simulate, std::string *pOut = nullptr);
 	bool RunAction(const char *pLabel, bool Simulate, std::string *pOut = nullptr);
+	/** Adds a one-step action from the editor. False for an empty or duplicate label. */
+	bool AddAction(const char *pLabel, const char *pLine);
 	void RemoveAction(int Index);
 	void ImportBindwheel();
 

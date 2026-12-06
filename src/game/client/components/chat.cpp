@@ -1,5 +1,6 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
+// Copyright (c) 2026 faffa81 - Licensed under the zlib/libpng license (see LICENSE_CUSTOM.md)
 
 #include "chat.h"
 
@@ -27,6 +28,9 @@
 #include <game/client/components/sounds.h>
 #include <game/client/components/tclient/colored_parts.h>
 #include <game/client/gameclient.h>
+#include <game/client/components/fex/hud/hud_editor.h>
+
+#include <algorithm>
 #include <game/localization.h>
 
 char CChat::ms_aDisplayText[MAX_CHAT_LENGTH] = "";
@@ -1304,11 +1308,19 @@ void CChat::OnRender()
 	const float Width = Height * Graphics()->ScreenAspect();
 	Graphics()->MapScreenToSize(Width, Height);
 
-	float x = 5.0f;
+	// The HUD editor can move and hide the chat like any other HUD element.
+	const SFeXHudElement &ChatLayout = GameClient()->m_HudEditor.Get(EFeXHudElement::CHAT);
+	if(!ChatLayout.m_Visible)
+		return;
+
+	float x = 5.0f + ChatLayout.m_OffsetX;
 
 	// TClient
-	float y = 300.0f - (20.0f * FontSize() / 6.0f + (g_Config.m_TcStatusBar ? g_Config.m_TcStatusBarHeight : 0.0f));
+	float y = 300.0f - (20.0f * FontSize() / 6.0f + (g_Config.m_TcStatusBar ? g_Config.m_TcStatusBarHeight : 0.0f)) + ChatLayout.m_OffsetY;
 	// float y = 300.0f - 20.0f * FontSize() / 6.0f;
+
+	// Publish the visible chat block so the editor can outline and drag it.
+	GameClient()->m_HudEditor.RegisterRect(EFeXHudElement::CHAT, x, std::max(0.0f, y - 70.0f), std::clamp(Width - x - 6.0f, 20.0f, 140.0f), 70.0f);
 
 	float ScaledFontSize = FontSize() * (8.0f / 6.0f);
 	if(m_Mode != MODE_NONE)

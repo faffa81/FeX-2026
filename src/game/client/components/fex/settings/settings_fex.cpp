@@ -11,10 +11,14 @@
 #include <engine/textrender.h>
 
 #include <game/client/gameclient.h>
+#include <game/client/lineinput.h>
 #include <game/client/ui.h>
 #include <game/client/ui_anim.h>
 #include <game/client/ui_scrollregion.h>
 #include <game/client/ui_theme.h>
+
+#include <game/client/components/fex/passwords.h>
+#include <game/client/components/fex/quickactions.h>
 #include <game/localization.h>
 #include <game/version.h>
 
@@ -132,9 +136,9 @@ void CMenus::RenderSettingsFeX(CUIRect MainView)
 			s_Editor = 0;
 
 		if(s_Editor == 1)
-			RenderSettingsTClientPasswords(MainView);
+			RenderSettingsFeXPasswords(MainView);
 		else
-			RenderSettingsTClientQuickActions(MainView);
+			RenderSettingsFeXQuickActions(MainView);
 		return;
 	}
 
@@ -851,4 +855,398 @@ void CMenus::RenderSettingsFeXInfo(CUIRect MainView)
 	}
 
 	s_ScrollRegion.End();
+}
+
+namespace
+{
+	/** Shared glass shell for the two full-width FeX editors. */
+	void FeXEditorPage(CUi *pUi, CUIRect MainView, const char *pTitle, const char *pSubtitle, CUIRect *pBody)
+	{
+		MainView.Draw(ColorRGBA(0.02f, 0.01f, 0.02f, 0.45f), IGraphics::CORNER_ALL, 12.0f);
+		pUi->RenderFeXGlass(MainView, 12.0f, EUiGlassSurface::PANEL);
+		CUIRect Tint = MainView;
+		Tint.HSplitTop(MainView.h * 0.35f, &Tint, nullptr);
+		Tint.Draw(ColorRGBA(0.91f, 0.16f, 0.22f, 0.10f), IGraphics::CORNER_T, 12.0f);
+
+		CUIRect Content = MainView;
+		Content.Margin(14.0f, &Content);
+		CUIRect Header, Body;
+		Content.HSplitTop(26.0f, &Header, &Body);
+		Body.HSplitTop(8.0f, nullptr, &Body);
+
+		CUIRect Title, Subtitle;
+		Header.HSplitTop(14.0f, &Title, &Subtitle);
+		SLabelProperties TitleProps;
+		TitleProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+		TitleProps.m_EnableWidthCheck = false;
+		pUi->DoLabel(&Title, pTitle, 14.0f, TEXTALIGN_ML, TitleProps);
+		SLabelProperties SubProps;
+		SubProps.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f));
+		SubProps.m_MaxWidth = Subtitle.w;
+		SubProps.m_EnableWidthCheck = false;
+		SubProps.m_EllipsisAtEnd = true;
+		pUi->DoLabel(&Subtitle, pSubtitle, 7.5f, TEXTALIGN_ML, SubProps);
+		*pBody = Body;
+	}
+
+	bool FeXEditorButton(CUi *pUi, CButtonContainer *pId, CUIRect Rect, const char *pText, bool Accent)
+	{
+		const bool Hot = pUi->HotItem() == pId;
+		const ColorRGBA Fill = Accent ? ColorRGBA(0.91f, 0.16f, 0.22f, Hot ? 0.90f : 0.70f) : ColorRGBA(1.0f, 1.0f, 1.0f, Hot ? 0.14f : 0.07f);
+		Rect.Draw(Fill, IGraphics::CORNER_ALL, 5.0f);
+		SLabelProperties Props;
+		Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.92f));
+		Props.m_EnableWidthCheck = false;
+		pUi->DoLabel(&Rect, pText, 8.0f, TEXTALIGN_MC, Props);
+		return pUi->DoButtonLogic(pId, 0, &Rect, BUTTONFLAG_LEFT) != 0;
+	}
+
+	CScrollRegionParams FeXEditorScrollParams()
+	{
+		CScrollRegionParams Params;
+		Params.m_ScrollUnit = 44.0f;
+		Params.m_DirectInput = true;
+		Params.m_RailBgColor = ColorRGBA(0.0f, 0.0f, 0.0f, 0.0f);
+		Params.m_RailColorTop = ColorRGBA(0.95f, 0.16f, 0.22f, 0.90f);
+		Params.m_RailColorBottom = ColorRGBA(0.55f, 0.06f, 0.12f, 0.55f);
+		Params.m_SliderColor = ColorRGBA(1.0f, 1.0f, 1.0f, 0.90f);
+		Params.m_SliderColorHover = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+		Params.m_SliderColorGrabbed = ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f);
+		return Params;
+	}
+} // namespace
+
+void CMenus::RenderSettingsFeXPasswords(CUIRect MainView)
+{
+	static CLineInputBuffered<CPasswords::MAX_LABEL> s_Label;
+	static CLineInputBuffered<CPasswords::MAX_NAME> s_Name;
+	static CLineInputBuffered<CPasswords::MAX_PASSWORD> s_Password;
+	static CScrollRegion s_Scroll;
+	static int s_Selected = 0;
+	static CButtonContainer s_aRows[CPasswords::MAX_ENTRIES];
+	static CButtonContainer s_aLogin, s_aRegister, s_aLoginOnly, s_aRemove, s_aCopy, s_aGenerate, s_aAdd;
+
+	CUIRect Body;
+	FeXEditorPage(Ui(), MainView, Localize("Saved logins"), Localize("Per-server register and login credentials, stored on this computer only."), &Body);
+
+	CUIRect Form = Body;
+	Body.h = std::max(60.0f, Body.h - 96.0f);
+	Form.y = Body.y + Body.h + 10.0f;
+	Form.h = 86.0f;
+
+	const std::vector<CPasswords::SEntry> &vEntries = GameClient()->m_Passwords.Entries();
+	s_Selected = std::clamp(s_Selected, 0, std::max(0, (int)vEntries.size() - 1));
+
+	CUIRect List, Detail;
+	Body.VSplitLeft(Body.w * 0.42f, &List, &Detail);
+	Detail.VSplitLeft(12.0f, nullptr, &Detail);
+
+	// ---------------------------------------------------------------- the list
+	{
+		List.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 8.0f);
+		CUIRect Rows = List;
+		Rows.Margin(5.0f, &Rows);
+		CScrollRegionParams ScrollParams = FeXEditorScrollParams();
+		s_Scroll.Begin(&Rows, &ScrollParams);
+		Rows.h = std::max(Rows.h, (float)vEntries.size() * 24.0f);
+
+		for(int i = 0; i < (int)vEntries.size() && i < CPasswords::MAX_ENTRIES; i++)
+		{
+			CUIRect Row;
+			Rows.HSplitTop(22.0f, &Row, &Rows);
+			Rows.HSplitTop(2.0f, nullptr, &Rows);
+			if(!s_Scroll.AddRect(Row))
+				continue;
+			if(i == s_Selected)
+				Row.Draw(ColorRGBA(0.91f, 0.16f, 0.22f, 0.24f), IGraphics::CORNER_ALL, 4.0f);
+			SLabelProperties Props;
+			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, i == s_Selected ? 0.98f : 0.70f));
+			Props.m_MaxWidth = Row.w - 8.0f;
+			Props.m_EnableWidthCheck = false;
+			Props.m_EllipsisAtEnd = true;
+			CUIRect Label = Row;
+			Label.x += 6.0f;
+			Label.w -= 10.0f;
+			Ui()->DoLabel(&Label, vEntries[i].m_aLabel, 8.5f, TEXTALIGN_ML, Props);
+			if(Ui()->DoButtonLogic(&s_aRows[i], 0, &Row, BUTTONFLAG_LEFT))
+				s_Selected = i;
+		}
+		if(vEntries.empty())
+		{
+			CUIRect Empty;
+			Rows.HSplitTop(40.0f, &Empty, &Rows);
+			Ui()->DoLabel(&Empty, Localize("No saved logins yet. Add the first one below."), 8.0f, TEXTALIGN_TL, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f), Empty.w));
+		}
+		s_Scroll.End();
+	}
+
+	// -------------------------------------------------------------- the detail
+	{
+		if(vEntries.empty())
+		{
+			CUIRect Hint;
+			Detail.HSplitTop(48.0f, &Hint, &Detail);
+			Ui()->DoLabel(&Hint, Localize("Pick a login from the list, or add one with the form below."), 8.5f, TEXTALIGN_TL, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f), Hint.w));
+		}
+		else
+		{
+			const CPasswords::SEntry &Entry = vEntries[s_Selected];
+			CUIRect Name, Label, Pass, Row1, Row2;
+			Detail.HSplitTop(18.0f, &Name, &Detail);
+			Detail.HSplitTop(14.0f, &Label, &Detail);
+			Detail.HSplitTop(16.0f, &Pass, &Detail);
+			Detail.HSplitTop(10.0f, nullptr, &Detail);
+			Detail.HSplitTop(22.0f, &Row1, &Detail);
+			Detail.HSplitTop(6.0f, nullptr, &Detail);
+			Detail.HSplitTop(22.0f, &Row2, &Detail);
+
+			char aBuf[CPasswords::MAX_NAME + CPasswords::MAX_PASSWORD + 48];
+			str_format(aBuf, sizeof(aBuf), "%s  (%s)", Entry.m_aName, Entry.m_aLabel);
+			SLabelProperties Props;
+			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+			Props.m_MaxWidth = Name.w;
+			Props.m_EnableWidthCheck = false;
+			Props.m_EllipsisAtEnd = true;
+			Ui()->DoLabel(&Name, aBuf, 10.0f, TEXTALIGN_ML, Props);
+			Ui()->DoLabel(&Label, Localize("The password is only sent when you press one of the buttons."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f), Label.w));
+			str_format(aBuf, sizeof(aBuf), Localize("password: %s"), Entry.m_aPassword);
+			Ui()->DoLabel(&Pass, aBuf, 8.5f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.68f), Pass.w));
+
+			CUIRect Login, Register, LoginOnly;
+			Row1.VSplitLeft(96.0f, &Login, &Row1);
+			Row1.VSplitLeft(6.0f, nullptr, &Row1);
+			Row1.VSplitLeft(96.0f, &Register, &Row1);
+			Row1.VSplitLeft(6.0f, nullptr, &Row1);
+			Row1.VSplitLeft(110.0f, &LoginOnly, &Row1);
+			if(FeXEditorButton(Ui(), &s_aLogin, Login, Localize("Send /login"), true))
+				GameClient()->m_Passwords.Send(s_Selected, CPasswords::MODE_LOGIN);
+			if(FeXEditorButton(Ui(), &s_aRegister, Register, Localize("Send /register"), false))
+				GameClient()->m_Passwords.Send(s_Selected, CPasswords::MODE_REGISTER);
+			if(FeXEditorButton(Ui(), &s_aLoginOnly, LoginOnly, Localize("Password only"), false))
+				GameClient()->m_Passwords.Send(s_Selected, CPasswords::MODE_LOGIN_ONLY);
+
+			CUIRect Copy, Remove;
+			Row2.VSplitLeft(96.0f, &Copy, &Row2);
+			Row2.VSplitLeft(6.0f, nullptr, &Row2);
+			Row2.VSplitLeft(96.0f, &Remove, &Row2);
+			if(FeXEditorButton(Ui(), &s_aCopy, Copy, Localize("Copy password"), false))
+				Input()->SetClipboardText(Entry.m_aPassword);
+			if(FeXEditorButton(Ui(), &s_aRemove, Remove, Localize("Remove"), false))
+				GameClient()->m_Passwords.Remove(s_Selected);
+		}
+	}
+
+	// --------------------------------------------------------------- new entry
+	{
+		CUIRect Fields, Actions;
+		Form.HSplitTop(26.0f, &Fields, &Form);
+		Form.HSplitTop(6.0f, nullptr, &Form);
+		Form.HSplitTop(22.0f, &Actions, &Form);
+
+		const float FieldWidth = (Fields.w - 12.0f) / 3.0f;
+		CUIRect LabelCol, NameCol, PassCol;
+		Fields.VSplitLeft(FieldWidth, &LabelCol, &Fields);
+		Fields.VSplitLeft(6.0f, nullptr, &Fields);
+		Fields.VSplitLeft(FieldWidth, &NameCol, &Fields);
+		Fields.VSplitLeft(6.0f, nullptr, &Fields);
+		Fields.VSplitLeft(FieldWidth, &PassCol, &Fields);
+
+		auto Column = [&](CUIRect Col, const char *pCaption, CLineInput *pInput) {
+			CUIRect Caption, Edit;
+			Col.HSplitTop(9.0f, &Caption, &Edit);
+			SLabelProperties Props;
+			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f));
+			Props.m_EnableWidthCheck = false;
+			Ui()->DoLabel(&Caption, pCaption, 6.5f, TEXTALIGN_ML, Props);
+			Ui()->DoEditBox(pInput, &Edit, 8.0f);
+		};
+		Column(LabelCol, Localize("LABEL (SERVER)"), &s_Label);
+		Column(NameCol, Localize("PLAYER NAME"), &s_Name);
+		Column(PassCol, Localize("PASSWORD"), &s_Password);
+
+		CUIRect Add, Generate, Note;
+		Actions.VSplitLeft(70.0f, &Add, &Actions);
+		Actions.VSplitLeft(6.0f, nullptr, &Actions);
+		Actions.VSplitLeft(90.0f, &Generate, &Actions);
+		Actions.VSplitLeft(10.0f, nullptr, &Note);
+		Note = Actions;
+
+		if(FeXEditorButton(Ui(), &s_aAdd, Add, Localize("Add login"), true))
+		{
+			if(GameClient()->m_Passwords.Add(s_Label.GetString(), s_Name.GetString(), s_Password.GetString()))
+			{
+				s_Selected = (int)GameClient()->m_Passwords.Entries().size() - 1;
+				s_Label.Clear();
+				s_Name.Clear();
+				s_Password.Clear();
+			}
+		}
+		if(FeXEditorButton(Ui(), &s_aGenerate, Generate, Localize("Generate"), false))
+		{
+			char aSuggested[CPasswords::MAX_PASSWORD];
+			CPasswords::SuggestPassword(aSuggested, sizeof(aSuggested));
+			s_Password.Set(aSuggested);
+		}
+		Ui()->DoLabel(&Note, Localize("Empty, duplicate and over-long entries are rejected."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
+	}
+}
+
+void CMenus::RenderSettingsFeXQuickActions(CUIRect MainView)
+{
+	static CLineInputBuffered<CQuickActions::MAX_LABEL> s_Label;
+	static CLineInputBuffered<CQuickActions::MAX_STEP> s_Line;
+	static CScrollRegion s_Scroll;
+	static int s_Selected = 0;
+	static CButtonContainer s_aRows[CQuickActions::MAX_ACTIONS];
+	static CButtonContainer s_aRun, s_aRemove, s_aImport, s_aAdd;
+
+	CUIRect Body;
+	FeXEditorPage(Ui(), MainView, Localize("Quick actions"), Localize("Named console lines, one click away. Hold steps release their -command on release."), &Body);
+
+	CUIRect Form = Body;
+	Body.h = std::max(60.0f, Body.h - 96.0f);
+	Form.y = Body.y + Body.h + 10.0f;
+	Form.h = 86.0f;
+
+	const std::vector<CQuickActions::SAction> &vActions = GameClient()->m_QuickActions.Actions();
+	s_Selected = std::clamp(s_Selected, 0, std::max(0, (int)vActions.size() - 1));
+
+	CUIRect List, Detail;
+	Body.VSplitLeft(Body.w * 0.42f, &List, &Detail);
+	Detail.VSplitLeft(12.0f, nullptr, &Detail);
+
+	{
+		List.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 8.0f);
+		CUIRect Rows = List;
+		Rows.Margin(5.0f, &Rows);
+		CScrollRegionParams ScrollParams = FeXEditorScrollParams();
+		s_Scroll.Begin(&Rows, &ScrollParams);
+		Rows.h = std::max(Rows.h, (float)vActions.size() * 24.0f);
+
+		for(int i = 0; i < (int)vActions.size() && i < CQuickActions::MAX_ACTIONS; i++)
+		{
+			CUIRect Row;
+			Rows.HSplitTop(22.0f, &Row, &Rows);
+			Rows.HSplitTop(2.0f, nullptr, &Rows);
+			if(!s_Scroll.AddRect(Row))
+				continue;
+			if(i == s_Selected)
+				Row.Draw(ColorRGBA(0.91f, 0.16f, 0.22f, 0.24f), IGraphics::CORNER_ALL, 4.0f);
+			char aBuf[CQuickActions::MAX_LABEL + 16];
+			str_format(aBuf, sizeof(aBuf), "%s  (%d)", vActions[i].m_aLabel, (int)vActions[i].m_vSteps.size());
+			SLabelProperties Props;
+			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, i == s_Selected ? 0.98f : 0.70f));
+			Props.m_MaxWidth = Row.w - 8.0f;
+			Props.m_EnableWidthCheck = false;
+			Props.m_EllipsisAtEnd = true;
+			CUIRect Label = Row;
+			Label.x += 6.0f;
+			Label.w -= 10.0f;
+			Ui()->DoLabel(&Label, aBuf, 8.5f, TEXTALIGN_ML, Props);
+			if(Ui()->DoButtonLogic(&s_aRows[i], 0, &Row, BUTTONFLAG_LEFT))
+				s_Selected = i;
+		}
+		if(vActions.empty())
+		{
+			CUIRect Empty;
+			Rows.HSplitTop(40.0f, &Empty, &Rows);
+			Ui()->DoLabel(&Empty, Localize("No quick actions yet. Add one below, or import your bind wheel."), 8.0f, TEXTALIGN_TL, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f), Empty.w));
+		}
+		s_Scroll.End();
+	}
+
+	{
+		if(vActions.empty())
+		{
+			CUIRect Hint;
+			Detail.HSplitTop(48.0f, &Hint, &Detail);
+			Ui()->DoLabel(&Hint, Localize("Each action is a label plus the console lines it runs."), 8.5f, TEXTALIGN_TL, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f), Hint.w));
+		}
+		else
+		{
+			const CQuickActions::SAction &Action = vActions[s_Selected];
+			CUIRect Name, Meta, Steps, Buttons;
+			Detail.HSplitTop(18.0f, &Name, &Detail);
+			Detail.HSplitTop(14.0f, &Meta, &Detail);
+			Detail.HSplitTop(8.0f, nullptr, &Detail);
+			Detail.HSplitTop(Detail.h - 30.0f, &Steps, &Detail);
+			Detail.HSplitTop(8.0f, nullptr, &Detail);
+			Detail.HSplitTop(22.0f, &Buttons, &Detail);
+
+			Ui()->DoLabel(&Name, Action.m_aLabel, 10.5f, TEXTALIGN_ML, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f)));
+			char aBuf[160];
+			str_format(aBuf, sizeof(aBuf), Localize("%d steps · %s · %d ms cooldown"), (int)Action.m_vSteps.size(), CQuickActions::WhenName(Action.m_When), Action.m_CooldownMs);
+			Ui()->DoLabel(&Meta, aBuf, 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f), Meta.w));
+
+			CUIRect StepRow = Steps;
+			for(int i = 0; i < (int)Action.m_vSteps.size() && i < 5; i++)
+			{
+				CUIRect Line;
+				StepRow.HSplitTop(15.0f, &Line, &StepRow);
+				char aLine[CQuickActions::MAX_STEP + 16];
+				str_format(aLine, sizeof(aLine), "%d. %s%s", i + 1, Action.m_vSteps[i].m_Hold ? "[hold] " : "", Action.m_vSteps[i].m_aLine);
+				Ui()->DoLabel(&Line, aLine, 7.5f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.62f), Line.w));
+			}
+			if(Action.m_vSteps.size() > 5)
+			{
+				CUIRect More;
+				StepRow.HSplitTop(14.0f, &More, &StepRow);
+				char aMore[64];
+				str_format(aMore, sizeof(aMore), Localize("... and %d more"), (int)Action.m_vSteps.size() - 5);
+				Ui()->DoLabel(&More, aMore, 7.0f, TEXTALIGN_ML, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f)));
+			}
+
+			CUIRect Run, Remove, Import;
+			Buttons.VSplitLeft(72.0f, &Run, &Buttons);
+			Buttons.VSplitLeft(6.0f, nullptr, &Buttons);
+			Buttons.VSplitLeft(80.0f, &Remove, &Buttons);
+			Buttons.VSplitLeft(6.0f, nullptr, &Buttons);
+			Buttons.VSplitLeft(110.0f, &Import, &Buttons);
+			if(FeXEditorButton(Ui(), &s_aRun, Run, Localize("Run now"), true))
+				GameClient()->m_QuickActions.RunAction(s_Selected, false);
+			if(FeXEditorButton(Ui(), &s_aRemove, Remove, Localize("Remove"), false))
+				GameClient()->m_QuickActions.RemoveAction(s_Selected);
+			if(FeXEditorButton(Ui(), &s_aImport, Import, Localize("Import bind wheel"), false))
+				GameClient()->m_QuickActions.ImportBindwheel();
+		}
+	}
+
+	{
+		CUIRect Fields, Actions;
+		Form.HSplitTop(26.0f, &Fields, &Form);
+		Form.HSplitTop(6.0f, nullptr, &Form);
+		Form.HSplitTop(22.0f, &Actions, &Form);
+
+		CUIRect LabelCol, LineCol;
+		Fields.VSplitLeft(Fields.w * 0.32f, &LabelCol, &Fields);
+		Fields.VSplitLeft(6.0f, nullptr, &Fields);
+		LineCol = Fields;
+
+		auto Column = [&](CUIRect Col, const char *pCaption, CLineInput *pInput) {
+			CUIRect Caption, Edit;
+			Col.HSplitTop(9.0f, &Caption, &Edit);
+			SLabelProperties Props;
+			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f));
+			Props.m_EnableWidthCheck = false;
+			Ui()->DoLabel(&Caption, pCaption, 6.5f, TEXTALIGN_ML, Props);
+			Ui()->DoEditBox(pInput, &Edit, 8.0f);
+		};
+		Column(LabelCol, Localize("LABEL"), &s_Label);
+		Column(LineCol, Localize("CONSOLE LINE"), &s_Line);
+
+		CUIRect Add, Note;
+		Actions.VSplitLeft(70.0f, &Add, &Actions);
+		Actions.VSplitLeft(10.0f, nullptr, &Note);
+		Note = Actions;
+		if(FeXEditorButton(Ui(), &s_aAdd, Add, Localize("Add action"), true))
+		{
+			if(GameClient()->m_QuickActions.AddAction(s_Label.GetString(), s_Line.GetString()))
+			{
+				s_Selected = (int)GameClient()->m_QuickActions.Actions().size() - 1;
+				s_Label.Clear();
+				s_Line.Clear();
+			}
+		}
+		Ui()->DoLabel(&Note, Localize("The line runs through the client console. Use ; to separate several lines."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
+	}
 }

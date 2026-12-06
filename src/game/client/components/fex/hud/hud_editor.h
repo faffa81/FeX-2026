@@ -9,6 +9,7 @@
 #include <game/client/component.h>
 #include <game/client/ui.h>
 #include <game/client/ui_anim.h>
+#include <game/client/ui_scrollregion.h>
 
 /**
  * Every element of hud.cpp that can be moved, resized or hidden.
@@ -34,6 +35,7 @@ enum class EFeXHudElement : int
 	VOTE,
 	PAUSE,
 	SUDDEN_DEATH,
+	CHAT,
 	NUM,
 };
 
@@ -52,11 +54,13 @@ struct SFeXHudElement
  * FeX HUD editor.
  *
  * hud.cpp asks this component for each element's offset, scale and visibility,
- * and registers the rectangle it ended up drawing. The editor panel draws those
- * rectangles in a 16:9 preview: drag to move, drag the corner to resize, with
- * an optional grid snap and animated highlights. The layout is stored in one
- * `fex_hud_layout` string so a reset is a single assignment and old configs
- * keep loading when an element is appended.
+ * and registers the rectangle it ended up drawing. While the editor is open
+ * those real rectangles are outlined on top of the game: drag an element where
+ * it is, use its corner handle to resize it. There is no scaled-down preview
+ * anymore, so what is moved is exactly what will be drawn.
+ *
+ * The layout is stored in one `fex_hud_layout` string, so a reset is a single
+ * assignment and old configs keep loading when an element is appended.
  */
 class CHudEditor : public CComponent
 {
@@ -78,7 +82,9 @@ public:
 	float Scale(EFeXHudElement Element) const { return m_aElements[(int)Element].m_Scale / 100.0f; }
 	vec2 Offset(EFeXHudElement Element) const { return vec2(m_aElements[(int)Element].m_OffsetX, m_aElements[(int)Element].m_OffsetY); }
 
-	/** Hud.cpp publishes the rectangle it drew, in HUD units, for the preview. */
+	/** Marks a new HUD frame; rectangles not refreshed this frame are stale. */
+	void BeginFrame();
+	/** Hud.cpp publishes the rectangle it drew, in HUD units, for the overlay. */
 	void RegisterRect(EFeXHudElement Element, float x, float y, float w, float h);
 	bool HasRect(EFeXHudElement Element) const { return m_aHasRect[(int)Element]; }
 	CUIRect Rect(EFeXHudElement Element) const;
@@ -87,6 +93,8 @@ public:
 	void SetHudWidth(float Width) { if(Width > 0.0f) m_HudWidth = Width; }
 
 	bool IsPanelOpen() const { return m_PanelOpen; }
+	/** Still drawing the close animation after the panel was dismissed. */
+	bool IsPanelAnimating() const { return !m_PanelOpen && m_OpenAnim.Value() > 0.002f; }
 	void OpenPanel();
 	void ClosePanel();
 	void TogglePanel();
@@ -107,6 +115,8 @@ private:
 	float SnapValue(float Value) const;
 	void Nudge(int ElementIndex, float dx, float dy);
 	void CycleGrid();
+	/** Outlines the live HUD elements and handles dragging them. */
+	void DrawLiveOverlay(CUi *pUi, const CUIRect &Screen, const CUIRect &Panel, float Alpha);
 
 	bool DoSmallButton(CUi *pUi, const void *pId, const CUIRect &Rect, const char *pIcon, const char *pText, bool Active = false);
 	void DoStepper(CUi *pUi, const void *pMinusId, const void *pPlusId, const CUIRect &Rect, const char *pLabel, int *pValue, int Min, int Max);
@@ -114,6 +124,8 @@ private:
 	SFeXHudElement m_aElements[(int)EFeXHudElement::NUM];
 	CUIRect m_aRects[(int)EFeXHudElement::NUM];
 	bool m_aHasRect[(int)EFeXHudElement::NUM] = {};
+	int m_aRectFrame[(int)EFeXHudElement::NUM] = {};
+	int m_Frame = 0;
 	float m_HudWidth = 533.333f;
 
 	bool m_PanelOpen = false;
@@ -132,6 +144,8 @@ private:
 	CSpring m_OpenAnim;
 	CSpring m_GridPulse;
 
+	CScrollRegion m_ListScroll;
+
 	CButtonContainer m_CloseButton;
 	CButtonContainer m_aSelectButtons[(int)EFeXHudElement::NUM];
 	CButtonContainer m_aVisibleButtons[(int)EFeXHudElement::NUM];
@@ -141,7 +155,6 @@ private:
 	CButtonContainer m_GridButton;
 	CButtonContainer m_ResetButton;
 	CButtonContainer m_ResetAllButton;
-	CButtonContainer m_PreviewArea;
 };
 
 #endif
