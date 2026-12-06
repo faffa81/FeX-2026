@@ -12,10 +12,13 @@
 #include <engine/textrender.h>
 
 #include <game/client/gameclient.h>
+#include <game/client/render.h>
 #include <game/client/ui.h>
+#include <game/client/ui_anim.h>
 #include <game/localization.h>
 
 #include <algorithm>
+#include <cmath>
 
 CQuickActions::CQuickActions()
 {
@@ -557,10 +560,16 @@ void CQuickActions::OnReset()
 	m_vPending.clear();
 	m_vHeld.clear();
 	m_Building = false;
+	m_WheelActive = false;
+	m_WheelAnim = 0.0f;
+	m_WheelMouse = vec2(0.0f, 0.0f);
+	m_ConfirmIndex = -1;
+	m_ConfirmUntil = 0;
 }
 
 void CQuickActions::OnRelease()
 {
+	m_WheelActive = false;
 	ReleaseHeld();
 }
 
@@ -923,6 +932,10 @@ bool CQuickActions::OnInput(const IInput::CEvent &Event)
 		m_PaletteActive = false;
 		m_WheelPage = 0;
 		m_WheelSelected = -1;
+		m_WheelMouse = vec2(0.0f, 0.0f);
+		m_ConfirmIndex = -1;
+		if(m_WheelActive)
+			m_WheelAnim = 0.0f;
 		return true;
 	}
 	if(PaletteKey > 0 && Event.m_Key == PaletteKey)
@@ -971,15 +984,52 @@ bool CQuickActions::OnInput(const IInput::CEvent &Event)
 	return false;
 }
 
+bool CQuickActions::OnCursorMove(float x, float y, IInput::ECursorType CursorType)
+{
+	if(!m_WheelActive)
+		return false;
+	Ui()->ConvertMouseMove(&x, &y, CursorType);
+	m_WheelMouse += vec2(x, y);
+	return true;
+}
+
 void CQuickActions::RenderWheel()
 {
+	static const auto EaseInOut = [](float t) -> float {
+		if(t <= 0.0f)
+			return 0.0f;
+		if(t >= 1.0f)
+			return 1.0f;
+		return t < 0.5f ? 2.0f * t * t : 1.0f - std::pow(-2.0f * t + 2.0f, 2) / 2.0f;
+	};
+
+	const bool Animate = g_Config.m_TcAnimateWheelTime > 0 && CAnimations::Enabled() && !CAnimations::Off() && !CAnimations::ReducedMotion();
+	const float AnimationTime = Animate ? (float)g_Config.m_TcAnimateWheelTime / 1000.0f : 0.0f;
+	if(AnimationTime <= 0.0f)
+		m_WheelAnim = m_WheelActive ? 1.0f : 0.0f;
+	else if(m_WheelActive)
+		m_WheelAnim = std::min(1.0f, m_WheelAnim + Client()->RenderFrameTime() / AnimationTime);
+	else
+		m_WheelAnim = std::max(0.0f, m_WheelAnim - Client()->RenderFrameTime() * 3.0f / AnimationTime);
+	if(!m_WheelActive && m_WheelAnim <= 0.0f)
+		return;
+
+	const float Phase = EaseInOut(std::clamp(m_WheelAnim, 0.0f, 1.0f));
+	Ui()->MapScreen();
 	const CUIRect Screen = *Ui()->Screen();
 	const vec2 Center = Screen.Center();
 	const float Radius = 140.0f;
+	const float Limit = Radius + 30.0f;
+
+	if(length(m_WheelMouse) > Limit)
+		m_WheelMouse = normalize(m_WheelMouse) * Limit;
+
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
-	Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.45f);
-	Graphics()->DrawCircle(Center.x, Center.y, Radius + 30.0f, 64);
+	Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.45f * Phase);
+	Graphics()->DrawCircle(Center.x, Center.y, Limit * Phase, 64);
+	Graphics()->SetColor(0.91f, 0.16f, 0.22f, 0.10f * Phase);
+	Graphics()->DrawCircle(Center.x, Center.y, Radius * Phase, 64);
 	Graphics()->QuadsEnd();
 
 	const int Count = (int)m_vActions.size();
@@ -991,10 +1041,10 @@ void CQuickActions::RenderWheel()
 	const int Visible = std::min(8, Count - First);
 	const float Step = 2.0f * pi / 8.0f;
 
-	const vec2 Mouse = Ui()->MousePos() - Center;
-	if(length(Mouse) > Radius * 0.3f && Visible > 0)
+	m_WheelSelected = -1;
+	if(Visible > 0 && length(m_WheelMouse) > Radius * 0.28f)
 	{
-		float MouseAngle = angle(Mouse) + pi / 2.0f;
+		float MouseAngle = angle(m_WheelMouse) + pi / 2.0f;
 		if(MouseAngle < 0.0f)
 			MouseAngle += 2.0f * pi;
 		const int Hover = std::clamp((int)(MouseAngle / Step + 0.5f), 0, Visible - 1);
@@ -1006,27 +1056,45 @@ void CQuickActions::RenderWheel()
 	char aBuf[128];
 	for(int i = 0; i < Visible; i++)
 	{
+		const int Index = First + i;
 		const float Angle = -pi / 2.0f + i * Step;
-		const vec2 Pos = Center + direction(Angle) * Radius;
-		CUIRect Label = {Pos.x - 70.0f, Pos.y - 10.0f, 140.0f, 20.0f};
-		if(i == m_WheelSelected)
-			TextRender()->TextColor(0.0f, 1.0f, 1.0f, 1.0f);
-		Ui()->DoLabel(&Label, m_vActions[First + i].m_aLabel, 13.0f, TEXTALIGN_MC);
-		TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+		const vec2 Pos = Center + direction(Angle) * Radius * 0.72f * Phase;
+		CUIRect Label = {Pos.x - 65.0f, Pos.y - 11.0f, 130.0f, 22.0f};
+		const bool Selected = Index == m_WheelSelected;
+		TextRender()->TextColor(Selected ? ColorRGBA(1.0f, 0.42f, 0.46f, Phase) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.82f * Phase));
+		Ui()->DoLabel(&Label, m_vActions[Index].m_aLabel, (Selected ? 13.0f : 10.5f) * Phase, TEXTALIGN_MC);
 	}
-	str_format(aBuf, sizeof(aBuf), "%d / %d   (1-8, wheel key closes)", m_WheelPage + 1, Pages);
-	CUIRect Hint = {Center.x - 150.0f, Center.y + Radius + 36.0f, 300.0f, 18.0f};
-	Ui()->DoLabel(&Hint, aBuf, 11.0f, TEXTALIGN_MC);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+	CUIRect CenterLabel = {Center.x - 90.0f, Center.y - 12.0f, 180.0f, 24.0f};
+	if(Count == 0)
+		str_copy(aBuf, TCLocalize("no quick actions"));
+	else if(m_WheelSelected >= 0 && m_WheelSelected < Count)
+		str_copy(aBuf, m_vActions[m_WheelSelected].m_aLabel);
+	else
+		str_copy(aBuf, TCLocalize("quick actions"));
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 0.70f * Phase);
+	Ui()->DoLabel(&CenterLabel, aBuf, 9.5f * Phase, TEXTALIGN_MC);
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+	if(Pages > 1)
+		str_format(aBuf, sizeof(aBuf), "%d / %d   ·   1-8 run   ·   Left/Right page   ·   wheel key closes", m_WheelPage + 1, Pages);
+	else
+		str_format(aBuf, sizeof(aBuf), "%d / %d   ·   1-8 run   ·   wheel key closes", m_WheelPage + 1, Pages);
+	CUIRect Hint = {Center.x - 210.0f, Center.y + Limit * Phase + 18.0f, 420.0f, 18.0f};
+	Ui()->DoLabel(&Hint, aBuf, 10.0f * Phase, TEXTALIGN_MC);
 
 	if(m_ConfirmIndex >= 0 && time_get() < m_ConfirmUntil)
 	{
 		Graphics()->TextureClear();
 		Graphics()->QuadsBegin();
-		Graphics()->SetColor(1.0f, 0.2f, 0.2f, 0.35f);
-		Graphics()->DrawCircle(Center.x, Center.y, Radius + 12.0f, 64);
+		Graphics()->SetColor(1.0f, 0.2f, 0.2f, 0.35f * Phase);
+		Graphics()->DrawCircle(Center.x, Center.y, Limit * Phase, 64);
 		Graphics()->QuadsEnd();
-		Ui()->DoLabel(&Hint, TCLocalize("press again to confirm"), 11.0f, TEXTALIGN_MC);
+		Ui()->DoLabel(&Hint, TCLocalize("press again to confirm"), 10.0f * Phase, TEXTALIGN_MC);
 	}
+
+	RenderTools()->RenderCursor(Center + m_WheelMouse, 24.0f * Phase, Phase);
 }
 
 void CQuickActions::RenderPalette()
@@ -1079,7 +1147,7 @@ void CQuickActions::OnRender()
 		return;
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 		return;
-	if(m_WheelActive)
+	if(m_WheelActive || m_WheelAnim > 0.0f)
 		RenderWheel();
 	if(m_PaletteActive)
 		RenderPalette();
@@ -1093,4 +1161,13 @@ void CQuickActions::RemoveAction(int Index)
 		return;
 	m_vActions.erase(m_vActions.begin() + Index);
 	m_vPending.clear();
+}
+
+bool CQuickActions::SwapActions(int A, int B)
+{
+	if(A < 0 || B < 0 || A >= (int)m_vActions.size() || B >= (int)m_vActions.size() || A == B)
+		return false;
+	std::swap(m_vActions[A], m_vActions[B]);
+	m_vPending.clear();
+	return true;
 }

@@ -5,6 +5,7 @@
 
 #include <base/color.h>
 #include <base/str.h>
+#include <base/vmath.h>
 
 #include <engine/console.h>
 
@@ -91,6 +92,8 @@ private:
 	std::vector<std::string> m_vHeld;
 
 	bool m_WheelActive = false;
+	vec2 m_WheelMouse = vec2(0.0f, 0.0f);
+	float m_WheelAnim = 0.0f;
 	bool m_HotbarVisible = false;
 	bool m_PaletteActive = false;
 	int m_WheelPage = 0;
@@ -156,6 +159,7 @@ public:
 	void OnConsoleInit() override;
 	void OnUpdate() override;
 	bool OnInput(const IInput::CEvent &Event) override;
+	bool OnCursorMove(float x, float y, IInput::ECursorType CursorType) override;
 	void OnRender() override;
 	void OnReset() override;
 	void OnRelease() override;
@@ -172,6 +176,8 @@ public:
 	 */
 	bool UpdateAction(int Index, const char *pLabel, const char *pLine, int CooldownMs, int When);
 	void RemoveAction(int Index);
+	/** Swaps two actions so the wheel order can be rearranged. */
+	bool SwapActions(int A, int B);
 	void ImportBindwheel();
 
 	const std::vector<SAction> &Actions() const { return m_vActions; }

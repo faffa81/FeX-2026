@@ -1216,203 +1216,289 @@ void CMenus::RenderSettingsFeXQuickActions(CUIRect MainView)
 {
 	static CLineInputBuffered<CQuickActions::MAX_LABEL> s_Label;
 	static CLineInputBuffered<CQuickActions::MAX_STEP> s_Line;
-	static CScrollRegion s_Scroll;
-	static int s_Selected = 0;
+	static int s_Selected = -1;
 	static int s_EditIndex = -1;
 	static int s_When = 0;
 	static int s_Cooldown = 250;
-	static CButtonContainer s_aRows[CQuickActions::MAX_ACTIONS];
-	static CButtonContainer s_aRun, s_aRemove, s_aImport, s_aAdd;
+	static char s_aStatus[192] = "";
+	static bool s_StatusError = false;
+	static bool s_Initialized = false;
+	static CButtonContainer s_aAdd, s_aApply, s_aRemove, s_aRun, s_aNew, s_aImport;
 	static CButtonContainer s_aCooldownMinus, s_aCooldownPlus, s_aWhen;
 
 	CUIRect Body;
-	FeXEditorPage(Ui(), MainView, Localize("Quick actions"), Localize("Named console lines, one click away. Hold steps release their -command on release."), &Body);
-
-	CUIRect Form = Body;
-	Body.h = std::max(60.0f, Body.h - 118.0f);
-	Form.y = Body.y + Body.h + 10.0f;
-	Form.h = 108.0f;
+	FeXEditorPage(Ui(), MainView, Localize("Quick actions"), Localize("A bind wheel for console sequences. Pick a slot, edit it, and right-click another slot to swap them."), &Body);
 
 	const std::vector<CQuickActions::SAction> &vActions = GameClient()->m_QuickActions.Actions();
-	s_Selected = std::clamp(s_Selected, 0, std::max(0, (int)vActions.size() - 1));
+	if(s_Selected >= (int)vActions.size())
+		s_Selected = (int)vActions.size() - 1;
+	if(s_EditIndex >= (int)vActions.size())
+		s_EditIndex = -1;
 
-	CUIRect List, Detail;
-	Body.VSplitLeft(Body.w * 0.42f, &List, &Detail);
-	Detail.VSplitLeft(12.0f, nullptr, &Detail);
+	auto SetStatus = [&](const char *pText, bool Error) {
+		str_copy(s_aStatus, pText);
+		s_StatusError = Error;
+	};
+	auto Load = [&](int Index) {
+		if(Index < 0 || Index >= (int)vActions.size())
+			return;
+		s_Selected = Index;
+		s_EditIndex = Index;
+		s_Label.Set(vActions[Index].m_aLabel);
+		s_Line.Set(vActions[Index].m_vSteps.empty() ? "" : vActions[Index].m_vSteps[0].m_aLine);
+		s_When = vActions[Index].m_When;
+		s_Cooldown = vActions[Index].m_CooldownMs;
+		s_aStatus[0] = '\0';
+		s_StatusError = false;
+	};
+	auto ClearForm = [&]() {
+		s_Selected = -1;
+		s_EditIndex = -1;
+		s_Label.Clear();
+		s_Line.Clear();
+		s_When = 0;
+		s_Cooldown = g_Config.m_FexQaCooldownMs;
+		s_aStatus[0] = '\0';
+		s_StatusError = false;
+	};
 
+	if(!s_Initialized)
 	{
-		List.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 8.0f);
-		CUIRect Rows = List;
-		Rows.Margin(5.0f, &Rows);
-		CScrollRegionParams ScrollParams = FeXEditorScrollParams();
-		s_Scroll.Begin(&Rows, &ScrollParams);
-		Rows.h = std::max(Rows.h, (float)vActions.size() * 24.0f);
-
-		for(int i = 0; i < (int)vActions.size() && i < CQuickActions::MAX_ACTIONS; i++)
-		{
-			CUIRect Row;
-			Rows.HSplitTop(22.0f, &Row, &Rows);
-			Rows.HSplitTop(2.0f, nullptr, &Rows);
-			if(!s_Scroll.AddRect(Row))
-				continue;
-			if(i == s_Selected)
-				Row.Draw(ColorRGBA(0.91f, 0.16f, 0.22f, 0.24f), IGraphics::CORNER_ALL, 4.0f);
-			char aBuf[CQuickActions::MAX_LABEL + 16];
-			str_format(aBuf, sizeof(aBuf), "%s  (%d)", vActions[i].m_aLabel, (int)vActions[i].m_vSteps.size());
-			SLabelProperties Props;
-			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, i == s_Selected ? 0.98f : 0.70f));
-			Props.m_MaxWidth = Row.w - 8.0f;
-			Props.m_EnableWidthCheck = false;
-			Props.m_EllipsisAtEnd = true;
-			CUIRect Label = Row;
-			Label.x += 6.0f;
-			Label.w -= 10.0f;
-			Ui()->DoLabel(&Label, aBuf, 8.5f, TEXTALIGN_ML, Props);
-			if(Ui()->DoButtonLogic(&s_aRows[i], 0, &Row, BUTTONFLAG_LEFT))
-			{
-				s_Selected = i;
-				s_EditIndex = i;
-				s_Label.Set(vActions[i].m_aLabel);
-				s_Line.Set(vActions[i].m_vSteps.empty() ? "" : vActions[i].m_vSteps[0].m_aLine);
-				s_When = vActions[i].m_When;
-				s_Cooldown = vActions[i].m_CooldownMs;
-			}
-		}
+		s_Initialized = true;
 		if(vActions.empty())
-		{
-			CUIRect Empty;
-			Rows.HSplitTop(40.0f, &Empty, &Rows);
-			Ui()->DoLabel(&Empty, Localize("No quick actions yet. Add one below, or import your bind wheel."), 8.0f, TEXTALIGN_TL, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f), Empty.w));
-		}
-		s_Scroll.End();
+			ClearForm();
+		else
+			Load(0);
 	}
 
+	CUIRect Left, Right;
+	Body.VSplitLeft(Body.w * 0.52f, &Left, &Right);
+	Right.VSplitLeft(12.0f, nullptr, &Right);
+
+	Left.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 8.0f);
+	Left.Margin(10.0f, &Left);
+
+	CUIRect Caption, Edit;
+	Left.HSplitTop(9.0f, &Caption, &Left);
+	Ui()->DoLabel(&Caption, Localize("LABEL"), 6.5f, TEXTALIGN_ML, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
+	Left.HSplitTop(20.0f, &Edit, &Left);
+	Ui()->DoEditBox(&s_Label, &Edit, 8.0f);
+	Left.HSplitTop(6.0f, nullptr, &Left);
+
+	Left.HSplitTop(9.0f, &Caption, &Left);
+	Ui()->DoLabel(&Caption, Localize("CONSOLE LINE"), 6.5f, TEXTALIGN_ML, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
+	Left.HSplitTop(20.0f, &Edit, &Left);
+	Ui()->DoEditBox(&s_Line, &Edit, 8.0f);
+	Left.HSplitTop(6.0f, nullptr, &Left);
+
+	CUIRect Meta, Minus, Value, Plus, WhenRect;
+	Left.HSplitTop(20.0f, &Meta, &Left);
+	Left.HSplitTop(6.0f, nullptr, &Left);
+	Meta.VSplitLeft(22.0f, &Minus, &Meta);
+	Meta.VSplitLeft(4.0f, nullptr, &Meta);
+	Meta.VSplitLeft(86.0f, &Value, &Meta);
+	Meta.VSplitLeft(4.0f, nullptr, &Meta);
+	Meta.VSplitLeft(22.0f, &Plus, &Meta);
+	Meta.VSplitLeft(10.0f, nullptr, &Meta);
+	WhenRect = Meta;
+	if(FeXEditorButton(Ui(), &s_aCooldownMinus, Minus, "-", false))
+		s_Cooldown = std::clamp(s_Cooldown - 50, 0, 5000);
+	if(FeXEditorButton(Ui(), &s_aCooldownPlus, Plus, "+", false))
+		s_Cooldown = std::clamp(s_Cooldown + 50, 0, 5000);
+	char aCooldown[48];
+	str_format(aCooldown, sizeof(aCooldown), Localize("Cooldown %d ms"), s_Cooldown);
+	Ui()->DoLabel(&Value, aCooldown, 7.5f, TEXTALIGN_MC, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.70f)));
+
+	const int WhenIndex = s_When == CQuickActions::WHEN_INGAME ? 1 : s_When == CQuickActions::WHEN_TEAM ? 2 : s_When == CQuickActions::WHEN_SPECTATE ? 3 : 0;
+	const char *apWhen[4] = {Localize("Always"), Localize("In game"), Localize("Team"), Localize("Spectate")};
+	char aWhen[48];
+	str_format(aWhen, sizeof(aWhen), "%s: %s", Localize("When"), apWhen[WhenIndex]);
+	if(FeXEditorButton(Ui(), &s_aWhen, WhenRect, aWhen, WhenIndex != 0))
+		s_When = WhenIndex == 0 ? CQuickActions::WHEN_INGAME : WhenIndex == 1 ? CQuickActions::WHEN_TEAM : WhenIndex == 2 ? CQuickActions::WHEN_SPECTATE : 0;
+
+	CUIRect Buttons, Add, Apply, Remove, Run;
+	Left.HSplitTop(22.0f, &Buttons, &Left);
+	Left.HSplitTop(6.0f, nullptr, &Left);
+	Buttons.VSplitLeft(58.0f, &Add, &Buttons);
+	Buttons.VSplitLeft(5.0f, nullptr, &Buttons);
+	Apply = Add;
+	if(s_EditIndex >= 0)
 	{
-		if(vActions.empty())
+		Buttons.VSplitLeft(58.0f, &Apply, &Buttons);
+		Buttons.VSplitLeft(5.0f, nullptr, &Buttons);
+	}
+	Buttons.VSplitLeft(64.0f, &Remove, &Buttons);
+	Buttons.VSplitLeft(5.0f, nullptr, &Buttons);
+	Run = Buttons;
+
+	if(FeXEditorButton(Ui(), &s_aAdd, Add, Localize("Add"), true))
+	{
+		if(GameClient()->m_QuickActions.AddAction(s_Label.GetString(), s_Line.GetString()))
 		{
-			CUIRect Hint;
-			Detail.HSplitTop(48.0f, &Hint, &Detail);
-			Ui()->DoLabel(&Hint, Localize("Each action is a label plus the console lines it runs."), 8.5f, TEXTALIGN_TL, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f), Hint.w));
+			Load((int)vActions.size() - 1);
+			SetStatus(Localize("Action added."), false);
 		}
 		else
-		{
-			const CQuickActions::SAction &Action = vActions[s_Selected];
-			CUIRect Name, Meta, Steps, Buttons;
-			Detail.HSplitTop(18.0f, &Name, &Detail);
-			Detail.HSplitTop(14.0f, &Meta, &Detail);
-			Detail.HSplitTop(8.0f, nullptr, &Detail);
-			Detail.HSplitTop(Detail.h - 30.0f, &Steps, &Detail);
-			Detail.HSplitTop(8.0f, nullptr, &Detail);
-			Detail.HSplitTop(22.0f, &Buttons, &Detail);
-
-			Ui()->DoLabel(&Name, Action.m_aLabel, 10.5f, TEXTALIGN_ML, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f)));
-			char aBuf[160];
-			str_format(aBuf, sizeof(aBuf), Localize("%d steps · %s · %d ms cooldown"), (int)Action.m_vSteps.size(), CQuickActions::WhenName(Action.m_When), Action.m_CooldownMs);
-			Ui()->DoLabel(&Meta, aBuf, 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f), Meta.w));
-
-			CUIRect StepRow = Steps;
-			for(int i = 0; i < (int)Action.m_vSteps.size() && i < 5; i++)
-			{
-				CUIRect Line;
-				StepRow.HSplitTop(15.0f, &Line, &StepRow);
-				char aLine[CQuickActions::MAX_STEP + 16];
-				str_format(aLine, sizeof(aLine), "%d. %s%s", i + 1, Action.m_vSteps[i].m_Hold ? "[hold] " : "", Action.m_vSteps[i].m_aLine);
-				Ui()->DoLabel(&Line, aLine, 7.5f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.62f), Line.w));
-			}
-			if(Action.m_vSteps.size() > 5)
-			{
-				CUIRect More;
-				StepRow.HSplitTop(14.0f, &More, &StepRow);
-				char aMore[64];
-				str_format(aMore, sizeof(aMore), Localize("... and %d more"), (int)Action.m_vSteps.size() - 5);
-				Ui()->DoLabel(&More, aMore, 7.0f, TEXTALIGN_ML, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f)));
-			}
-
-			CUIRect Run, Remove, Import;
-			Buttons.VSplitLeft(72.0f, &Run, &Buttons);
-			Buttons.VSplitLeft(6.0f, nullptr, &Buttons);
-			Buttons.VSplitLeft(80.0f, &Remove, &Buttons);
-			Buttons.VSplitLeft(6.0f, nullptr, &Buttons);
-			Buttons.VSplitLeft(110.0f, &Import, &Buttons);
-			if(FeXEditorButton(Ui(), &s_aRun, Run, Localize("Run now"), true))
-				GameClient()->m_QuickActions.RunAction(s_Selected, false);
-			if(FeXEditorButton(Ui(), &s_aRemove, Remove, Localize("Remove"), false))
-			{
-				GameClient()->m_QuickActions.RemoveAction(s_Selected);
-				s_EditIndex = -1;
-				s_Label.Clear();
-				s_Line.Clear();
-			}
-			if(FeXEditorButton(Ui(), &s_aImport, Import, Localize("Import bind wheel"), false))
-				GameClient()->m_QuickActions.ImportBindwheel();
-		}
+			SetStatus(Localize("Could not add: fill in a label and a console line, and use a label that is not taken."), true);
 	}
-
+	if(s_EditIndex >= 0 && FeXEditorButton(Ui(), &s_aApply, Apply, Localize("Save"), false))
 	{
-		CUIRect Fields;
-		Form.HSplitTop(26.0f, &Fields, &Form);
-		Form.HSplitTop(6.0f, nullptr, &Form);
+		if(GameClient()->m_QuickActions.UpdateAction(s_EditIndex, s_Label.GetString(), s_Line.GetString(), s_Cooldown, s_When))
+			SetStatus(Localize("Changes saved."), false);
+		else
+			SetStatus(Localize("Could not save: fill in a label and a console line, and use a label that is not taken."), true);
+	}
+	if(s_Selected >= 0 && FeXEditorButton(Ui(), &s_aRemove, Remove, Localize("Remove"), false))
+	{
+		const int Removed = s_Selected;
+		GameClient()->m_QuickActions.RemoveAction(Removed);
+		if(vActions.empty())
+			ClearForm();
+		else
+			Load(std::min(Removed, (int)vActions.size() - 1));
+		SetStatus(Localize("Action removed."), false);
+	}
+	if(s_Selected >= 0 && FeXEditorButton(Ui(), &s_aRun, Run, Localize("Run"), false))
+		GameClient()->m_QuickActions.RunAction(s_Selected, false);
 
-		CUIRect LabelCol, LineCol;
-		Fields.VSplitLeft(Fields.w * 0.32f, &LabelCol, &Fields);
-		Fields.VSplitLeft(6.0f, nullptr, &Fields);
-		LineCol = Fields;
-
-		auto Column = [&](CUIRect Col, const char *pCaption, CLineInput *pInput) {
-			CUIRect Caption, Edit;
-			Col.HSplitTop(9.0f, &Caption, &Edit);
-			SLabelProperties Props;
-			Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f));
-			Props.m_EnableWidthCheck = false;
-			Ui()->DoLabel(&Caption, pCaption, 6.5f, TEXTALIGN_ML, Props);
-			Ui()->DoEditBox(pInput, &Edit, 8.0f);
-		};
-		Column(LabelCol, Localize("LABEL"), &s_Label);
-		Column(LineCol, Localize("CONSOLE LINE"), &s_Line);
-
-		CUIRect Meta, Minus, Value, Plus, WhenRect;
-		Form.HSplitTop(20.0f, &Meta, &Form);
-		Form.HSplitTop(6.0f, nullptr, &Form);
-		CUIRect Actions;
-		Form.HSplitTop(22.0f, &Actions, &Form);
-		Meta.VSplitLeft(24.0f, &Minus, &Meta);
-		Meta.VSplitLeft(4.0f, nullptr, &Meta);
-		Meta.VSplitLeft(92.0f, &Value, &Meta);
-		Meta.VSplitLeft(4.0f, nullptr, &Meta);
-		Meta.VSplitLeft(24.0f, &Plus, &Meta);
-		Meta.VSplitLeft(12.0f, nullptr, &Meta);
-		WhenRect = Meta;
-		if(FeXEditorButton(Ui(), &s_aCooldownMinus, Minus, Localize("-"), false))
-			s_Cooldown = std::clamp(s_Cooldown - 50, 0, 5000);
-		if(FeXEditorButton(Ui(), &s_aCooldownPlus, Plus, Localize("+"), false))
-			s_Cooldown = std::clamp(s_Cooldown + 50, 0, 5000);
-		char aCooldown[48];
-		str_format(aCooldown, sizeof(aCooldown), Localize("Cooldown %d ms"), s_Cooldown);
-		Ui()->DoLabel(&Value, aCooldown, 7.5f, TEXTALIGN_MC, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.70f)));
-
-		const int WhenIndex = s_When == CQuickActions::WHEN_INGAME ? 1 : s_When == CQuickActions::WHEN_TEAM ? 2 : s_When == CQuickActions::WHEN_SPECTATE ? 3 : 0;
-		const char *apWhen[4] = {Localize("Always"), Localize("In game"), Localize("Team"), Localize("Spectate")};
-		char aWhen[32];
-		str_format(aWhen, sizeof(aWhen), "%s: %s", Localize("When"), apWhen[WhenIndex]);
-		if(FeXEditorButton(Ui(), &s_aWhen, WhenRect, aWhen, WhenIndex != 0))
-			s_When = WhenIndex == 0 ? CQuickActions::WHEN_INGAME : WhenIndex == 1 ? CQuickActions::WHEN_TEAM : WhenIndex == 2 ? CQuickActions::WHEN_SPECTATE : 0;
-
-		CUIRect Add, Note;
-		Actions.VSplitLeft(84.0f, &Add, &Actions);
-		Actions.VSplitLeft(10.0f, nullptr, &Note);
-		Note = Actions;
-		const bool Saving = s_EditIndex >= 0 && s_EditIndex < (int)GameClient()->m_QuickActions.Actions().size();
-		if(FeXEditorButton(Ui(), &s_aAdd, Add, Saving ? Localize("Save changes") : Localize("Add action"), true))
+	CUIRect Second, NewButton, Import;
+	Left.HSplitTop(22.0f, &Second, &Left);
+	Left.HSplitTop(6.0f, nullptr, &Left);
+	Second.VSplitLeft(58.0f, &NewButton, &Second);
+	Second.VSplitLeft(5.0f, nullptr, &Second);
+	Import = Second;
+	if(FeXEditorButton(Ui(), &s_aNew, NewButton, Localize("New"), false))
+	{
+		ClearForm();
+		SetStatus(Localize("New action. Fill in the fields and press Add."), false);
+	}
+	if(FeXEditorButton(Ui(), &s_aImport, Import, Localize("Import bind wheel"), false))
+	{
+		const int Before = (int)vActions.size();
+		GameClient()->m_QuickActions.ImportBindwheel();
+		const int Imported = (int)vActions.size() - Before;
+		if(Imported > 0)
+			Load((int)vActions.size() - 1);
+		if(Imported > 0)
 		{
-			const bool Saved = Saving ? GameClient()->m_QuickActions.UpdateAction(s_EditIndex, s_Label.GetString(), s_Line.GetString(), s_Cooldown, s_When) : GameClient()->m_QuickActions.AddAction(s_Label.GetString(), s_Line.GetString());
-			if(Saved)
+			char aImported[64];
+			str_format(aImported, sizeof(aImported), Localize("Imported %d bind wheel actions."), Imported);
+			SetStatus(aImported, false);
+		}
+		else
+			SetStatus(Localize("No new bind wheel entries to import."), false);
+	}
+
+	CUIRect Status;
+	Left.HSplitTop(18.0f, &Status, &Left);
+	if(s_aStatus[0])
+	{
+		SLabelProperties Props = FeXWrappedProps(s_StatusError ? ColorRGBA(1.0f, 0.55f, 0.55f, 0.90f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.55f), Status.w);
+		Ui()->DoLabel(&Status, s_aStatus, 7.0f, TEXTALIGN_ML, Props);
+	}
+
+	Left.HSplitTop(4.0f, nullptr, &Left);
+	if(s_Selected >= 0 && s_Selected < (int)vActions.size())
+	{
+		const CQuickActions::SAction &Action = vActions[s_Selected];
+		CUIRect Title;
+		Left.HSplitTop(12.0f, &Title, &Left);
+		char aTitle[96];
+		str_format(aTitle, sizeof(aTitle), Localize("STEPS (%d)"), (int)Action.m_vSteps.size());
+		Ui()->DoLabel(&Title, aTitle, 6.5f, TEXTALIGN_ML, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.42f)));
+
+		const int MaxRows = std::max(0, (int)(Left.h / 14.0f));
+		for(int i = 0; i < (int)Action.m_vSteps.size() && i < 5 && i < MaxRows; i++)
+		{
+			CUIRect Line;
+			Left.HSplitTop(13.0f, &Line, &Left);
+			char aLine[CQuickActions::MAX_STEP + 32];
+			if(Action.m_vSteps[i].m_aToggle[0])
+				str_format(aLine, sizeof(aLine), "%d. [if %s] %s", i + 1, Action.m_vSteps[i].m_aToggle, Action.m_vSteps[i].m_aLine);
+			else
+				str_format(aLine, sizeof(aLine), "%d. %s%s", i + 1, Action.m_vSteps[i].m_Hold ? "[hold] " : "", Action.m_vSteps[i].m_aLine);
+			Ui()->DoLabel(&Line, aLine, 7.2f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.60f), Line.w));
+		}
+		if((int)Action.m_vSteps.size() > std::min(5, MaxRows))
+		{
+			CUIRect More;
+			Left.HSplitTop(12.0f, &More, &Left);
+			char aMore[64];
+			str_format(aMore, sizeof(aMore), Localize("... and %d more. Extra steps are kept when saving."), (int)Action.m_vSteps.size() - std::min(5, MaxRows));
+			Ui()->DoLabel(&More, aMore, 6.5f, TEXTALIGN_ML, FeXLabelProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f)));
+		}
+	}
+	else
+	{
+		CUIRect Hint;
+		Left.HSplitTop(34.0f, &Hint, &Left);
+		Ui()->DoLabel(&Hint, Localize("Select a slot on the wheel to edit it, or press New to add an action."), 7.5f, TEXTALIGN_TL, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f), Hint.w));
+	}
+
+	Right.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.18f), IGraphics::CORNER_ALL, 8.0f);
+	Right.Margin(10.0f, &Right);
+	CUIRect WheelArea, WheelHint;
+	Right.HSplitBottom(24.0f, &WheelArea, &WheelHint);
+	const float Radius = std::max(30.0f, std::min(WheelArea.w, WheelArea.h) / 2.0f - 10.0f);
+	const vec2 Center = WheelArea.Center();
+	const int Count = (int)vActions.size();
+	const float Theta = 2.0f * pi / std::max(1, Count);
+
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(0.0f, 0.0f, 0.0f, 0.35f);
+	Graphics()->DrawCircle(Center.x, Center.y, Radius, 64);
+	Graphics()->SetColor(0.91f, 0.16f, 0.22f, 0.10f);
+	Graphics()->DrawCircle(Center.x, Center.y, Radius * 0.30f, 64);
+	Graphics()->QuadsEnd();
+
+	int Hover = -1;
+	const vec2 Mouse = Ui()->MousePos();
+	const float MouseDistance = distance(Center, Mouse);
+	if(Count > 0 && MouseDistance < Radius && MouseDistance > Radius * 0.25f)
+	{
+		float MouseAngle = angle(Mouse - Center) + pi / 2.0f;
+		if(MouseAngle < 0.0f)
+			MouseAngle += 2.0f * pi;
+		Hover = std::clamp((int)(MouseAngle / Theta + 0.5f), 0, Count - 1);
+		if(Ui()->MouseButtonClicked(0))
+			Load(Hover);
+		else if(Ui()->MouseButtonClicked(1) && s_Selected >= 0 && Hover != s_Selected)
+		{
+			if(GameClient()->m_QuickActions.SwapActions(s_Selected, Hover))
 			{
-				s_Selected = Saving ? s_EditIndex : (int)GameClient()->m_QuickActions.Actions().size() - 1;
-				s_EditIndex = -1;
-				s_Label.Clear();
-				s_Line.Clear();
+				Load(Hover);
+				SetStatus(Localize("Slots swapped."), false);
 			}
 		}
-		Ui()->DoLabel(&Note, Saving ? Localize("Editing the first line. Extra hold and delay steps are kept.") : Localize("The line runs through the client console. Use ; to separate several lines."), 7.0f, TEXTALIGN_ML, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.35f), Note.w));
+		else if(Ui()->MouseButtonClicked(2))
+			Load(Hover);
 	}
+	else if(MouseDistance <= Radius * 0.25f && Ui()->MouseButtonClicked(0))
+		ClearForm();
+
+	for(int i = 0; i < Count; i++)
+	{
+		const float Angle = -pi / 2.0f + i * Theta;
+		const vec2 Pos = Center + direction(Angle) * Radius * 0.70f;
+		const float LabelWidth = std::clamp(Radius * 0.60f, 70.0f, 124.0f);
+		CUIRect Label = {Pos.x - LabelWidth / 2.0f, Pos.y - 10.0f, LabelWidth, 20.0f};
+		const bool Selected = i == s_Selected;
+		const bool Hovered = i == Hover;
+		TextRender()->TextColor(Selected ? ColorRGBA(1.0f, 0.42f, 0.46f, 1.0f) : Hovered ? ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f) : ColorRGBA(1.0f, 1.0f, 1.0f, 0.72f));
+		Ui()->DoLabel(&Label, vActions[i].m_aLabel, Selected ? 9.5f : Hovered ? 9.0f : 8.0f, TEXTALIGN_MC);
+	}
+	TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+	CUIRect CenterLabel = {Center.x - 72.0f, Center.y - 20.0f, 144.0f, 40.0f};
+	char aCenter[128];
+	if(Count == 0)
+		str_copy(aCenter, Localize("No actions"));
+	else if(s_Selected >= 0 && s_Selected < Count)
+		str_format(aCenter, sizeof(aCenter), "%s\n%d steps", vActions[s_Selected].m_aLabel, (int)vActions[s_Selected].m_vSteps.size());
+	else
+		str_copy(aCenter, Localize("Pick a slot"));
+	Ui()->DoLabel(&CenterLabel, aCenter, 8.0f, TEXTALIGN_MC, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.75f), CenterLabel.w));
+
+	Ui()->DoLabel(&WheelHint, Localize("Left click selects · right click swaps · middle click selects"), 7.0f, TEXTALIGN_MC, FeXWrappedProps(ColorRGBA(1.0f, 1.0f, 1.0f, 0.40f), WheelHint.w));
 }
