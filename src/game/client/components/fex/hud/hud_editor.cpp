@@ -849,8 +849,10 @@ void CHudEditor::DrawGrid(CUi *pUi, const CUIRect &Screen, float Alpha)
 		}
 	};
 
-	const float StartX = Screen.x + std::fmod(Mouse.x - Screen.x, Step);
-	const float StartY = Screen.y + std::fmod(Mouse.y - Screen.y, Step);
+	// Anchored to the screen, not the pointer: the disc uncovers a fixed grid
+	// instead of dragging the grid along with the mouse.
+	const float StartX = Screen.x;
+	const float StartY = Screen.y;
 	for(float X = StartX; X <= Screen.x + Screen.w; X += Step)
 	{
 		const float DX = X - Mouse.x;
