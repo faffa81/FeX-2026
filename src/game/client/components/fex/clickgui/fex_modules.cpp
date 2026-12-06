@@ -65,6 +65,11 @@ namespace
 	};
 	const SFeXModule s_aPasswordModule = {"Saved logins", "Per-server register and login credentials, kept on this computer.", EFeXCategory::GAMEPLAY, s_aPasswordSettings, (int)std::size(s_aPasswordSettings), true};
 
+	const SFeXSetting s_aQuickActionsSettings[] = {
+		{"Open quick actions", "Add, run and edit named console sequences in FeX settings.", EFeXSettingType::ACTION, nullptr, 0, 1, nullptr, nullptr, 0, EFeXAction::OPEN_QUICK_ACTIONS},
+	};
+	const SFeXModule s_aQuickActionsModule = {"Quick actions", "The radial wheel, hotbar and palette, authored in FeX settings.", EFeXCategory::GAMEPLAY, s_aQuickActionsSettings, (int)std::size(s_aQuickActionsSettings), true};
+
 	// Not listed, not counted and not matched by an empty search: this one only
 	// appears to somebody who already knows what to type.
 	const SFeXSetting s_aSecretSettings[] = {
@@ -79,6 +84,7 @@ namespace
 		s_aDuelModule,
 		s_aHudEditorModule,
 		s_aPasswordModule,
+		s_aQuickActionsModule,
 		s_aSecretModule,
 	};
 	static_assert((int)std::size(s_aModules) <= FeXModules::MAX_MODULES, "FeX module registry is full");

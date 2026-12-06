@@ -793,6 +793,8 @@ bool CFeXClickGui::DoSettingRow(CFeXUi &Ui, const SFeXRect &Row, const SFeXSetti
 				m_OpenHudEditorRequested = true;
 			else if(Setting.m_Action == EFeXAction::OPEN_PASSWORDS)
 				m_ShowPasswords = !m_ShowPasswords;
+			else if(Setting.m_Action == EFeXAction::OPEN_QUICK_ACTIONS)
+				m_OpenQuickActionsRequested = true;
 			else if(Setting.m_Action == EFeXAction::CELEBRATE && m_CelebrateAvailable)
 				m_CelebrateRequested = true;
 			Changed = true;

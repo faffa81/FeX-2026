@@ -2575,6 +2575,7 @@ void CMenus::OnRender()
 
 	if(m_ClickGui.ConsumeOpenQuickActionsRequest())
 	{
+		m_ClickGui.Close();
 		SetActive(true);
 		SetSettingsPage(SETTINGS_FEX_QUICKACTIONS);
 	}
